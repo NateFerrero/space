@@ -1,0 +1,16 @@
+comptime {
+    _ = @import("math.zig");
+    _ = @import("camera.zig");
+    _ = @import("scene/expr.zig");
+    _ = @import("scene/keyframes.zig");
+    _ = @import("scene/mesh_gen.zig");
+    _ = @import("scene/dfs_parser.zig");
+    _ = @import("scene/cache.zig");
+    _ = @import("scene/state.zig");
+    _ = @import("scene/addon.zig");
+    _ = @import("save.zig");
+    _ = @import("transition.zig");
+    _ = @import("protocol.zig");
+    _ = @import("platform/cursor.zig");
+    _ = @import("tablet/tablet_tests.zig");
+}

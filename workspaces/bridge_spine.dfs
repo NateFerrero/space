@@ -1,0 +1,1000 @@
+.{
+    .space = 1,
+    .name = "Sector C-FWD // Bridge Spine",
+    .description = "Orbital Habitation Ring 'DEEP-89' axial forward bridge spine — elevated command catwalk, twin panoramic deep-space canopies, suspended orbital gyro-astrolabe, astrogation & bridge comms computers, watch-bot MOTE-7, and Command Bridge bulkhead.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.0, 1.58, 4.05 },
+        .target = .{ 0.0, 1.48, -1.60 },
+        .distance = 4.80,
+        .yaw = 0.0,
+        .pitch = -2.5,
+        .fov = 60.0,
+        .walk_speed = 2.6,
+        .bounds = .{ -1.80, 1.80, -4.30, 4.55 },
+    },
+
+    .spawns = .{
+        .from_bulkhead = .{
+            .mode = .walk,
+            .pos = .{ 0.0, 1.58, 4.05 },
+            .yaw = 0.0,
+            .pitch = -2.5,
+            .fov = 60.0,
+            .walk_speed = 2.6,
+            .bounds = .{ -1.80, 1.80, -4.30, 4.55 },
+            .entry_from = .{ 0.0, 1.56, 5.02 },
+            .entry_yaw = 0.0,
+            .entry_pitch = -2.0,
+        },
+        .from_command_bridge = .{
+            .mode = .walk,
+            .pos = .{ 0.0, 1.58, -3.85 },
+            .yaw = 180.0,
+            .pitch = -2.5,
+            .fov = 60.0,
+            .walk_speed = 2.6,
+            .bounds = .{ -1.80, 1.80, -4.30, 4.55 },
+            .entry_from = .{ 0.0, 1.56, -4.88 },
+            .entry_yaw = 180.0,
+            .entry_pitch = -2.0,
+        },
+    },
+
+    .protocol = .{
+        .title = "BRIDGE PROTOCOL // SECTOR C-01",
+        .summary = "Main Command Bridge is under watch seal. Complete Pre-Check & Clearance:",
+        .done_summary = "Pre-check OK & Command Clearance established! Hover the Forward Command Bridge Hatch + press Space or Click to enter Sector C-01.",
+        .done_target_control = .enter_command_bridge,
+        .steps = .{
+            .{
+                .title = "Lock L4 Approach Vector",
+                .instruction = "Open the Port Astrogation Computer (left desk) and run [1] Lock Tau-9 L4 Approach Vector.",
+                .done_when = .nav_vector_locked,
+                .target_control = .use_astrogation_computer,
+            },
+            .{
+                .title = "Complete Bridge Pre-Check",
+                .instruction = "Open the Starboard Bridge Comms Computer (right desk) and run [2] Register Command Bridge Pre-Check.",
+                .done_when = .bridge_precheck_ok,
+                .target_control = .use_bridge_comms_computer,
+            },
+            .{
+                .title = "Establish Command Clearance",
+                .instruction = "On the Starboard Bridge Comms Computer, run [3] Establish Command Bridge Clearance to unseal Sector C-01.",
+                .done_when = .bridge_clearance_ok,
+                .target_control = .use_bridge_comms_computer,
+            },
+        },
+    },
+
+    .computers = .{
+        .astrogation_console = .{
+            .title = "SECTOR C-FWD // ASTROGATION & FLIGHT VECTOR",
+            .subtitle = "ORBITAL EPHEMERIS • BEACON ARRAY • GYRO-ASTROLABE",
+            .theme = .cyan,
+            .usage_guide = "Plots DEEP-89's orbital track around ringed gas giant Tau-9 and controls external spine navigation beacons. Lock the forward L4 vector ([1]) before requesting Bridge pre-clearance across the catwalk.",
+            .lines = .{
+                "ORBITAL PRIMARY : TAU-9 [RING PLANE +4.2 DEG]",
+                "FWD VECTOR      : DRIFT +0.03 m/s  [TRIM READY]",
+                "GYRO-ASTROLABE  : 1.0x TRACKING    [OVERHEAD]",
+                "SPINE BEACONS   : STANDARD RUNNING",
+                "> RUN [1] TO LOCK TAU-9 L4 APPROACH VECTOR",
+            },
+            .states = .{
+                .{
+                    .when = "nav_vector_locked & !beacon_boost",
+                    .theme = .green,
+                    .lines = .{
+                        "ORBITAL PRIMARY : TAU-9 [RING PLANE +4.2 DEG]",
+                        "FWD VECTOR      : 0.00 m/s LOCKED  [L4 NOMINAL]",
+                        "GYRO-ASTROLABE  : PHASE-SYNCED     [OVERHEAD]",
+                        "SPINE BEACONS   : STANDARD RUNNING",
+                        "> VECTOR GREEN • HAIL BRIDGE WATCH ON STARBOARD",
+                    },
+                },
+                .{
+                    .when = "nav_vector_locked & beacon_boost",
+                    .theme = .green,
+                    .lines = .{
+                        "ORBITAL PRIMARY : TAU-9 [RING PLANE +4.2 DEG]",
+                        "FWD VECTOR      : 0.00 m/s LOCKED  [L4 NOMINAL]",
+                        "GYRO-ASTROLABE  : HIGH-RATE SYNC   [BOOSTED]",
+                        "SPINE BEACONS   : HIGH-VISIBILITY ACTIVE",
+                        "> VECTOR & BEACONS GREEN • BRIDGE WATCH READY",
+                    },
+                },
+            },
+            .actions = .{
+                .{
+                    .label = "Lock Tau-9 L4 Approach Vector",
+                    .done_label = "Tau-9 L4 Approach Vector Locked",
+                    .desc = "Zeroes orbital drift on the forward navigation bus for Bridge pre-check.",
+                    .set_var = .nav_vector_locked,
+                    .toast = "Orbital approach vector locked (0.00 m/s drift)",
+                },
+                .{
+                    .label = "Toggle Spine Beacons & Gyro High-Rate",
+                    .desc = "Boosts catwalk cyan guide rails and speeds up the overhead Gyro-Astrolabe.",
+                    .toggle_var = .beacon_boost,
+                    .toast = "Toggled Spine Navigation Beacons & Gyro-Astrolabe rate",
+                },
+                .{
+                    .label = "Face Starboard Bridge Comms Console",
+                    .desc = "Turns your view across the spine toward Bridge Comms & Watch-Bot MOTE-7.",
+                    .look_at_control = .use_bridge_comms_computer,
+                    .close_on_exec = true,
+                    .toast = "Facing Bridge Comms & Clearance Computer",
+                },
+            },
+        },
+        .bridge_comms_console = .{
+            .title = "BRIDGE SPINE // COMMAND WATCH & CLEARANCE",
+            .subtitle = "SECTOR C-01 INTERCOM • AUTO-WATCH BOT MOTE-7",
+            .theme = .amber,
+            .usage_guide = "Connects the Bridge Spine to Main Command Bridge (Sector C-01) and companion watch-bot MOTE-7 docked beside this desk. Once Astrogation is locked, run [2] Bridge Pre-Check and [3] Establish Command Bridge Clearance to unseal the forward hatch.",
+            .lines = .{
+                "BRIDGE HATCH    : SECTOR C-01 [WATCH SEAL]",
+                "WATCH COMPANION : MOTE-7 STANDBY AT PLINTH",
+                "PRE-CHECK       : AWAITING L4 VECTOR LOCK",
+                "CLEARANCE       : NOT ESTABLISHED",
+                "> LOCK L4 VECTOR AT PORT DESK THEN RUN [2] & [3]",
+            },
+            .states = .{
+                .{
+                    .when = "mote7_hailed & !nav_vector_locked & !bridge_precheck_ok",
+                    .lines = .{
+                        "BRIDGE HATCH    : SECTOR C-01 [WATCH SEAL]",
+                        "MOTE-7 MESSAGE  : 'WELCOME TO C-FWD SPINE!'",
+                        "PRE-CHECK       : LOCK PORT ASTROGATION [1] FIRST",
+                        "CLEARANCE       : AWAITING PRE-CHECK",
+                        "> LOCK L4 VECTOR ON PORT DESK THEN RUN [2] & [3]",
+                    },
+                },
+                .{
+                    .when = "nav_vector_locked & !bridge_precheck_ok",
+                    .lines = .{
+                        "BRIDGE HATCH    : SECTOR C-01 [PRE-CHECK READY]",
+                        "WATCH COMPANION : MOTE-7 ONLINE [TELEMETRY OK]",
+                        "ASTROGATION BUS : L4 VECTOR LOCKED [GREEN]",
+                        "CLEARANCE       : AWAITING PRE-CHECK [2]",
+                        "> READY: RUN [2] TO LOG BRIDGE PRE-CHECK",
+                    },
+                },
+                .{
+                    .when = "bridge_precheck_ok & !bridge_clearance_ok",
+                    .theme = .cyan,
+                    .lines = .{
+                        "BRIDGE HATCH    : PRE-CHECK OK [WATCH SEAL]",
+                        "MOTE-7 MESSAGE  : 'PRE-CHECK VERIFIED • AUTH READY'",
+                        "ASTROGATION BUS : L4 VECTOR LOCKED [GREEN]",
+                        "CLEARANCE       : READY TO ESTABLISH [3]",
+                        "> PRE-CHECK GREEN • RUN [3] TO ESTABLISH CLEARANCE",
+                    },
+                },
+                .{
+                    .when = "bridge_precheck_ok & bridge_clearance_ok",
+                    .theme = .green,
+                    .lines = .{
+                        "BRIDGE HATCH    : UNSEALED [TRANSIT CLEAR]",
+                        "PRE-CHECK       : VERIFIED [L4 + PRESSURE GREEN]",
+                        "CLEARANCE       : SECTOR C-01 ESTABLISHED [OPEN]",
+                        "MOTE-7 MESSAGE  : 'WELCOME TO COMMAND BRIDGE!'",
+                        "> CLEARANCE GRANTED • ENTER SECTOR C-01 AHEAD",
+                    },
+                },
+            },
+            .actions = .{
+                .{
+                    .label = "Hail Watch Companion Bot MOTE-7",
+                    .done_label = "MOTE-7 Hailed (Online & Happy)",
+                    .desc = "Wakes MOTE-7 at the starboard plinth for a status greeting and spine telemetry check.",
+                    .set_var = .mote7_hailed,
+                    .toast = "MOTE-7 chirps a warm welcome to Sector C-FWD Bridge Spine!",
+                },
+                .{
+                    .label = "Register Command Bridge Pre-Check",
+                    .done_label = "Bridge Pre-Check OK (Verified)",
+                    .desc = "Verifies green L4 navigation & spine pressure telemetry for the Command Bridge hatch.",
+                    .requires = "nav_vector_locked",
+                    .blocked_msg = "Lock the Tau-9 L4 Approach Vector on the Port Astrogation Computer first.",
+                    .set_var = .bridge_precheck_ok,
+                    .toast = "Command Bridge pre-check OK — run [3] to establish clearance!",
+                },
+                .{
+                    .label = "Establish Command Bridge Clearance",
+                    .done_label = "Command Bridge Clearance Established",
+                    .desc = "Authenticates Sector C-01 command clearance and unseals the forward officer double doors.",
+                    .requires = "bridge_precheck_ok",
+                    .blocked_msg = "Complete [2] Command Bridge Pre-Check first (after locking Port Astrogation).",
+                    .set_var = .bridge_clearance_ok,
+                    .look_at_control = .enter_command_bridge,
+                    .close_on_exec = true,
+                    .toast = "Command Bridge clearance established — Sector C-01 hatch unsealed!",
+                },
+                .{
+                    .label = "Face Port Astrogation Computer",
+                    .desc = "Turns your view toward the Port Astrogation & Flight Vector desk.",
+                    .look_at_control = .use_astrogation_computer,
+                    .close_on_exec = true,
+                    .toast = "Facing Port Astrogation Computer",
+                },
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "return_to_bulkhead",
+            .label = "Sector B-North • Bulkhead",
+            .prompt = "Return to Bulkhead",
+            .instructions = "Aft blast gate keypad: press Space or Click to return to Sector B-North Pressure Bulkhead.",
+            .pos = .{ 0.42, 1.36, 5.38 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.4,
+            .target_scene = "bulkhead.dfs",
+            .target_spawn = .from_bridge_spine,
+            .cutscene_cam_pos = .{ 0.0, 1.50, 3.65 },
+            .cutscene_cam_target = .{ 0.0, 1.38, 5.55 },
+            .cutscene_fov = 46.0,
+            .cutscene_title = "BLAST GATE // SECTOR B-NORTH",
+            .cutscene_subtitle = "BRIDGE SPINE  >>  PRESSURE BULKHEAD",
+        },
+        .{
+            .name = "enter_command_bridge",
+            .label = "Sector C-01 • Command Bridge",
+            .prompt = "Enter Command Bridge",
+            .locked_label = "Command Bridge [SEALED]",
+            .locked_prompt = "View Bridge Protocol",
+            .locked_computer = .bridge_comms_console,
+            .locked_hint = "Command Bridge sealed — complete Bridge Pre-Check & Command Clearance to enter",
+            .requires = "bridge_precheck_ok & bridge_clearance_ok",
+            .instructions = "Forward Command Bridge officer hatch. Enabled once Pre-Check is OK and Command Clearance is established.",
+            .pos = .{ 0.0, 1.42, -5.36 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 7.4,
+            .target_scene = "command_bridge.dfs",
+            .target_spawn = .from_bridge_spine,
+            .cutscene_cam_pos = .{ 0.0, 1.50, -3.65 },
+            .cutscene_cam_target = .{ 0.0, 1.38, -5.56 },
+            .cutscene_fov = 46.0,
+            .cutscene_title = "COMMAND HATCH // SECTOR C-01",
+            .cutscene_subtitle = "BRIDGE SPINE  >>  MAIN COMMAND BRIDGE",
+        },
+        .{
+            .name = "use_astrogation_computer",
+            .computer = .astrogation_console,
+            .label = "Astrogation Computer",
+            .prompt = "Open Nav Terminal",
+            .instructions = "Port navigation computer: lock DEEP-89's orbital vector and toggle spine beacons & gyro rate.",
+            .pos = .{ -1.48, 0.84, -1.76 },
+            .normal = .{ 0.62, 0.0, 0.78 },
+            .max_distance = 6.8,
+        },
+        .{
+            .name = "use_bridge_comms_computer",
+            .computer = .bridge_comms_console,
+            .label = "Bridge Comms Computer",
+            .prompt = "Open Comms Terminal",
+            .instructions = "Starboard watch computer: hail MOTE-7, verify Bridge Pre-Check, and establish Command Clearance.",
+            .pos = .{ 1.48, 0.84, -1.76 },
+            .normal = .{ -0.62, 0.0, 0.78 },
+            .max_distance = 6.8,
+        },
+        .{
+            .name = "toggle_aux_stabilizer",
+            .toggle_var = .aux_field_boost,
+            .label = "Aux Gyro Stabilizer Core",
+            .prompt = "Toggle Field Coils",
+            .instructions = "Tactile power coupler: press Space or Click to boost auxiliary spine field-coil glow.",
+            .toast = "Toggled Spine Auxiliary Field-Coil Stabilizer",
+            .pos = .{ 2.52, 1.28, 3.05 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 6.5,
+        },
+    },
+
+    .glances = .{
+        .{ .name = "Spine Catwalk & Gyro", .yaw = 0.0, .pitch = -2.0, .lean = 0.0 },
+        .{ .name = "Astrogation Desk", .yaw = 24.0, .pitch = -5.5, .lean = 0.12 },
+        .{ .name = "Comms & Bot MOTE-7", .yaw = -24.0, .pitch = -5.5, .lean = 0.12 },
+        .{ .name = "Port Space Canopy", .yaw = 68.0, .pitch = 2.5, .lean = 0.10 },
+        .{ .name = "Aft Bulkhead Gate", .yaw = 180.0, .pitch = -2.0, .lean = 0.0 },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .slow_pulse = "0.5 + 0.5 * sin(t * tau / 8.0)",
+        .nav_vector_locked = 0.0,
+        .beacon_boost = 0.0,
+        .mote7_hailed = 0.0,
+        .bridge_precheck_ok = 0.0,
+        .bridge_clearance_ok = 0.0,
+        .aux_field_boost = 0.0,
+        .gyro_outer = "t * 22.5 * (1.0 + 1.0 * beacon_boost)",
+        .gyro_inner = "-t * 33.75 * (1.0 + 1.0 * beacon_boost)",
+        .bot_nod = "sin(t * tau / 4.0) * (3.5 + 4.5 * mote7_hailed)",
+        .bot_turn = "sin(t * tau / 8.0) * 8.0",
+        .bridge_ok = "smoothstep(0.0, 1.0, bridge_precheck_ok)",
+        .bridge_open = "smoothstep(0.0, 1.0, bridge_precheck_ok * bridge_clearance_ok)",
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.0012, 0.0028, 0.0095 },
+        .sky_horizon = .{ 0.007, 0.018, 0.040 },
+        .sky_bottom = .{ 0.002, 0.003, 0.008 },
+        .nebula_color = .{ 0.07, 0.28, 0.40 },
+        .nebula_accent = .{ 0.62, 0.25, 0.12 },
+        .planet_dir = .{ -0.76, 0.20, -0.62 },
+        .planet_color = .{ 0.86, 0.65, 0.42 },
+        .planet_radius = 0.135,
+        .star_density = 1.48,
+
+        .sun_dir = .{ -0.72, 0.45, -0.52 },
+        .sun_color = .{ 0.84, 0.91, 1.0 },
+        .sun_intensity = 0.56,
+
+        .hemi_sky = .{ 0.16, 0.21, 0.30 },
+        .hemi_ground = .{ 0.21, 0.14, 0.10 },
+        .ambient = 0.31,
+
+        .fog_color = .{ 0.020, 0.026, 0.042 },
+        .fog_density = 0.009,
+    },
+
+    // Exactly 8 balanced point lights (matching MAX_POINT_LIGHTS)
+    .lights = .{
+        .{
+            .name = "gyro_dome_warm",
+            .pos = .{ 0.0, 3.15, -0.45 },
+            .color = .{ 1.0, 0.86, 0.68 },
+            .intensity = 2.25,
+            .radius = 6.80,
+        },
+        .{
+            .name = "fwd_bridge_hatch_wash",
+            .pos = .{ 0.0, 2.55, -4.65 },
+            .color = .{ 0.96, 0.76, 0.44 },
+            .intensity = "1.95 + 0.20 * bridge_ok + 0.35 * bridge_open",
+            .radius = 5.00,
+        },
+        .{
+            .name = "aft_bulkhead_wash",
+            .pos = .{ 0.0, 2.55, 4.55 },
+            .color = .{ 1.0, 0.78, 0.46 },
+            .intensity = 2.05,
+            .radius = 5.00,
+        },
+        .{
+            .name = "port_canopy_starlight",
+            .pos = .{ -2.15, 2.05, 0.0 },
+            .color = .{ 0.76, 0.89, 1.0 },
+            .intensity = 1.75,
+            .radius = 4.80,
+        },
+        .{
+            .name = "starboard_canopy_starlight",
+            .pos = .{ 2.15, 2.05, 0.0 },
+            .color = .{ 0.78, 0.90, 1.0 },
+            .intensity = 1.75,
+            .radius = 4.80,
+        },
+        .{
+            .name = "astrogation_desk_cyan",
+            .pos = .{ -1.55, 1.52, -1.85 },
+            .color = .{ 0.26, 0.88, 1.0 },
+            .intensity = "1.45 + 0.45 * beacon_boost",
+            .radius = 3.80,
+        },
+        .{
+            .name = "comms_desk_amber",
+            .pos = .{ 1.55, 1.52, -1.85 },
+            .color = .{ 1.0, 0.72, 0.34 },
+            .intensity = "1.45 + 0.25 * pulse",
+            .radius = 3.80,
+        },
+        .{
+            .name = "aux_core_cyan",
+            .pos = .{ 2.35, 1.70, 3.05 },
+            .color = .{ 0.30, 0.92, 0.86 },
+            .intensity = "1.30 + 0.75 * aux_field_boost",
+            .radius = 3.90,
+        },
+    },
+
+    .materials = .{
+        .deck_floor = .{ .albedo = .{ 0.12, 0.135, 0.16 }, .roughness = 0.48, .metallic = 0.22, .pattern = .hull_panel, .pattern_scale = 1.15, .pattern_strength = 0.24 },
+        .catwalk_runner = .{ .albedo = .{ 0.09, 0.105, 0.125 }, .roughness = 0.64, .metallic = 0.14, .pattern = .grid, .pattern_scale = 2.4, .pattern_strength = 0.28 },
+        .hull_wall = .{ .albedo = .{ 0.19, 0.215, 0.255 }, .roughness = 0.54, .metallic = 0.22, .pattern = .hull_panel, .pattern_scale = 0.85, .pattern_strength = 0.20 },
+        .hull_cream = .{ .albedo = .{ 0.73, 0.70, 0.64 }, .roughness = 0.48, .metallic = 0.06, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.12 },
+        .hull_slate = .{ .albedo = .{ 0.26, 0.30, 0.35 }, .roughness = 0.48, .metallic = 0.26, .pattern = .hull_panel, .pattern_scale = 1.0, .pattern_strength = 0.18 },
+        .hull_rib = .{ .albedo = .{ 0.13, 0.145, 0.175 }, .roughness = 0.36, .metallic = 0.58, .pattern = .brushed_metal, .pattern_scale = 2.0, .pattern_strength = 0.18 },
+        .titanium = .{ .albedo = .{ 0.58, 0.60, 0.64 }, .roughness = 0.26, .metallic = 0.80, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.20 },
+        .gunmetal = .{ .albedo = .{ 0.12, 0.13, 0.15 }, .roughness = 0.35, .metallic = 0.68, .pattern = .brushed_metal, .pattern_scale = 2.5, .pattern_strength = 0.16 },
+        .brass = .{ .albedo = .{ 0.85, 0.63, 0.29 }, .roughness = 0.22, .metallic = 0.88, .pattern = .brushed_metal, .pattern_scale = 4.0, .pattern_strength = 0.14 },
+
+        .walnut = .{ .albedo = .{ 0.40, 0.23, 0.125 }, .roughness = 0.38, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.4, .pattern_strength = 0.26 },
+        .cognac_leather = .{ .albedo = .{ 0.52, 0.26, 0.13 }, .roughness = 0.50, .pattern = .fabric, .pattern_scale = 4.0, .pattern_strength = 0.12, .sheen = 0.25 },
+        .acoustic_ochre = .{ .albedo = .{ 0.58, 0.42, 0.19 }, .roughness = 0.84, .pattern = .fabric, .pattern_scale = 3.2, .pattern_strength = 0.22, .sheen = 0.32 },
+
+        .retro_beige = .{ .albedo = .{ 0.78, 0.74, 0.65 }, .roughness = 0.42, .metallic = 0.02 },
+        .retro_putty = .{ .albedo = .{ 0.64, 0.61, 0.55 }, .roughness = 0.46, .metallic = 0.04 },
+        .charcoal_abs = .{ .albedo = .{ 0.14, 0.145, 0.16 }, .roughness = 0.44, .metallic = 0.05 },
+        .crt_bezel_dark = .{ .albedo = .{ 0.06, 0.065, 0.075 }, .roughness = 0.24, .metallic = 0.08 },
+        .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32, .metallic = 0.04 },
+        .accent_ochre = .{ .albedo = .{ 0.88, 0.62, 0.18 }, .roughness = 0.34, .metallic = 0.05 },
+        .accent_teal = .{ .albedo = .{ 0.16, 0.52, 0.56 }, .roughness = 0.36, .metallic = 0.06 },
+        .terracotta = .{ .albedo = .{ 0.66, 0.32, 0.20 }, .roughness = 0.72, .metallic = 0.0 },
+        .plant_green = .{ .albedo = .{ 0.22, 0.52, 0.24 }, .roughness = 0.56, .pattern = .foliage, .pattern_scale = 2.0, .pattern_strength = 0.30, .sheen = 0.22 },
+        .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 2.6, .pattern_strength = 0.48 },
+
+        .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.5, 1.85, 1.08 } },
+        .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.2, .emission = .{ 1.9, 1.0, 0.24 } },
+        .strip_cyan_nav = .{ .albedo = .{ 0.25, 0.88, 1.0 }, .roughness = 0.2, .emission = "[0.32, 1.50, 1.95] * (1.0 + 0.55 * beacon_boost)" },
+        .coil_cyan_glow = .{ .albedo = .{ 0.26, 0.94, 0.90 }, .roughness = 0.18, .emission = "[0.30, 1.65, 1.75] * (0.85 + 0.25 * slow_pulse + 0.70 * aux_field_boost)" },
+        .gyro_planet_amber = .{ .albedo = .{ 1.0, 0.72, 0.30 }, .roughness = 0.22, .emission = .{ 2.1, 1.25, 0.38 } },
+        .led_green = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = .{ 0.25, 1.85, 0.55 } },
+        .led_amber_pulse = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.2, 1.2, 0.22] * (0.45 + 0.55 * pulse)" },
+        .led_standby_red = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = .{ 1.45, 0.24, 0.14 } },
+        .led_bridge_red = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = "[1.50, 0.24, 0.14] * (1.0 - bridge_open)" },
+        .led_bridge_amber = .{ .albedo = .{ 1.0, 0.68, 0.18 }, .roughness = 0.2, .emission = "[1.95, 1.08, 0.20] * bridge_ok * (1.0 - bridge_open)" },
+        .led_bridge_green = .{ .albedo = .{ 0.2, 0.94, 0.48 }, .roughness = 0.2, .emission = "[0.25, 2.25, 0.68] * bridge_open" },
+    },
+
+    .prefabs = .{
+        // Axial Bridge Spine structural arch rib (5.80m span x 3.56m tall)
+        .spine_arch_rib = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 3.52, 0.22 }, .bevel = 0.024 } }, .pos = .{ -2.78, 1.76, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 3.52, 0.22 }, .bevel = 0.024 } }, .pos = .{ 2.78, 1.76, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.74, 0.18, 0.22 } } }, .pos = .{ -2.48, 3.22, 0.0 }, .rot = .{ 0, 0, 38 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.74, 0.18, 0.22 } } }, .pos = .{ 2.48, 3.22, 0.0 }, .rot = .{ 0, 0, -38 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 0.16, 0.24 } } }, .pos = .{ -2.66, 0.14, 0.0 }, .rot = .{ 0, 0, -40 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 0.16, 0.24 } } }, .pos = .{ 2.66, 0.14, 0.0 }, .rot = .{ 0, 0, 40 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.04, 0.18, 0.22 }, .bevel = 0.022 } }, .pos = .{ 0.0, 3.44, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.56, 0.20, 0.24 }, .bevel = 0.012 } }, .pos = .{ 0.0, 3.44, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.72, 0.026, 0.10 }, .bevel = 0.006 } }, .pos = .{ 0.0, 3.34, 0.0 }, .material = .strip_warm },
+            },
+        },
+
+        // Sealed auxiliary branch airlock hatch
+        .spine_side_hatch = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.36, 0.014, 0.26 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.007, 0.15 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.30, 0.016, 0.045 } } }, .pos = .{ 0.0, 0.008, 0.25 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.28, 2.20, 0.09 }, .bevel = 0.020 } }, .pos = .{ 0.0, 1.10, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.04, 2.04, 0.055 }, .bevel = 0.014 } }, .pos = .{ 0.0, 1.06, 0.028 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.54, 0.060 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.50, 0.030 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.18, 0.042 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.56, 0.046 }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.22, 0.042 }, .bevel = 0.006 } }, .pos = .{ 0.76, 1.26, 0.025 }, .material = .gunmetal },
+                .{ .shape = .{ .sphere = .{ .r = 0.011, .rings = 6, .sectors = 8 } }, .pos = .{ 0.76, 1.31, 0.050 }, .material = .led_standby_red },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =====================================================================
+        // 1. AXIAL BRIDGE SPINE SHELL, CATWALK & TWIN PANORAMIC SPACE CANOPIES
+        //    5 Spine Ribs at z = -4.80, -2.40, 0.0, +2.40, +4.80
+        // =====================================================================
+        .{
+            .name = "bridge_spine_shell",
+            .role = .architecture,
+            .children = .{
+                // Main spine deck slab + elevated central gridded command catwalk
+                .{ .shape = .{ .box = .{ .dim = .{ 5.96, 0.08, 11.60 } } }, .pos = .{ 0.0, -0.04, 0.0 }, .material = .deck_floor },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.16, 0.016, 10.60 }, .bevel = 0.005 } }, .pos = .{ 0.0, 0.008, 0.0 }, .material = .catwalk_runner },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.96, 0.010, 2.10 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.005, -1.85 }, .material = .catwalk_runner },
+
+                // Recessed cyan axial navigation rails + outer amber safety strips
+                .{ .shape = .{ .box = .{ .dim = .{ 0.024, 0.018, 10.30 } } }, .pos = .{ -1.12, 0.012, 0.0 }, .material = .strip_cyan_nav },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.024, 0.018, 10.30 } } }, .pos = .{ 1.12, 0.012, 0.0 }, .material = .strip_cyan_nav },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.018, 0.012, 9.80 } } }, .pos = .{ -2.18, 0.009, 0.0 }, .material = .strip_amber },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.018, 0.012, 9.80 } } }, .pos = .{ 2.18, 0.009, 0.0 }, .material = .strip_amber },
+
+                // Ceiling deck + longitudinal spine box-girders + brass/teal/orange conduits
+                .{ .shape = .{ .box = .{ .dim = .{ 5.96, 0.08, 11.60 } } }, .pos = .{ 0.0, 3.58, 0.0 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.18, 11.20 }, .bevel = 0.016 } }, .pos = .{ -1.36, 3.45, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.18, 11.20 }, .bevel = 0.016 } }, .pos = .{ 1.36, 3.45, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .cylinder = .{ .r = 0.030, .h = 11.10, .sides = 10 } }, .pos = .{ -1.66, 3.34, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .accent_teal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.024, .h = 11.10, .sides = 10 } }, .pos = .{ -1.54, 3.34, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.030, .h = 11.10, .sides = 10 } }, .pos = .{ 1.66, 3.34, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
+                .{ .shape = .{ .cylinder = .{ .r = 0.024, .h = 11.10, .sides = 10 } }, .pos = .{ 1.54, 3.34, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+
+                // 5 Structural Axial Spine Arches on 2.40m centers
+                .{
+                    .use = .spine_arch_rib,
+                    .pos = .{ 0.0, 0.0, -4.80 },
+                    .repeat = .{ .count = 5, .step = .{ 0.0, 0.0, 2.40 } },
+                },
+
+                // PORT HULL WALL (x = -2.90) with 4.36m Panoramic Space Canopy (z = -2.18..+2.18, y = 1.04..2.48)!
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.56, 3.62 } } }, .pos = .{ -2.90, 1.78, -3.99 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.56, 3.62 } } }, .pos = .{ -2.90, 1.78, 3.99 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.04, 4.38 } } }, .pos = .{ -2.90, 0.52, 0.0 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.10, 4.38 } } }, .pos = .{ -2.90, 3.03, 0.0 }, .material = .hull_wall },
+                // Port Panoramic Canopy Titanium Frame, Angled Mullions & Brass Grab Rail
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.085, 4.46 }, .bevel = 0.018 } }, .pos = .{ -2.84, 1.04, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.085, 4.46 }, .bevel = 0.018 } }, .pos = .{ -2.84, 2.48, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 1.52, 0.085 }, .bevel = 0.018 } }, .pos = .{ -2.84, 1.76, -2.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 1.52, 0.085 }, .bevel = 0.018 } }, .pos = .{ -2.84, 1.76, 2.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 1.42, 0.052 }, .bevel = 0.012 } }, .pos = .{ -2.84, 1.76, -1.10 }, .rot = .{ 6, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 1.42, 0.052 }, .bevel = 0.012 } }, .pos = .{ -2.84, 1.76, 1.10 }, .rot = .{ -6, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 4.24, .sides = 10 } }, .pos = .{ -2.66, 0.98, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{
+                    .pos = .{ -2.72, 2.66, -1.20 },
+                    .rot = .{ 0, 90, 0 },
+                    .screen = .{ .size = .{ 0.86, 0.11 }, .theme = .plaque, .mode = .label, .title = "PORT CANOPY • TAU-9 RING ARC" },
+                },
+
+                // STARBOARD HULL WALL (x = +2.90) with Twin 4.36m Panoramic Space Canopy (z = -2.18..+2.18, y = 1.04..2.48)!
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.56, 3.62 } } }, .pos = .{ 2.90, 1.78, -3.99 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.56, 3.62 } } }, .pos = .{ 2.90, 1.78, 3.99 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.04, 4.38 } } }, .pos = .{ 2.90, 0.52, 0.0 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.10, 4.38 } } }, .pos = .{ 2.90, 3.03, 0.0 }, .material = .hull_wall },
+                // Starboard Panoramic Canopy Titanium Frame, Angled Mullions & Brass Grab Rail
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.085, 4.46 }, .bevel = 0.018 } }, .pos = .{ 2.84, 1.04, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.085, 4.46 }, .bevel = 0.018 } }, .pos = .{ 2.84, 2.48, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 1.52, 0.085 }, .bevel = 0.018 } }, .pos = .{ 2.84, 1.76, -2.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 1.52, 0.085 }, .bevel = 0.018 } }, .pos = .{ 2.84, 1.76, 2.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 1.42, 0.052 }, .bevel = 0.012 } }, .pos = .{ 2.84, 1.76, -1.10 }, .rot = .{ -6, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 1.42, 0.052 }, .bevel = 0.012 } }, .pos = .{ 2.84, 1.76, 1.10 }, .rot = .{ 6, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 4.24, .sides = 10 } }, .pos = .{ 2.66, 0.98, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{
+                    .pos = .{ 2.72, 2.66, -1.20 },
+                    .rot = .{ 0, -90, 0 },
+                    .screen = .{ .size = .{ 0.90, 0.11 }, .theme = .plaque, .mode = .label, .title = "STARBOARD CANOPY • L4 VECTOR" },
+                },
+
+                // Forward Bulkhead Wall (z = -5.68) & Aft Bulkhead Wall (z = +5.68) + cream wainscoting
+                .{ .shape = .{ .box = .{ .dim = .{ 5.96, 3.56, 0.08 } } }, .pos = .{ 0.0, 1.78, -5.68 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.96, 3.56, 0.08 } } }, .pos = .{ 0.0, 1.78, 5.68 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.46, 0.94, 0.035 }, .bevel = 0.008 } }, .pos = .{ -2.02, 0.52, -5.62 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.46, 0.94, 0.035 }, .bevel = 0.008 } }, .pos = .{ 2.02, 0.52, -5.62 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.46, 0.94, 0.035 }, .bevel = 0.008 } }, .pos = .{ -2.02, 0.52, 5.62 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.46, 0.94, 0.035 }, .bevel = 0.008 } }, .pos = .{ 2.02, 0.52, 5.62 }, .material = .hull_cream },
+            },
+        },
+
+        // =====================================================================
+        // 2. SUSPENDED OVERHEAD ORBITAL GYRO-ASTROLABE (CENTER SPINE DOME)
+        // =====================================================================
+        .{
+            .name = "orbital_gyro_astrolabe",
+            .role = .props,
+            .pos = .{ 0.0, 2.58, -0.45 },
+            .children = .{
+                // Ceiling suspension pylon & brass collar
+                .{ .shape = .{ .cylinder = .{ .r = 0.048, .h = 0.62, .sides = 12 } }, .pos = .{ 0.0, 0.62, 0.0 }, .material = .gunmetal },
+                .{ .shape = .{ .torus = .{ .major = 0.54, .minor = 0.018, .sides = 24, .tube_sides = 8 } }, .pos = .{ 0.0, 0.34, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                // Outer spinning brass orbital gimbal
+                .{
+                    .rot = .{ 18, "gyro_outer", 0 },
+                    .children = .{
+                        .{ .shape = .{ .torus = .{ .major = 0.44, .minor = 0.016, .sides = 24, .tube_sides = 8 } }, .material = .brass },
+                        .{ .shape = .{ .sphere = .{ .r = 0.026, .rings = 6, .sectors = 8 } }, .pos = .{ 0.44, 0.0, 0.0 }, .material = .strip_cyan_nav },
+                    },
+                },
+                // Inner counter-rotating titanium & cyan ring plane
+                .{
+                    .rot = .{ 68, "gyro_inner", 14 },
+                    .children = .{
+                        .{ .shape = .{ .torus = .{ .major = 0.31, .minor = 0.013, .sides = 22, .tube_sides = 8 } }, .material = .titanium },
+                        .{ .shape = .{ .torus = .{ .major = 0.21, .minor = 0.009, .sides = 18, .tube_sides = 6 } }, .material = .strip_cyan_nav },
+                    },
+                },
+                // Glowing Tau-9 central holo-sphere
+                .{ .shape = .{ .sphere = .{ .r = 0.095, .rings = 10, .sectors = 16 } }, .material = .gyro_planet_amber },
+            },
+            .glow = .{ .r = 0.42, .offset = .{ 0.0, 0.0, 0.0 }, .color = .{ 1.0, 0.74, 0.32 }, .intensity = "0.24 + 0.12 * slow_pulse" },
+        },
+
+        // =====================================================================
+        // 3. FORWARD MAIN COMMAND BRIDGE HATCH (Z = -5.56) & AFT BULKHEAD GATE (Z = +5.56)
+        // =====================================================================
+        .{
+            .name = "forward_command_bridge_hatch",
+            .role = .portal_door,
+            .pos = .{ 0.0, 0.0, -5.56 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.54, 0.022, 0.44 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.011, 0.22 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.42, 0.024, 0.085 } } }, .pos = .{ 0.0, 0.013, 0.40 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 2.58, 0.20 }, .bevel = 0.026 } }, .pos = .{ -1.12, 1.29, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 2.58, 0.20 }, .bevel = 0.026 } }, .pos = .{ 1.12, 1.29, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.52, 0.26, 0.22 }, .bevel = 0.026 } }, .pos = .{ 0.0, 2.52, 0.0 }, .material = .titanium },
+
+                // Glowing command seam + Command Bridge double doors with split brass officer stripes (parting once pre-check & clearance are established!)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 2.34, 0.04 } } }, .pos = .{ 0.0, 1.20, -0.02 }, .material = .strip_cyan_nav },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.98, 2.36, 0.09 }, .bevel = 0.018 } }, .pos = .{ "-0.50 - 0.065 * bridge_open", 1.20, 0.02 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.98, 2.36, 0.09 }, .bevel = 0.018 } }, .pos = .{ "0.50 + 0.065 * bridge_open", 1.20, 0.02 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.82, 0.62, 0.04 }, .bevel = 0.010 } }, .pos = .{ "-0.50 - 0.065 * bridge_open", 0.56, 0.062 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.82, 0.62, 0.04 }, .bevel = 0.010 } }, .pos = .{ "0.50 + 0.065 * bridge_open", 0.56, 0.062 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.94, 0.075, 0.048 }, .bevel = 0.008 } }, .pos = .{ "-0.49 - 0.065 * bridge_open", 1.16, 0.065 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.94, 0.075, 0.048 }, .bevel = 0.008 } }, .pos = .{ "0.49 + 0.065 * bridge_open", 1.16, 0.065 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.18, 0.045 }, .bevel = 0.008 } }, .pos = .{ "-0.50 - 0.065 * bridge_open", 1.68, 0.066 }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.18, 0.045 }, .bevel = 0.008 } }, .pos = .{ "0.50 + 0.065 * bridge_open", 1.68, 0.066 }, .material = .crt_bezel_dark },
+
+                // Bridge Access Keypad & Jamb Status Box (red watch-seal -> amber pre-check -> green cleared!)
+                .{
+                    .pos = .{ 1.42, 1.28, 0.04 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.28, 0.05 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.13, 0.095, 0.016 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.052, 0.022 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.044, 0.018 }, .bevel = 0.004 } }, .pos = .{ 0.0, -0.056, 0.024 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.011, .rings = 6, .sectors = 8 } }, .pos = .{ -0.042, 0.052, 0.032 }, .material = .led_bridge_red },
+                        .{ .shape = .{ .sphere = .{ .r = 0.011, .rings = 6, .sectors = 8 } }, .pos = .{ 0.0, 0.052, 0.032 }, .material = .led_bridge_amber },
+                        .{ .shape = .{ .sphere = .{ .r = 0.011, .rings = 6, .sectors = 8 } }, .pos = .{ 0.042, 0.052, 0.032 }, .material = .led_bridge_green },
+                    },
+                    .glow = .{ .r = 0.21, .offset = .{ 0.0, 0.02, 0.06 }, .color = .{ 0.30, 0.94, 0.56 }, .intensity = "0.32 * bridge_open" },
+                },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.90, 0.030, 0.048 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.63, 0.10 }, .material = .strip_amber },
+
+                .{
+                    .pos = .{ 0.0, 2.80, 0.05 },
+                    .screen = .{
+                        .size = .{ 1.36, 0.135 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .title = "SECTOR C-01 • COMMAND BRIDGE [WATCH SEAL]",
+                        .states = .{
+                            .{
+                                .when = "bridge_precheck_ok & !bridge_clearance_ok",
+                                .theme = .amber,
+                                .title = "SECTOR C-01 • COMMAND BRIDGE [PRE-CHECK OK]",
+                            },
+                            .{
+                                .when = "bridge_precheck_ok & bridge_clearance_ok",
+                                .theme = .green,
+                                .title = "SECTOR C-01 • COMMAND BRIDGE [CLEARED • OPEN]",
+                            },
+                        },
+                    },
+                },
+            },
+        },
+
+        // Aft Active Return Blast Gate to Sector B-North Pressure Bulkhead (z = +5.56)
+        .{
+            .name = "aft_bulkhead_return_gate",
+            .role = .portal_door,
+            .pos = .{ 0.0, 0.0, 5.56 },
+            .rot = .{ 0, 180, 0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.64, 0.016, 0.34 }, .bevel = 0.005 } }, .pos = .{ 0.0, 0.008, 0.18 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.56, 0.018, 0.055 } } }, .pos = .{ 0.0, 0.009, 0.32 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.56, 2.32, 0.12 }, .bevel = 0.022 } }, .pos = .{ 0.0, 1.16, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.24, 2.14, 0.06 }, .bevel = 0.015 } }, .pos = .{ 0.0, 1.10, 0.030 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.12, 0.10, 0.064 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.10, 0.034 }, .material = .accent_ochre },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.40, 0.22, 0.044 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.62, 0.048 }, .material = .crt_bezel_dark },
+
+                // Active Return Keypad on starboard jamb (local -X = world +X = +0.94)
+                .{
+                    .pos = .{ -0.94, 1.28, 0.04 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.24, 0.045 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.09, 0.016 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.045, 0.020 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.085, 0.042, 0.018 }, .bevel = 0.004 } }, .pos = .{ 0.0, -0.052, 0.022 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ -0.035, 0.045, 0.028 }, .material = .led_green },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.035, 0.045, 0.028 }, .material = .led_amber_pulse },
+                    },
+                    .glow = .{ .r = 0.20, .offset = .{ 0.0, 0.02, 0.06 }, .color = .{ 1.0, 0.68, 0.24 }, .intensity = "0.26 + 0.14 * pulse" },
+                },
+
+                .{
+                    .pos = .{ 0.0, 2.46, 0.04 },
+                    .screen = .{
+                        .size = .{ 1.04, 0.12 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .title = "SECTOR B-NORTH • PRESSURE BULKHEAD",
+                    },
+                },
+            },
+        },
+
+        // Port Aft Sealed EVA Pod Airlock (z = +3.60) & Forward Port Dorsal Sensor Lift (z = -3.60)
+        .{
+            .name = "spine_branch_hatches",
+            .role = .doors,
+            .children = .{
+                .{
+                    .pos = .{ -2.83, 0.0, 3.60 },
+                    .rot = .{ 0, 90, 0 },
+                    .children = .{
+                        .{ .use = .spine_side_hatch },
+                        .{
+                            .pos = .{ 0.0, 2.34, 0.04 },
+                            .screen = .{ .size = .{ 0.84, 0.11 }, .theme = .plaque, .mode = .label, .title = "EVA POD BAY C-01 • AIRLOCK" },
+                        },
+                    },
+                },
+                .{
+                    .pos = .{ 2.83, 0.0, -3.60 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .use = .spine_side_hatch },
+                        .{
+                            .pos = .{ 0.0, 2.34, 0.04 },
+                            .screen = .{ .size = .{ 0.86, 0.11 }, .theme = .plaque, .mode = .label, .title = "DORSAL SENSOR DOME • LIFT" },
+                        },
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 4. PORT ASTROGATION COMPUTER, STARBOARD COMMS + BOT MOTE-7 & AUX CORE
+        // =====================================================================
+        .{
+            .name = "bridge_spine_consoles",
+            .role = .computing,
+            .children = .{
+                // A) Port Forward Astrogation & Flight Vector Workstation
+                .{
+                    .name = "astrogation_workstation",
+                    .pos = .{ -1.78, 0.0, -2.05 },
+                    .rot = .{ 0, 38, 0 },
+                    .shadow = .{ .size = .{ 0.58, 0.36 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.52 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.08, 0.78, 0.56 }, .bevel = 0.016 } }, .pos = .{ 0.0, 0.39, -0.02 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 0.82, 0.62 }, .bevel = 0.010 } }, .pos = .{ -0.55, 0.42, 0.0 }, .material = .walnut },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 0.82, 0.62 }, .bevel = 0.010 } }, .pos = .{ 0.55, 0.42, 0.0 }, .material = .walnut },
+                        .{ .shape = .{ .wedge = .{ .dim = .{ 1.06, 0.14, 0.34 } } }, .pos = .{ 0.0, 0.84, 0.11 }, .material = .retro_putty },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 1.02, .sides = 10 } }, .pos = .{ 0.0, 0.78, 0.31 }, .rot = .{ 0, 0, 90 }, .material = .brass },
+                        // Tactile brass orbital trackball + mechanical key bank
+                        .{ .shape = .{ .sphere = .{ .r = 0.042, .rings = 8, .sectors = 12 } }, .pos = .{ 0.30, 0.865, 0.15 }, .material = .brass },
+                        .{
+                            .shape = .{ .bevel_box = .{ .dim = .{ 0.036, 0.020, 0.036 }, .bevel = 0.004 } },
+                            .pos = .{ -0.38, 0.845, 0.16 },
+                            .rot = .{ 22, 0, 0 },
+                            .repeat = .{ .count = 6, .step = .{ 0.052, 0.0, 0.0 } },
+                            .material = .retro_beige,
+                        },
+                        // Dual CRT Turret (Radar + Terminal)
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.08, 0.44, 0.22 }, .bevel = 0.016 } }, .pos = .{ 0.0, 1.10, -0.10 }, .rot = .{ -12, 0, 0 }, .material = .retro_beige },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.54, 0.36, 0.025 }, .bevel = 0.008 } }, .pos = .{ -0.22, 1.105, 0.006 }, .rot = .{ -12, 0, 0 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.40, 0.36, 0.025 }, .bevel = 0.008 } }, .pos = .{ 0.28, 1.105, 0.006 }, .rot = .{ -12, 0, 0 }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ -0.22, 1.108, 0.020 },
+                            .rot = .{ -12, 0, 0 },
+                            .screen = .{
+                                .size = .{ 0.50, 0.32 },
+                                .theme = .cyan,
+                                .mode = .terminal,
+                                .font_scale = 0.82,
+                                .title = "ASTROGATION // TAU-9 TRACK",
+                                .lines = .{
+                                    "PRIMARY : TAU-9 GAS GIANT",
+                                    "DRIFT   : +0.03 m/s [TRIM]",
+                                    "BEACONS : STANDARD",
+                                    "GYRO    : 1.0x TRACKING",
+                                    "> OPEN [SPACE] TO LOCK L4",
+                                },
+                                .states = .{
+                                    .{
+                                        .when = "nav_vector_locked",
+                                        .theme = .green,
+                                        .title = "ASTROGATION // L4 LOCKED",
+                                        .lines = .{
+                                            "PRIMARY : TAU-9 GAS GIANT",
+                                            "DRIFT   : 0.00 m/s [LOCKED]",
+                                            "VECTOR  : L4 APPROACH GREEN",
+                                            "GYRO    : PHASE-SYNCED",
+                                            "> VECTOR NOMINAL • CLEAR",
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                        .{
+                            .pos = .{ 0.28, 1.108, 0.020 },
+                            .rot = .{ -12, 0, 0 },
+                            .screen = .{
+                                .size = .{ 0.36, 0.32 },
+                                .theme = .cyan,
+                                .mode = .radar,
+                                .font_scale = 0.84,
+                                .title = "ORBIT // EPHEMERIS",
+                                .lines = .{ "RING TAU-9", "ALT 42,100 km" },
+                            },
+                        },
+                    },
+                },
+
+                // B) Starboard Forward Bridge Comms & Clearance Workstation
+                .{
+                    .name = "bridge_comms_workstation",
+                    .pos = .{ 1.78, 0.0, -2.05 },
+                    .rot = .{ 0, -38, 0 },
+                    .shadow = .{ .size = .{ 0.58, 0.36 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.52 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.08, 0.78, 0.56 }, .bevel = 0.016 } }, .pos = .{ 0.0, 0.39, -0.02 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 0.82, 0.62 }, .bevel = 0.010 } }, .pos = .{ -0.55, 0.42, 0.0 }, .material = .walnut },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 0.82, 0.62 }, .bevel = 0.010 } }, .pos = .{ 0.55, 0.42, 0.0 }, .material = .walnut },
+                        .{ .shape = .{ .wedge = .{ .dim = .{ 1.06, 0.14, 0.34 } } }, .pos = .{ 0.0, 0.84, 0.11 }, .material = .retro_putty },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 1.02, .sides = 10 } }, .pos = .{ 0.0, 0.78, 0.31 }, .rot = .{ 0, 0, 90 }, .material = .brass },
+                        // Comms handset cradle + cartridge slots
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.095, 0.042, 0.18 }, .bevel = 0.012 } }, .pos = .{ -0.34, 0.86, 0.14 }, .rot = .{ 18, 0, 0 }, .material = .accent_orange },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.070, 0.045, 0.028 }, .bevel = 0.004 } }, .pos = .{ 0.24, 0.86, 0.14 }, .rot = .{ 22, 0, 0 }, .material = .accent_teal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.070, 0.045, 0.028 }, .bevel = 0.004 } }, .pos = .{ 0.34, 0.86, 0.14 }, .rot = .{ 22, 0, 0 }, .material = .accent_ochre },
+                        // Dual CRT Turret (Amber Comms + Telemetry)
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.08, 0.44, 0.22 }, .bevel = 0.016 } }, .pos = .{ 0.0, 1.10, -0.10 }, .rot = .{ -12, 0, 0 }, .material = .retro_beige },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.56, 0.36, 0.025 }, .bevel = 0.008 } }, .pos = .{ -0.20, 1.105, 0.006 }, .rot = .{ -12, 0, 0 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 0.36, 0.025 }, .bevel = 0.008 } }, .pos = .{ 0.29, 1.105, 0.006 }, .rot = .{ -12, 0, 0 }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ -0.20, 1.108, 0.020 },
+                            .rot = .{ -12, 0, 0 },
+                            .screen = .{
+                                .size = .{ 0.52, 0.32 },
+                                .theme = .amber,
+                                .mode = .terminal,
+                                .font_scale = 0.82,
+                                .title = "BRIDGE WATCH // CLEARANCE",
+                                .lines = .{
+                                    "SECTOR C-01 : SHIFT WATCH",
+                                    "MOTE-7 BOT  : AT PLINTH",
+                                    "NAV VECTOR  : PENDING LOCK",
+                                    "AUX CORE    : 99.8% ONLINE",
+                                    "> OPEN [SPACE] FOR COMMS",
+                                },
+                                .states = .{
+                                    .{
+                                        .when = "bridge_precheck_ok & !bridge_clearance_ok",
+                                        .theme = .cyan,
+                                        .title = "BRIDGE WATCH // PRE-CHECK OK",
+                                        .lines = .{
+                                            "SECTOR C-01 : PRE-CHECK OK",
+                                            "MOTE-7 BOT  : LOG VERIFIED",
+                                            "CLEARANCE   : RUN [3] TO AUTH",
+                                            "AUX CORE    : 99.8% ONLINE",
+                                            "> OPEN [SPACE] FOR CLEARANCE",
+                                        },
+                                    },
+                                    .{
+                                        .when = "bridge_precheck_ok & bridge_clearance_ok",
+                                        .theme = .green,
+                                        .title = "BRIDGE WATCH // CLEARED C-01",
+                                        .lines = .{
+                                            "SECTOR C-01 : HATCH UNSEALED",
+                                            "PRE-CHECK   : VERIFIED [OK]",
+                                            "CLEARANCE   : ESTABLISHED",
+                                            "AUX CORE    : 99.8% ONLINE",
+                                            "> ENTER COMMAND BRIDGE AHEAD",
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                        .{
+                            .pos = .{ 0.29, 1.108, 0.020 },
+                            .rot = .{ -12, 0, 0 },
+                            .screen = .{
+                                .size = .{ 0.34, 0.32 },
+                                .theme = .green,
+                                .mode = .telemetry,
+                                .font_scale = 0.84,
+                                .title = "COMMS // RELAY",
+                                .lines = .{
+                                    "CH-01 BRIDGE",
+                                    "CH-04 RING B",
+                                    "SNR   41.2 dB",
+                                },
+                            },
+                        },
+                    },
+                },
+
+                // C) Friendly Bridge Watch Companion Bot MOTE-7 on Charging Plinth!
+                .{
+                    .name = "watch_bot_mote7",
+                    .pos = .{ 2.28, 0.0, -0.92 },
+                    .rot = .{ 0, -68, 0 },
+                    .shadow = .{ .size = .{ 0.26, 0.26 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.48 },
+                    .children = .{
+                        // Charging dock plinth
+                        .{ .shape = .{ .cylinder = .{ .r = 0.24, .h = 0.68, .sides = 16 } }, .pos = .{ 0.0, 0.34, 0.0 }, .material = .gunmetal },
+                        .{ .shape = .{ .torus = .{ .major = 0.22, .minor = 0.014, .sides = 16, .tube_sides = 8 } }, .pos = .{ 0.0, 0.68, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        // Bot torso
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 0.26, 0.22 }, .bevel = 0.04 } }, .pos = .{ 0.0, 0.84, 0.0 }, .material = .retro_beige },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.08, 0.02 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.82, 0.112 }, .material = .accent_teal },
+                        // Animated Bot Head + Visor Face
+                        .{
+                            .pos = .{ 0.0, 1.08, 0.0 },
+                            .rot = .{ "bot_nod", "bot_turn", 0 },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.22, 0.22 }, .bevel = 0.045 } }, .material = .retro_beige },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.27, 0.16, 0.02 }, .bevel = 0.020 } }, .pos = .{ 0.0, 0.01, 0.105 }, .material = .crt_bezel_dark },
+                                .{
+                                    .pos = .{ 0.0, 0.01, 0.118 },
+                                    .screen = .{
+                                        .size = .{ 0.24, 0.14 },
+                                        .theme = .bot,
+                                        .mode = .bot_face,
+                                        .title = "MOTE-7",
+                                    },
+                                },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.008, .h = 0.14, .sides = 8 } }, .pos = .{ -0.10, 0.17, 0.0 }, .rot = .{ 0, 0, 12 }, .material = .brass },
+                                .{ .shape = .{ .sphere = .{ .r = 0.018, .rings = 6, .sectors = 8 } }, .pos = .{ -0.115, 0.24, 0.0 }, .material = .strip_cyan_nav },
+                            },
+                        },
+                    },
+                },
+
+                // D) Starboard Aft Bay (x = +2.64, z = +3.05): Auxiliary Power & Gyro-Stabilizer Core
+                .{
+                    .name = "spine_aux_power_core",
+                    .pos = .{ 2.66, 0.0, 3.05 },
+                    .rot = .{ 0, -90, 0 },
+                    .shadow = .{ .size = .{ 0.62, 0.24 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.48 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.32, 2.22, 0.24 }, .bevel = 0.018 } }, .pos = .{ 0.0, 1.11, -0.06 }, .material = .gunmetal },
+                        // Twin glowing cyan field-coil columns
+                        .{ .shape = .{ .cylinder = .{ .r = 0.105, .h = 1.42, .sides = 14 } }, .pos = .{ -0.34, 0.96, 0.06 }, .material = .coil_cyan_glow },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.105, .h = 1.42, .sides = 14 } }, .pos = .{ 0.02, 0.96, 0.06 }, .material = .coil_cyan_glow },
+                        .{ .shape = .{ .torus = .{ .major = 0.125, .minor = 0.016, .sides = 14, .tube_sides = 8 } }, .pos = .{ -0.34, 0.66, 0.06 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        .{ .shape = .{ .torus = .{ .major = 0.125, .minor = 0.016, .sides = 14, .tube_sides = 8 } }, .pos = .{ -0.34, 1.26, 0.06 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        .{ .shape = .{ .torus = .{ .major = 0.125, .minor = 0.016, .sides = 14, .tube_sides = 8 } }, .pos = .{ 0.02, 0.66, 0.06 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        .{ .shape = .{ .torus = .{ .major = 0.125, .minor = 0.016, .sides = 14, .tube_sides = 8 } }, .pos = .{ 0.02, 1.26, 0.06 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        // Right-side tactile coupler switch panel + Nixie ship chronometer
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 0.94, 0.16 }, .bevel = 0.012 } }, .pos = .{ 0.42, 1.16, 0.04 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.16, 0.045 }, .bevel = 0.008 } }, .pos = .{ 0.42, 1.02, 0.13 }, .material = .accent_orange },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.24, 0.03 }, .bevel = 0.006 } }, .pos = .{ 0.42, 1.40, 0.125 }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ 0.42, 1.40, 0.144 },
+                            .screen = .{
+                                .size = .{ 0.28, 0.20 },
+                                .theme = .green,
+                                .mode = .oscilloscope,
+                                .font_scale = 0.86,
+                                .title = "AUX // COILS",
+                                .lines = .{ "99.8% BUS", "STABLE" },
+                            },
+                        },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.16, 0.045 }, .bevel = 0.008 } }, .pos = .{ -0.14, 1.94, 0.08 }, .material = .walnut },
+                        .{
+                            .pos = .{ -0.14, 1.94, 0.106 },
+                            .screen = .{
+                                .size = .{ 0.56, 0.12 },
+                                .theme = .nixie,
+                                .mode = .clock,
+                                .font_scale = 0.82,
+                                .title = "18:30 • SPINE C-FWD",
+                            },
+                        },
+                    },
+                },
+
+                // E) Port Canopy Observation Bench & Signature Greenery Planter
+                .{
+                    .name = "port_canopy_lounge",
+                    .pos = .{ 0.0, 0.0, 1.15 },
+                    .children = .{
+                        .{
+                            .pos = .{ -2.32, 0.0, 0.0 },
+                            .shadow = .{ .size = .{ 0.26, 0.72 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.48 },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.042, 1.36 }, .bevel = 0.008 } }, .pos = .{ 0, 0.40, 0 }, .material = .walnut },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.40, 0.075, 1.30 }, .bevel = 0.020 } }, .pos = .{ 0.01, 0.455, 0 }, .material = .cognac_leather },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.38, 0.28 }, .bevel = 0.008 } }, .pos = .{ 0, 0.19, -0.48 }, .material = .gunmetal },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.38, 0.28 }, .bevel = 0.008 } }, .pos = .{ 0, 0.19, 0.48 }, .material = .gunmetal },
+                            },
+                        },
+                        .{
+                            .pos = .{ -2.34, 0.0, 0.96 },
+                            .shadow = .{ .size = .{ 0.20, 0.20 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.46 },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.38, 0.30 }, .bevel = 0.012 } }, .pos = .{ 0, 0.19, 0 }, .material = .retro_putty },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.04, 0.24 }, .bevel = 0.004 } }, .pos = .{ 0, 0.37, 0 }, .material = .terracotta },
+                                .{ .shape = .{ .sphere = .{ .radii = .{ 0.105, 0.125, 0.105 }, .rings = 7, .sectors = 12 } }, .pos = .{ 0.0, 0.48, 0.0 }, .material = .plant_green },
+                                .{ .shape = .{ .sphere = .{ .radii = .{ 0.075, 0.095, 0.075 }, .rings = 6, .sectors = 10 } }, .pos = .{ 0.045, 0.52, 0.035 }, .material = .plant_green },
+                                .{ .shape = .{ .sphere = .{ .radii = .{ 0.070, 0.090, 0.075 }, .rings = 6, .sectors = 10 } }, .pos = .{ -0.045, 0.50, -0.035 }, .material = .plant_green },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

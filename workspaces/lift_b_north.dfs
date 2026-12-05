@@ -1,0 +1,542 @@
+// =====================================================================================================
+// LIFT B-NORTH // Inter-deck transit lift (decks A-D)
+//
+// This is an *add-on link* scene: it loads standalone (open it from the workspace drawer), but in the
+// ship it is summoned from the starboard hatch in `bulkhead.dfs` (Sector B-North // Pressure Bulkhead)
+// and stitched into that scene on demand — no door press, no cutscene, no scene transition. The load
+// stage starts when the lift is summoned; the car is added to the scene the moment its doors open.
+//
+// FRAME  Local origin = centre of the landing doorway at floor level (the outer face of the host hull
+//        wall). Local +Z points out into the host room (the way you walk out of the car), local -Z runs
+//        into the car, local +X is on your right as you walk in.
+//
+// DECKS  Decks A-D are add-on links of this scene (see `.addons`). They are *not built yet*, so their
+//        scene files don't exist and the engine reports them offline (`deck_x_offline`): pressing their
+//        buttons is rejected. Deck B is `resident` — the lift is docked at the B-North bulkhead. When a
+//        deck scene is added next to this file (deck_a.dfs, ...) it connects with no change here: it is
+//        loaded on demand and stitched at this landing (mounted at the local origin) once the doors open.
+//
+// STATE  The engine publishes (non-persistent) vars per link, used below:
+//          deck_x_ready / deck_x_offline / deck_x_loading / deck_x_rejected / deck_x_here / deck_x_progress
+//          lift_b_north_doors  0..1 doors-open value while hosted (defaults to fully open standalone)
+// =====================================================================================================
+.{
+    .space = 1,
+    .name = "LIFT B-NORTH // Decks A-D",
+    .description = "Inter-deck transit lift serving Decks A-D from the Sector B-North pressure bulkhead — a brushed-titanium car with an amber-trimmed deck selector panel and live deck indicator. Only Deck B is currently connected.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.0, 1.58, -0.72 },
+        .target = .{ 0.30, 1.40, -2.20 },
+        .distance = 2.0,
+        .yaw = -9.0,
+        .pitch = -3.0,
+        .fov = 62.0,
+        .walk_speed = 1.7,
+        // Walkable floor of the car (local frame). Hosted, this is mapped through the mount transform.
+        .bounds = .{ -0.85, 0.85, -1.95, -0.30 },
+    },
+
+    // Stitched decks. Level scenes are authored with their lift landing at their origin, facing local +Z.
+    .addons = .{
+        .{ .name = "deck_a", .label = "DECK A", .scene = "deck_a.dfs", .pos = .{ 0.0, 0.0, 0.0 }, .rot = .{ 0.0, 0.0, 0.0 } },
+        .{ .name = "deck_b", .label = "DECK B", .resident = true },
+        .{ .name = "deck_c", .label = "DECK C", .scene = "deck_c.dfs", .pos = .{ 0.0, 0.0, 0.0 }, .rot = .{ 0.0, 0.0, 0.0 } },
+        .{ .name = "deck_d", .label = "DECK D", .scene = "deck_d.dfs", .pos = .{ 0.0, 0.0, 0.0 }, .rot = .{ 0.0, 0.0, 0.0 } },
+    },
+
+    .glances = .{
+        .{ .name = "Deck Panel", .yaw = -4.0, .pitch = -3.0, .lean = 0.0 },
+        .{ .name = "Deck Directory", .yaw = 22.0, .pitch = 0.0, .lean = 0.06 },
+        .{ .name = "Floor Indicator", .yaw = 180.0, .pitch = 18.0, .lean = 0.0 },
+        .{ .name = "Doors", .yaw = 180.0, .pitch = -2.0, .lean = 0.0 },
+    },
+
+    .controls = .{
+        // Deck selector buttons (panel on the back wall: local (0.46, 1.30, -2.275), buttons at x = 0.40).
+        .{
+            .name = "deck_btn_d",
+            .addon = .deck_d,
+            .label = "Deck D",
+            .prompt = "Select Deck D",
+            .hint = "Select deck",
+            .off_label = "Deck D • NOT CONNECTED",
+            .off_prompt = "Select Deck D",
+            .done_label = "Deck D • CURRENT LEVEL",
+            .done_prompt = "You Are Here",
+            .done_badge = "HERE",
+            .instructions = "Deck D is not connected to this lift yet — the selector will reject it.",
+            .pos = .{ 0.40, 1.45, -2.22 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 2.9,
+            .card_offset = .{ -250.0, 0.0 },
+        },
+        .{
+            .name = "deck_btn_c",
+            .addon = .deck_c,
+            .label = "Deck C",
+            .prompt = "Select Deck C",
+            .hint = "Select deck",
+            .off_label = "Deck C • NOT CONNECTED",
+            .off_prompt = "Select Deck C",
+            .done_label = "Deck C • CURRENT LEVEL",
+            .done_prompt = "You Are Here",
+            .done_badge = "HERE",
+            .instructions = "Deck C (Bridge Spine / Command) is not connected to this lift yet — the selector will reject it.",
+            .pos = .{ 0.40, 1.25, -2.22 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 2.9,
+            .card_offset = .{ -250.0, 0.0 },
+        },
+        .{
+            .name = "deck_btn_b",
+            .addon = .deck_b,
+            .label = "Deck B",
+            .prompt = "Select Deck B",
+            .hint = "Select deck",
+            .done_label = "Deck B • CURRENT LEVEL",
+            .done_prompt = "You Are Here",
+            .done_badge = "HERE",
+            .instructions = "The lift is docked at Deck B (Sector B-North pressure bulkhead) — you are already here.",
+            .pos = .{ 0.40, 1.05, -2.22 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 2.9,
+            .card_offset = .{ -250.0, 0.0 },
+        },
+        .{
+            .name = "deck_btn_a",
+            .addon = .deck_a,
+            .label = "Deck A",
+            .prompt = "Select Deck A",
+            .hint = "Select deck",
+            .off_label = "Deck A • NOT CONNECTED",
+            .off_prompt = "Select Deck A",
+            .done_label = "Deck A • CURRENT LEVEL",
+            .done_prompt = "You Are Here",
+            .done_badge = "HERE",
+            .instructions = "Deck A is not connected to this lift yet — the selector will reject it.",
+            .pos = .{ 0.40, 0.85, -2.22 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 2.9,
+            .card_offset = .{ -250.0, 0.0 },
+        },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .pulse_fast = "0.5 + 0.5 * sin(t * tau * 2.5)",
+        // Standalone default: doors fully open. Hosted, the engine drives this 0 -> 1 when the car is stitched in.
+        .lift_b_north_doors = 1.0,
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.0015, 0.003, 0.009 },
+        .sky_horizon = .{ 0.006, 0.015, 0.034 },
+        .sky_bottom = .{ 0.002, 0.003, 0.007 },
+        .nebula_color = .{ 0.06, 0.25, 0.36 },
+        .nebula_accent = .{ 0.58, 0.23, 0.11 },
+        .planet_dir = .{ -0.84, 0.17, -0.51 },
+        .planet_color = .{ 0.85, 0.63, 0.41 },
+        .planet_radius = 0.120,
+        .star_density = 1.40,
+
+        .sun_dir = .{ -0.80, 0.42, -0.43 },
+        .sun_color = .{ 0.82, 0.90, 1.0 },
+        .sun_intensity = 0.30,
+
+        .hemi_sky = .{ 0.15, 0.19, 0.28 },
+        .hemi_ground = .{ 0.21, 0.14, 0.10 },
+        .ambient = 0.34,
+
+        .fog_color = .{ 0.022, 0.028, 0.042 },
+        .fog_density = 0.006,
+    },
+
+    .lights = .{
+        .{
+            .name = "car_ceiling_warm",
+            .pos = .{ 0.0, 2.30, -1.25 },
+            .color = .{ 1.0, 0.88, 0.72 },
+            .intensity = 2.30,
+            .radius = 4.20,
+        },
+        .{
+            .name = "car_panel_cyan",
+            .pos = .{ 0.46, 1.55, -1.95 },
+            .color = .{ 0.30, 0.86, 1.0 },
+            .intensity = "0.95 + 0.18 * pulse",
+            .radius = 2.40,
+        },
+        .{
+            .name = "car_threshold_amber",
+            .pos = .{ 0.0, 0.40, -0.45 },
+            .color = .{ 1.0, 0.70, 0.34 },
+            .intensity = 1.20,
+            .radius = 2.40,
+        },
+    },
+
+    .materials = .{
+        .deck_floor = .{ .albedo = .{ 0.125, 0.14, 0.165 }, .roughness = 0.50, .metallic = 0.20, .pattern = .hull_panel, .pattern_scale = 1.15, .pattern_strength = 0.25 },
+        .walkway_runner = .{ .albedo = .{ 0.095, 0.11, 0.13 }, .roughness = 0.68, .metallic = 0.10, .pattern = .grid, .pattern_scale = 2.2, .pattern_strength = 0.26 },
+        .hull_wall = .{ .albedo = .{ 0.195, 0.22, 0.26 }, .roughness = 0.56, .metallic = 0.20, .pattern = .hull_panel, .pattern_scale = 0.85, .pattern_strength = 0.20 },
+        .hull_cream = .{ .albedo = .{ 0.72, 0.69, 0.63 }, .roughness = 0.50, .metallic = 0.06, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.12 },
+        .hull_slate = .{ .albedo = .{ 0.27, 0.31, 0.36 }, .roughness = 0.50, .metallic = 0.24, .pattern = .hull_panel, .pattern_scale = 1.0, .pattern_strength = 0.18 },
+        .hull_rib = .{ .albedo = .{ 0.135, 0.15, 0.18 }, .roughness = 0.38, .metallic = 0.55, .pattern = .brushed_metal, .pattern_scale = 2.0, .pattern_strength = 0.18 },
+        .titanium = .{ .albedo = .{ 0.56, 0.58, 0.62 }, .roughness = 0.28, .metallic = 0.78, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.20 },
+        .gunmetal = .{ .albedo = .{ 0.125, 0.135, 0.155 }, .roughness = 0.36, .metallic = 0.66, .pattern = .brushed_metal, .pattern_scale = 2.5, .pattern_strength = 0.16 },
+        .brass = .{ .albedo = .{ 0.84, 0.62, 0.28 }, .roughness = 0.24, .metallic = 0.86, .pattern = .brushed_metal, .pattern_scale = 4.0, .pattern_strength = 0.14 },
+        .acoustic_ochre = .{ .albedo = .{ 0.58, 0.42, 0.19 }, .roughness = 0.84, .pattern = .fabric, .pattern_scale = 3.2, .pattern_strength = 0.22, .sheen = 0.32 },
+        .crt_bezel_dark = .{ .albedo = .{ 0.06, 0.065, 0.075 }, .roughness = 0.24, .metallic = 0.08 },
+        .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32, .metallic = 0.04 },
+        .accent_ochre = .{ .albedo = .{ 0.88, 0.62, 0.18 }, .roughness = 0.34, .metallic = 0.05 },
+        .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 2.6, .pattern_strength = 0.48 },
+
+        .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.5, 1.85, 1.08 } },
+        .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.2, .emission = .{ 1.9, 1.0, 0.24 } },
+        .strip_cyan = .{ .albedo = .{ 0.25, 0.88, 1.0 }, .roughness = 0.2, .emission = .{ 0.35, 1.55, 1.95 } },
+
+        // Deck button lenses: green = current level, dim red = offline, flashing red = rejected, cyan = en route
+        .led_deck_a = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_a_ready + [1.45, 0.24, 0.14] * (0.34 * deck_a_offline + 2.2 * deck_a_rejected * (0.55 + 0.45 * pulse_fast)) + [0.30, 1.55, 1.95] * deck_a_loading" },
+        .led_deck_b = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * (0.85 + 0.15 * deck_b_here) + [1.45, 0.24, 0.14] * (0.34 * deck_b_offline + 2.2 * deck_b_rejected)" },
+        .led_deck_c = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_c_ready + [1.45, 0.24, 0.14] * (0.34 * deck_c_offline + 2.2 * deck_c_rejected * (0.55 + 0.45 * pulse_fast)) + [0.30, 1.55, 1.95] * deck_c_loading" },
+        .led_deck_d = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_d_ready + [1.45, 0.24, 0.14] * (0.34 * deck_d_offline + 2.2 * deck_d_rejected * (0.55 + 0.45 * pulse_fast)) + [0.30, 1.55, 1.95] * deck_d_loading" },
+        .led_door_amber = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.2, 1.2, 0.22] * (0.45 + 0.55 * pulse)" },
+    },
+
+    .prefabs = .{
+        // One sliding car-door leaf (0.62 wide, 2.12 tall), detailed on both faces.
+        .car_door_leaf = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 2.12, 0.04 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.06, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 1.96, 0.012 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.06, 0.024 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 1.96, 0.012 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.06, -0.024 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.52, 0.014 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.46, 0.030 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.52, 0.014 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.46, -0.030 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.30, 0.024, 0.014 } } }, .pos = .{ 0.0, 1.62, 0.032 }, .material = .strip_amber },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.30, 0.024, 0.014 } } }, .pos = .{ 0.0, 1.62, -0.032 }, .material = .strip_amber },
+            },
+        },
+
+        // One deck-selector row: letter plate, push button + status lens, live status text.
+        .deck_button_row = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.12, 0.020 }, .bevel = 0.006 } }, .pos = .{ -0.20, 0.0, 0.042 }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .cylinder = .{ .r = 0.064, .h = 0.020, .sides = 20 } }, .pos = .{ -0.06, 0.0, 0.036 }, .rot = .{ 90, 0, 0 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.050, .h = 0.030, .sides = 20 } }, .pos = .{ -0.06, 0.0, 0.044 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.085, 0.016 }, .bevel = 0.005 } }, .pos = .{ 0.14, 0.0, 0.042 }, .material = .crt_bezel_dark },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =================================================================================
+        // 1. CAR SHELL — floor, ceiling, walls, shaft frame (2.2m x 2.1m x 2.5m interior)
+        // =================================================================================
+        .{
+            .name = "lift_car_shell",
+            .role = .architecture,
+            .children = .{
+                // Floor, gridded runner, amber guide strips, hazard threshold + sill plate
+                .{ .shape = .{ .box = .{ .dim = .{ 2.40, 0.08, 2.40 } } }, .pos = .{ 0.0, -0.04, -1.20 }, .material = .deck_floor },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.44, 0.012, 2.00 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.006, -1.25 }, .material = .walkway_runner },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.018, 0.014, 1.90 } } }, .pos = .{ -0.80, 0.012, -1.25 }, .material = .strip_amber },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.018, 0.014, 1.90 } } }, .pos = .{ 0.80, 0.012, -1.25 }, .material = .strip_amber },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.36, 0.02, 0.22 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.010, -0.10 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.24, 0.016, 0.06 } } }, .pos = .{ 0.0, 0.021, -0.19 }, .material = .hazard_trim },
+
+                // Ceiling with recessed luminaire + side beams
+                .{ .shape = .{ .box = .{ .dim = .{ 2.40, 0.08, 2.40 } } }, .pos = .{ 0.0, 2.54, -1.20 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.42, 0.02, 1.02 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.49, -1.25 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.30, 0.03, 0.90 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.485, -1.25 }, .material = .strip_warm },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.10, 2.24 }, .bevel = 0.012 } }, .pos = .{ -1.00, 2.46, -1.26 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.10, 2.24 }, .bevel = 0.012 } }, .pos = .{ 1.00, 2.46, -1.26 }, .material = .hull_rib },
+
+                // Side + back walls
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.54, 2.24 } } }, .pos = .{ -1.14, 1.27, -1.26 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.54, 2.24 } } }, .pos = .{ 1.14, 1.27, -1.26 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.40, 2.54, 0.08 } } }, .pos = .{ 0.0, 1.27, -2.34 }, .material = .hull_wall },
+
+                // Front wall flanking the doorway (opening +-0.60, 2.12 tall) + shaft frame
+                .{ .shape = .{ .box = .{ .dim = .{ 0.60, 2.54, 0.10 } } }, .pos = .{ -0.90, 1.27, -0.16 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.60, 2.54, 0.10 } } }, .pos = .{ 0.90, 1.27, -0.16 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.20, 0.42, 0.10 } } }, .pos = .{ 0.0, 2.33, -0.16 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.30, 0.20 }, .bevel = 0.016 } }, .pos = .{ -0.66, 1.15, -0.10 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.30, 0.20 }, .bevel = 0.016 } }, .pos = .{ 0.66, 1.15, -0.10 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.44, 0.16, 0.12 }, .bevel = 0.016 } }, .pos = .{ 0.0, 2.20, -0.05 }, .material = .titanium },
+
+                // Wainscot, ochre acoustic panels, brass handrails + brackets on both side walls
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 1.80 }, .bevel = 0.008 } }, .pos = .{ -1.080, 0.50, -1.30 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 1.80 }, .bevel = 0.008 } }, .pos = .{ 1.080, 0.50, -1.30 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.84, 1.62 }, .bevel = 0.010 } }, .pos = .{ -1.082, 1.58, -1.30 }, .material = .acoustic_ochre },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.84, 1.62 }, .bevel = 0.010 } }, .pos = .{ 1.082, 1.58, -1.30 }, .material = .acoustic_ochre },
+                .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 1.86, .sides = 10 } }, .pos = .{ -1.03, 0.98, -1.30 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 1.86, .sides = 10 } }, .pos = .{ 1.03, 0.98, -1.30 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.07, 0.04, 0.04 }, .bevel = 0.006 } }, .pos = .{ -1.065, 0.98, -0.62 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.07, 0.04, 0.04 }, .bevel = 0.006 } }, .pos = .{ -1.065, 0.98, -1.98 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.07, 0.04, 0.04 }, .bevel = 0.006 } }, .pos = .{ 1.065, 0.98, -0.62 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.07, 0.04, 0.04 }, .bevel = 0.006 } }, .pos = .{ 1.065, 0.98, -1.98 }, .material = .gunmetal },
+
+                // Back wall wainscot + brass chair-rail + corner posts
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.00, 0.84, 0.03 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.50, -2.285 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.00, 0.026, 0.03 } } }, .pos = .{ 0.0, 0.935, -2.282 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 2.50, 0.10 }, .bevel = 0.012 } }, .pos = .{ -1.07, 1.25, -2.25 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 2.50, 0.10 }, .bevel = 0.012 } }, .pos = .{ 1.07, 1.25, -2.25 }, .material = .hull_rib },
+            },
+        },
+
+        // =================================================================================
+        // 2. CAR DOORS — two leaves, driven by lift_b_north_doors (0 closed .. 1 open)
+        //    Leaves slide outward over the exterior of the front wall; they open with the
+        //    host's landing doors the moment the car is stitched into the scene.
+        // =================================================================================
+        .{
+            .name = "car_doors",
+            .role = .doors,
+            .pos = .{ 0.0, 0.0, -0.07 },
+            .children = .{
+                .{ .use = .car_door_leaf, .pos = .{ "-(0.31 + 0.60 * lift_b_north_doors)", 0.0, 0.0 } },
+                .{ .use = .car_door_leaf, .pos = .{ "0.31 + 0.60 * lift_b_north_doors", 0.0, 0.0 } },
+            },
+        },
+
+        // =================================================================================
+        // 3. LIVE DECK INDICATOR above the doors (inside), facing the car interior
+        // =================================================================================
+        .{
+            .name = "floor_indicator",
+            .pos = .{ 0.0, 2.33, -0.222 },
+            .rot = .{ 0, 180, 0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.74, 0.26, 0.030 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.0, -0.014 }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.80, 0.030, 0.020 }, .bevel = 0.006 } }, .pos = .{ 0.0, -0.15, -0.010 }, .material = .strip_amber },
+                .{
+                    .pos = .{ 0.0, 0.0, 0.004 },
+                    .screen = .{
+                        .size = .{ 0.66, 0.20 },
+                        .theme = .nixie,
+                        .mode = .label,
+                        .font_scale = 1.15,
+                        .title = "DECK B",
+                        .states = .{
+                            .{ .when = "deck_a_ready", .title = "DECK A" },
+                            .{ .when = "deck_c_ready", .title = "DECK C" },
+                            .{ .when = "deck_d_ready", .title = "DECK D" },
+                        },
+                    },
+                },
+            },
+        },
+
+        // =================================================================================
+        // 4. DECK SELECTOR PANEL (back wall, right of centre). Buttons: D, C, B, A (top to bottom).
+        // =================================================================================
+        .{
+            .name = "deck_selector_panel",
+            .role = .computing,
+            .pos = .{ 0.46, 1.30, -2.275 },
+            .children = .{
+                // Back plate + face plate
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.64, 1.34, 0.05 }, .bevel = 0.014 } }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 1.28, 0.020 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.0, 0.030 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.56, 0.022, 0.014 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.265, 0.042 }, .material = .strip_amber },
+
+                // Status display: shows the current deck + the reason a deck was rejected
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.52, 0.32, 0.026 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.46, 0.045 }, .material = .crt_bezel_dark },
+                .{
+                    .name = "deck_selector_display",
+                    .role = .screen,
+                    .pos = .{ 0.0, 0.46, 0.060 },
+                    .screen = .{
+                        .size = .{ 0.47, 0.27 },
+                        .theme = .cyan,
+                        .mode = .terminal,
+                        .font_scale = 1.20,
+                        .title = "LIFT B-NORTH // DECKS",
+                        .lines = .{
+                            "NOW SERVING : DECK B",
+                            "DECKS A C D : OFFLINE",
+                            "> PRESS A DECK BUTTON",
+                        },
+                        .states = .{
+                            .{
+                                .when = "!deck_a_offline & !deck_c_offline & !deck_d_offline",
+                                .lines = .{ "NOW SERVING : DECK B", "DECKS A C D : LINKED", "> PRESS A DECK BUTTON" },
+                            },
+                            .{
+                                .when = "deck_a_loading",
+                                .theme = .amber,
+                                .title = "DECK A // EN ROUTE",
+                                .lines = .{ "CAR TRAVELLING TO A", "STAND CLEAR OF DOORS", "> LOADING LEVEL" },
+                            },
+                            .{
+                                .when = "deck_c_loading",
+                                .theme = .amber,
+                                .title = "DECK C // EN ROUTE",
+                                .lines = .{ "CAR TRAVELLING TO C", "STAND CLEAR OF DOORS", "> LOADING LEVEL" },
+                            },
+                            .{
+                                .when = "deck_d_loading",
+                                .theme = .amber,
+                                .title = "DECK D // EN ROUTE",
+                                .lines = .{ "CAR TRAVELLING TO D", "STAND CLEAR OF DOORS", "> LOADING LEVEL" },
+                            },
+                            .{
+                                .when = "deck_b_here",
+                                .theme = .green,
+                                .title = "DECK B // CURRENT LEVEL",
+                                .lines = .{ "YOU ARE ALREADY ON B", "SECTOR B-NORTH BULKHEAD", "DOORS HOLD OPEN" },
+                            },
+                            .{
+                                .when = "deck_a_rejected",
+                                .theme = .amber,
+                                .title = "DECK A // NOT CONNECTED",
+                                .lines = .{ "LEVEL OFFLINE - NOT", "LINKED TO THIS SHAFT", "NOW SERVING : DECK B" },
+                            },
+                            .{
+                                .when = "deck_c_rejected",
+                                .theme = .amber,
+                                .title = "DECK C // NOT CONNECTED",
+                                .lines = .{ "LEVEL OFFLINE - NOT", "LINKED TO THIS SHAFT", "NOW SERVING : DECK B" },
+                            },
+                            .{
+                                .when = "deck_d_rejected",
+                                .theme = .amber,
+                                .title = "DECK D // NOT CONNECTED",
+                                .lines = .{ "LEVEL OFFLINE - NOT", "LINKED TO THIS SHAFT", "NOW SERVING : DECK B" },
+                            },
+                        },
+                    },
+                },
+
+                // Row D (y = +0.15)
+                .{
+                    .use = .deck_button_row,
+                    .pos = .{ 0.0, 0.15, 0.0 },
+                },
+                .{ .shape = .{ .cylinder = .{ .r = 0.036, .h = 0.034, .sides = 18 } }, .pos = .{ -0.06, 0.15, 0.050 }, .rot = .{ 90, 0, 0 }, .material = .led_deck_d },
+                .{ .pos = .{ -0.20, 0.15, 0.0535 }, .screen = .{ .size = .{ 0.09, 0.10 }, .theme = .nixie, .mode = .label, .font_scale = 1.45, .title = "D" } },
+                .{
+                    .pos = .{ 0.14, 0.15, 0.0535 },
+                    .screen = .{
+                        .size = .{ 0.22, 0.07 },
+                        .theme = .amber,
+                        .mode = .label,
+                        .font_scale = 1.15,
+                        .title = "AVAILABLE",
+                        .states = .{
+                            .{ .when = "deck_d_offline", .theme = .plaque, .title = "OFFLINE" },
+                            .{ .when = "deck_d_loading", .theme = .cyan, .title = "EN ROUTE" },
+                            .{ .when = "deck_d_ready", .theme = .green, .title = "HERE" },
+                            .{ .when = "deck_d_rejected", .theme = .amber, .title = "REJECTED" },
+                        },
+                    },
+                },
+
+                // Row C (y = -0.05)
+                .{
+                    .use = .deck_button_row,
+                    .pos = .{ 0.0, -0.05, 0.0 },
+                },
+                .{ .shape = .{ .cylinder = .{ .r = 0.036, .h = 0.034, .sides = 18 } }, .pos = .{ -0.06, -0.05, 0.050 }, .rot = .{ 90, 0, 0 }, .material = .led_deck_c },
+                .{ .pos = .{ -0.20, -0.05, 0.0535 }, .screen = .{ .size = .{ 0.09, 0.10 }, .theme = .nixie, .mode = .label, .font_scale = 1.45, .title = "C" } },
+                .{
+                    .pos = .{ 0.14, -0.05, 0.0535 },
+                    .screen = .{
+                        .size = .{ 0.22, 0.07 },
+                        .theme = .amber,
+                        .mode = .label,
+                        .font_scale = 1.15,
+                        .title = "AVAILABLE",
+                        .states = .{
+                            .{ .when = "deck_c_offline", .theme = .plaque, .title = "OFFLINE" },
+                            .{ .when = "deck_c_loading", .theme = .cyan, .title = "EN ROUTE" },
+                            .{ .when = "deck_c_ready", .theme = .green, .title = "HERE" },
+                            .{ .when = "deck_c_rejected", .theme = .amber, .title = "REJECTED" },
+                        },
+                    },
+                },
+
+                // Row B (y = -0.25) — the level this lift is docked at
+                .{
+                    .use = .deck_button_row,
+                    .pos = .{ 0.0, -0.25, 0.0 },
+                },
+                .{ .shape = .{ .cylinder = .{ .r = 0.036, .h = 0.034, .sides = 18 } }, .pos = .{ -0.06, -0.25, 0.050 }, .rot = .{ 90, 0, 0 }, .material = .led_deck_b },
+                .{ .pos = .{ -0.20, -0.25, 0.0535 }, .screen = .{ .size = .{ 0.09, 0.10 }, .theme = .nixie, .mode = .label, .font_scale = 1.45, .title = "B" } },
+                .{
+                    .pos = .{ 0.14, -0.25, 0.0535 },
+                    .screen = .{
+                        .size = .{ 0.22, 0.07 },
+                        .theme = .green,
+                        .mode = .label,
+                        .font_scale = 1.15,
+                        .title = "HERE",
+                        .states = .{
+                            .{ .when = "deck_b_here", .theme = .amber, .title = "HERE" },
+                        },
+                    },
+                },
+
+                // Row A (y = -0.45)
+                .{
+                    .use = .deck_button_row,
+                    .pos = .{ 0.0, -0.45, 0.0 },
+                },
+                .{ .shape = .{ .cylinder = .{ .r = 0.036, .h = 0.034, .sides = 18 } }, .pos = .{ -0.06, -0.45, 0.050 }, .rot = .{ 90, 0, 0 }, .material = .led_deck_a },
+                .{ .pos = .{ -0.20, -0.45, 0.0535 }, .screen = .{ .size = .{ 0.09, 0.10 }, .theme = .nixie, .mode = .label, .font_scale = 1.45, .title = "A" } },
+                .{
+                    .pos = .{ 0.14, -0.45, 0.0535 },
+                    .screen = .{
+                        .size = .{ 0.22, 0.07 },
+                        .theme = .amber,
+                        .mode = .label,
+                        .font_scale = 1.15,
+                        .title = "AVAILABLE",
+                        .states = .{
+                            .{ .when = "deck_a_offline", .theme = .plaque, .title = "OFFLINE" },
+                            .{ .when = "deck_a_loading", .theme = .cyan, .title = "EN ROUTE" },
+                            .{ .when = "deck_a_ready", .theme = .green, .title = "HERE" },
+                            .{ .when = "deck_a_rejected", .theme = .amber, .title = "REJECTED" },
+                        },
+                    },
+                },
+
+                // Emergency call strip along the bottom
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.40, 0.036, 0.016 }, .bevel = 0.005 } }, .pos = .{ 0.0, -0.60, 0.040 }, .material = .accent_orange },
+                .{ .shape = .{ .sphere = .{ .r = 0.011, .rings = 6, .sectors = 8 } }, .pos = .{ -0.24, -0.60, 0.050 }, .material = .led_door_amber },
+            },
+            .glow = .{ .r = 0.34, .offset = .{ 0.0, 0.46, 0.12 }, .color = .{ 0.25, 0.88, 1.0 }, .intensity = "0.20 + 0.08 * pulse" },
+        },
+
+        // =================================================================================
+        // 5. DECK DIRECTORY wall map (back wall, left of centre)
+        // =================================================================================
+        .{
+            .name = "deck_directory",
+            .pos = .{ -0.52, 1.46, -2.285 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.80, 0.62, 0.030 }, .bevel = 0.010 } }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.86, 0.68, 0.016 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.0, -0.010 }, .material = .titanium },
+                .{
+                    .pos = .{ 0.0, 0.0, 0.020 },
+                    .screen = .{
+                        .size = .{ 0.74, 0.56 },
+                        .theme = .amber,
+                        .mode = .terminal,
+                        .font_scale = 0.95,
+                        .title = "DEEP-89 // DECK DIRECTORY",
+                        .lines = .{
+                            "D  OBSERVATION RING",
+                            "C  COMMAND / BRIDGE SPINE",
+                            "B  HABITATION / B-NORTH",
+                            "A  CARGO / ENGINEERING",
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

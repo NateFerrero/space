@@ -1,0 +1,573 @@
+// =====================================================================================================
+// CABIN B-02 // Personal crew cabin (Deck B, port bay 2) — behind DOOR B-02 in `corridor.dfs`
+//
+// An *add-on link* scene, like the LIFT: it loads standalone (open it from the workspace drawer), but in
+// the ship it is summoned from the Door B-02 pad in "Deck B // Sector Corridor" and stitched into the
+// corridor scene — no scene transition. The door slides open while the cabin loads, and from then on the
+// cabin stays connected, so you can walk in and out of the corridor at will.
+//
+// FRAME  Local origin = centre of the doorway on the outer face of the corridor's port wall, floor level.
+//        Local +Z points out into the corridor (the way you leave), local -Z runs into the cabin, local +X
+//        is on your right as you walk in. Interior: x +-1.2 m, z -0.2 .. -6.2 m, 2.6 m ceiling.
+//
+//          entry (z 0)                               far end (z -6.2)
+//   +X ->   | fridge | hotplate counter | sink | stool |  SHOWER (frosted screen)
+//           |-- aisle ---------------------------------| bathroom door (sliding) -- toilet / vanity --
+//   -X ->   | wardrobe | BED under the port window | nightstand |
+//
+// INTERACTIVE  Refrigerator (top-open chest fridge, no freezer: lid opens/closes, light inside),
+//              hotplate (burners glow), cabin lights, bathroom sliding door.
+// WALKABLE     `.camera.bounds` is the central aisle; `.walkable` adds the entry, the area past the
+//              kitchen and the bathroom. The engine adds the corridor doorway lane once stitched.
+// =====================================================================================================
+.{
+    .space = 1,
+    .name = "Cabin B-02 // My Cabin",
+    .description = "Your personal crew cabin on Deck B, port bay 2 — a bed under the port window, a hotplate micro-kitchen with a top-opening refrigerator (no freezer), and a mini-bathroom with shower, toilet and vanity at the far end.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.18, 1.58, -0.80 },
+        .target = .{ 0.18, 1.35, -3.00 },
+        .distance = 2.2,
+        .yaw = 0.0,
+        .pitch = -4.0,
+        .fov = 62.0,
+        .walk_speed = 1.7,
+        .bounds = .{ -0.15, 0.50, -4.65, -0.40 },
+    },
+
+    // Furniture-shaped walkable floor, unioned with `.camera.bounds`
+    .walkable = .{
+        .{ -0.60, 0.55, -1.50, -0.40 }, // entry
+        .{ -0.15, 1.00, -4.60, -3.40 }, // past the kitchen, by the stool
+        .{ -0.40, 0.40, -6.00, -4.60 }, // bathroom (through the sliding door)
+    },
+
+    .glances = .{
+        .{ .name = "Micro-kitchen", .yaw = -62.0, .pitch = -14.0, .lean = 0.06 },
+        .{ .name = "Bed & Window", .yaw = 66.0, .pitch = -6.0, .lean = 0.06 },
+        .{ .name = "Bathroom", .yaw = 180.0, .pitch = -6.0, .lean = 0.0 },
+        .{ .name = "Doorway", .yaw = 0.0, .pitch = 0.0, .lean = 0.0 },
+    },
+
+    .controls = .{
+        .{
+            .name = "cabin_fridge",
+            .label = "Refrigerator",
+            .toggle_var = .cabin_fridge_open,
+            .default_value = 0.0,
+            .prompt = "Close Lid",
+            .off_prompt = "Open Lid",
+            .on_label = "Refrigerator • LID OPEN",
+            .off_label = "Refrigerator • CLOSED",
+            .hint = "Open / close the lid",
+            .toast_on = "Fridge lid up — light on (no freezer, just cold shelves)",
+            .toast_off = "Fridge lid closed",
+            .instructions = "Top-opening refrigerator (no freezer): press to lift or close the lid.",
+            .pos = .{ 0.89, 0.93, -1.25 },
+            .normal = .{ 0.0, 1.0, 0.0 },
+            .max_distance = 4.4,
+            .card_offset = .{ -230.0, 0.0 },
+        },
+        .{
+            .name = "cabin_hotplate",
+            .label = "Hotplate",
+            .toggle_var = .cabin_hotplate_on,
+            .default_value = 0.0,
+            .prompt = "Turn Off",
+            .off_prompt = "Turn On",
+            .on_label = "Hotplate • ON (HOT)",
+            .off_label = "Hotplate • OFF",
+            .hint = "Burners on / off",
+            .toast_on = "Hotplate burners glowing",
+            .toast_off = "Hotplate off",
+            .instructions = "Twin-burner hotplate on the counter: press to switch the burners on or off.",
+            .pos = .{ 0.88, 1.02, -2.15 },
+            .normal = .{ 0.0, 1.0, 0.0 },
+            .max_distance = 4.4,
+            .card_offset = .{ -230.0, 0.0 },
+        },
+        .{
+            .name = "cabin_light_switch",
+            .label = "Cabin Lights",
+            .toggle_var = .cabin_lights,
+            .default_on = true,
+            .prompt = "Lights Off",
+            .off_prompt = "Lights On",
+            .on_label = "Cabin Lights • ON",
+            .off_label = "Cabin Lights • OFF",
+            .hint = "Lights on / off",
+            .toast_on = "Cabin lights on",
+            .toast_off = "Cabin lights off",
+            .instructions = "Wall switch by the door: ceiling, kitchen, and bedside lights.",
+            .pos = .{ -0.85, 1.30, -0.25 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 4.4,
+        },
+        .{
+            .name = "cabin_bath_door",
+            .label = "Bathroom Door",
+            .toggle_var = .cabin_bath_door_open,
+            .default_on = true,
+            .prompt = "Close Door",
+            .off_prompt = "Open Door",
+            .on_label = "Bathroom Door • OPEN",
+            .off_label = "Bathroom Door • CLOSED",
+            .hint = "Slide door open / closed",
+            .toast_on = "Bathroom door slid open",
+            .toast_off = "Bathroom door closed",
+            .instructions = "Sliding door to the mini-bathroom: press to open or close it.",
+            .pos = .{ 0.58, 1.25, -4.58 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 4.4,
+        },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .pulse_fast = "0.5 + 0.5 * sin(t * tau * 2.5)",
+        // Standalone default: door fully open. Hosted, the engine drives this 0 -> 1 when the cabin is stitched in.
+        .cabin_b02_doors = 1.0,
+        .cabin_fridge_open = 0.0,
+        .cabin_hotplate_on = 0.0,
+        .cabin_lights = 1.0,
+        .cabin_bath_door_open = 1.0,
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.0015, 0.003, 0.009 },
+        .sky_horizon = .{ 0.006, 0.014, 0.032 },
+        .sky_bottom = .{ 0.002, 0.003, 0.007 },
+        .nebula_color = .{ 0.06, 0.24, 0.34 },
+        .nebula_accent = .{ 0.55, 0.22, 0.10 },
+        .planet_dir = .{ -0.78, 0.16, -0.60 },
+        .planet_color = .{ 0.84, 0.62, 0.40 },
+        .planet_radius = 0.115,
+        .star_density = 1.35,
+
+        .sun_dir = .{ -0.76, 0.44, -0.46 },
+        .sun_color = .{ 0.82, 0.90, 1.0 },
+        .sun_intensity = 0.30,
+
+        .hemi_sky = .{ 0.15, 0.19, 0.27 },
+        .hemi_ground = .{ 0.20, 0.14, 0.10 },
+        .ambient = 0.34,
+
+        .fog_color = .{ 0.022, 0.028, 0.042 },
+        .fog_density = 0.006,
+    },
+
+    // 4 lights (corridor uses 8; the renderer budget is 12 point lights)
+    .lights = .{
+        .{ .name = "cabin_ceiling", .pos = .{ 0.0, 2.30, -1.80 }, .color = .{ 1.0, 0.86, 0.68 }, .intensity = "2.15 * cabin_lights", .radius = 4.60 },
+        .{ .name = "kitchen_undercabinet", .pos = .{ 0.80, 1.45, -2.65 }, .color = .{ 1.0, 0.92, 0.78 }, .intensity = "1.70 * cabin_lights", .radius = 2.80 },
+        .{ .name = "bedside_lamp", .pos = .{ -0.85, 1.05, -4.05 }, .color = .{ 1.0, 0.70, 0.36 }, .intensity = "1.75 * cabin_lights", .radius = 3.00 },
+        .{ .name = "bathroom_light", .pos = .{ 0.0, 2.30, -5.45 }, .color = .{ 0.90, 0.95, 1.0 }, .intensity = 1.90, .radius = 3.00 },
+    },
+
+    .materials = .{
+        .deck_floor = .{ .albedo = .{ 0.125, 0.14, 0.165 }, .roughness = 0.50, .metallic = 0.20, .pattern = .hull_panel, .pattern_scale = 1.15, .pattern_strength = 0.25 },
+        .floor_wood = .{ .albedo = .{ 0.34, 0.21, 0.12 }, .roughness = 0.46, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.0, .pattern_strength = 0.30 },
+        .tile_floor = .{ .albedo = .{ 0.58, 0.61, 0.60 }, .roughness = 0.30, .metallic = 0.04, .pattern = .checker, .pattern_scale = 3.5, .pattern_strength = 0.30 },
+        .tile_wall = .{ .albedo = .{ 0.72, 0.76, 0.74 }, .roughness = 0.28, .metallic = 0.04, .pattern = .grid, .pattern_scale = 5.0, .pattern_strength = 0.30 },
+        .wall_paint = .{ .albedo = .{ 0.50, 0.53, 0.47 }, .roughness = 0.72, .metallic = 0.02, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.08 },
+        .ceiling_paint = .{ .albedo = .{ 0.66, 0.66, 0.62 }, .roughness = 0.74, .metallic = 0.02 },
+        .hull_wall = .{ .albedo = .{ 0.195, 0.22, 0.26 }, .roughness = 0.56, .metallic = 0.20, .pattern = .hull_panel, .pattern_scale = 0.85, .pattern_strength = 0.20 },
+        .hull_cream = .{ .albedo = .{ 0.72, 0.69, 0.63 }, .roughness = 0.50, .metallic = 0.06, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.12 },
+        .hull_slate = .{ .albedo = .{ 0.27, 0.31, 0.36 }, .roughness = 0.50, .metallic = 0.24, .pattern = .hull_panel, .pattern_scale = 1.0, .pattern_strength = 0.18 },
+        .hull_rib = .{ .albedo = .{ 0.135, 0.15, 0.18 }, .roughness = 0.38, .metallic = 0.55, .pattern = .brushed_metal, .pattern_scale = 2.0, .pattern_strength = 0.18 },
+        .titanium = .{ .albedo = .{ 0.56, 0.58, 0.62 }, .roughness = 0.28, .metallic = 0.78, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.20 },
+        .gunmetal = .{ .albedo = .{ 0.125, 0.135, 0.155 }, .roughness = 0.36, .metallic = 0.66, .pattern = .brushed_metal, .pattern_scale = 2.5, .pattern_strength = 0.16 },
+        .brass = .{ .albedo = .{ 0.84, 0.62, 0.28 }, .roughness = 0.24, .metallic = 0.86, .pattern = .brushed_metal, .pattern_scale = 4.0, .pattern_strength = 0.14 },
+        .walnut = .{ .albedo = .{ 0.40, 0.23, 0.125 }, .roughness = 0.38, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.4, .pattern_strength = 0.26 },
+        .cognac_leather = .{ .albedo = .{ 0.52, 0.26, 0.13 }, .roughness = 0.50, .pattern = .fabric, .pattern_scale = 4.0, .pattern_strength = 0.12, .sheen = 0.25 },
+        .acoustic_ochre = .{ .albedo = .{ 0.58, 0.42, 0.19 }, .roughness = 0.84, .pattern = .fabric, .pattern_scale = 3.2, .pattern_strength = 0.22, .sheen = 0.32 },
+        .linen = .{ .albedo = .{ 0.80, 0.78, 0.72 }, .roughness = 0.88, .pattern = .fabric, .pattern_scale = 5.0, .pattern_strength = 0.10, .sheen = 0.30 },
+        .blanket_teal = .{ .albedo = .{ 0.14, 0.38, 0.42 }, .roughness = 0.90, .pattern = .fabric, .pattern_scale = 4.0, .pattern_strength = 0.16, .sheen = 0.28 },
+        .rug = .{ .albedo = .{ 0.48, 0.22, 0.16 }, .roughness = 0.92, .pattern = .rug, .pattern_scale = 3.0, .pattern_strength = 0.35, .sheen = 0.15 },
+        .retro_putty = .{ .albedo = .{ 0.64, 0.61, 0.55 }, .roughness = 0.46, .metallic = 0.04 },
+        .retro_beige = .{ .albedo = .{ 0.78, 0.74, 0.65 }, .roughness = 0.42, .metallic = 0.02 },
+        .porcelain = .{ .albedo = .{ 0.86, 0.87, 0.86 }, .roughness = 0.18, .metallic = 0.02 },
+        .fridge_liner = .{ .albedo = .{ 0.88, 0.90, 0.88 }, .roughness = 0.30, .metallic = 0.02 },
+        .mirror = .{ .albedo = .{ 0.75, 0.80, 0.84 }, .roughness = 0.04, .metallic = 0.95 },
+        .frosted_glass = .{ .albedo = .{ 0.55, 0.68, 0.72 }, .roughness = 0.25, .metallic = 0.02, .emission = .{ 0.05, 0.09, 0.10 } },
+        .crt_bezel_dark = .{ .albedo = .{ 0.06, 0.065, 0.075 }, .roughness = 0.24, .metallic = 0.08 },
+        .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32, .metallic = 0.04 },
+        .accent_ochre = .{ .albedo = .{ 0.88, 0.62, 0.18 }, .roughness = 0.34, .metallic = 0.05 },
+        .accent_teal = .{ .albedo = .{ 0.16, 0.52, 0.56 }, .roughness = 0.36, .metallic = 0.06 },
+        .accent_green = .{ .albedo = .{ 0.26, 0.55, 0.28 }, .roughness = 0.40, .metallic = 0.04 },
+        .accent_lemon = .{ .albedo = .{ 0.92, 0.80, 0.18 }, .roughness = 0.45, .metallic = 0.02 },
+        .terracotta = .{ .albedo = .{ 0.66, 0.32, 0.20 }, .roughness = 0.72, .metallic = 0.0 },
+        .plant_green = .{ .albedo = .{ 0.22, 0.52, 0.24 }, .roughness = 0.56, .pattern = .foliage, .pattern_scale = 2.0, .pattern_strength = 0.30, .sheen = 0.22 },
+        .cork = .{ .albedo = .{ 0.62, 0.45, 0.26 }, .roughness = 0.90, .pattern = .fabric, .pattern_scale = 8.0, .pattern_strength = 0.30 },
+        .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 2.6, .pattern_strength = 0.48 },
+
+        .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.5, 1.85, 1.08 } },
+        .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.2, .emission = .{ 1.9, 1.0, 0.24 } },
+        .strip_cool = .{ .albedo = .{ 0.9, 0.95, 1.0 }, .roughness = 0.2, .emission = .{ 2.0, 2.2, 2.4 } },
+        // Lighting that follows the cabin light switch
+        .strip_cabin = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = "[2.5, 1.85, 1.08] * (0.10 + 0.90 * cabin_lights)" },
+        .lamp_shade = .{ .albedo = .{ 0.9, 0.78, 0.55 }, .roughness = 0.6, .emission = "[2.2, 1.45, 0.70] * (0.12 + 0.88 * cabin_lights)" },
+        .led_switch = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * cabin_lights + [0.9, 0.12, 0.08] * (1.0 - cabin_lights)" },
+        // Hotplate burners + fridge interior light
+        .burner = .{ .albedo = .{ 0.05, 0.05, 0.06 }, .roughness = 0.4, .metallic = 0.3, .emission = "[2.6, 0.55, 0.10] * smoothstep(0.0, 1.0, cabin_hotplate_on)" },
+        .burner_led = .{ .albedo = .{ 0.9, 0.3, 0.1 }, .roughness = 0.2, .emission = "[2.2, 0.35, 0.10] * smoothstep(0.0, 1.0, cabin_hotplate_on)" },
+        .fridge_lamp = .{ .albedo = .{ 1.0, 0.98, 0.9 }, .roughness = 0.2, .emission = "[2.4, 2.3, 2.0] * smoothstep(0.0, 1.0, cabin_fridge_open)" },
+    },
+
+    .prefabs = .{
+        // Upper-cabinet door (walnut slab + brass pull)
+        .cabinet_door = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.02, 0.56, 0.46 }, .bevel = 0.006 } }, .material = .walnut },
+                .{ .shape = .{ .cylinder = .{ .r = 0.008, .h = 0.10, .sides = 8 } }, .pos = .{ -0.02, -0.18, 0.15 }, .material = .brass },
+            },
+        },
+        // Potted plant: terracotta pot + foliage
+        .potted_plant = .{
+            .children = .{
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.075, .r_top = 0.095, .h = 0.15, .sides = 14 } }, .pos = .{ 0.0, 0.075, 0.0 }, .material = .terracotta },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.115, 0.13, 0.115 }, .rings = 7, .sectors = 12 } }, .pos = .{ 0.0, 0.25, 0.0 }, .material = .plant_green },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.075, 0.095, 0.075 }, .rings = 6, .sectors = 10 } }, .pos = .{ 0.06, 0.32, 0.04 }, .material = .plant_green },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.070, 0.090, 0.075 }, .rings = 6, .sectors = 10 } }, .pos = .{ -0.06, 0.30, -0.04 }, .material = .plant_green },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =================================================================================
+        // 1. SHELL — floors, ceiling, walls (with the port window), front wall + doorway,
+        //    bathroom partition
+        // =================================================================================
+        .{
+            .name = "cabin_shell",
+            .role = .architecture,
+            .children = .{
+                // Floor slab, wood planks (living area), tile (bathroom), doorway sill, rug
+                .{ .shape = .{ .box = .{ .dim = .{ 2.60, 0.10, 6.30 } } }, .pos = .{ 0.0, -0.05, -3.15 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.40, 0.012, 4.55 } } }, .pos = .{ 0.0, 0.006, -2.475 }, .material = .floor_wood },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.40, 0.012, 1.45 } } }, .pos = .{ 0.0, 0.006, -5.475 }, .material = .tile_floor },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 0.018, 0.10 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.009, -4.70 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.40, 0.018, 0.12 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.009, -0.10 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.86, 0.014, 1.50 }, .bevel = 0.005 } }, .pos = .{ 0.17, 0.013, -2.95 }, .material = .rug },
+
+                // Ceiling, beams, light panels, bathroom extractor grille
+                .{ .shape = .{ .box = .{ .dim = .{ 2.60, 0.10, 6.30 } } }, .pos = .{ 0.0, 2.65, -3.15 }, .material = .ceiling_paint },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.20, 0.02, 0.66 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.592, -1.80 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.10, 0.03, 0.56 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.585, -1.80 }, .material = .strip_cabin },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.56, 0.03, 0.46 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.585, -5.45 }, .material = .strip_cool },
+                .{ .shape = .{ .cylinder = .{ .r = 0.11, .h = 0.012, .sides = 18 } }, .pos = .{ 0.62, 2.594, -6.00 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.40, 0.08, 0.12 }, .bevel = 0.010 } }, .pos = .{ 0.0, 2.56, -0.90 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.40, 0.08, 0.12 }, .bevel = 0.010 } }, .pos = .{ 0.0, 2.56, -2.90 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.40, 0.08, 0.12 }, .bevel = 0.010 } }, .pos = .{ 0.0, 2.56, -4.60 }, .material = .hull_rib },
+
+                // Starboard-side wall (x = +1.2) and the far (bathroom) wall
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 2.70, 6.10 } } }, .pos = .{ 1.25, 1.35, -3.25 }, .material = .wall_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.60, 2.70, 0.10 } } }, .pos = .{ 0.0, 1.35, -6.25 }, .material = .wall_paint },
+
+                // Port-side hull wall (x = -1.2) with the observation window (z -2.3 .. -3.9, y 1.15 .. 2.15)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 2.70, 2.10 } } }, .pos = .{ -1.25, 1.35, -1.25 }, .material = .wall_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 2.70, 2.30 } } }, .pos = .{ -1.25, 1.35, -5.05 }, .material = .wall_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 1.15, 1.60 } } }, .pos = .{ -1.25, 0.575, -3.10 }, .material = .wall_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.55, 1.60 } } }, .pos = .{ -1.25, 2.425, -3.10 }, .material = .wall_paint },
+                // Window frame + mullion
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.06, 1.68 }, .bevel = 0.012 } }, .pos = .{ -1.20, 1.15, -3.10 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.06, 1.68 }, .bevel = 0.012 } }, .pos = .{ -1.20, 2.15, -3.10 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 1.06, 0.06 }, .bevel = 0.012 } }, .pos = .{ -1.20, 1.65, -2.27 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 1.06, 0.06 }, .bevel = 0.012 } }, .pos = .{ -1.20, 1.65, -3.93 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 1.00, 0.05 }, .bevel = 0.010 } }, .pos = .{ -1.20, 1.65, -3.10 }, .material = .titanium },
+
+                // Front wall flanking the doorway (opening +-0.66, 2.28 tall) + reveal trim
+                .{ .shape = .{ .box = .{ .dim = .{ 0.64, 2.70, 0.18 } } }, .pos = .{ -0.98, 1.35, -0.11 }, .material = .wall_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.64, 2.70, 0.18 } } }, .pos = .{ 0.98, 1.35, -0.11 }, .material = .wall_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.32, 0.42, 0.18 } } }, .pos = .{ 0.0, 2.49, -0.11 }, .material = .wall_paint },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.28, 0.20 }, .bevel = 0.008 } }, .pos = .{ -0.655, 1.14, -0.10 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.28, 0.20 }, .bevel = 0.008 } }, .pos = .{ 0.655, 1.14, -0.10 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.36, 0.05, 0.20 }, .bevel = 0.008 } }, .pos = .{ 0.0, 2.285, -0.10 }, .material = .titanium },
+
+                // Wainscot + ochre panels (living area), brass chair-rail along both side walls
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 0.78 }, .bevel = 0.008 } }, .pos = .{ 1.185, 0.50, -4.30 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.80, 0.30 }, .bevel = 0.010 } }, .pos = .{ -1.182, 1.60, -0.55 }, .material = .acoustic_ochre },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 1.90 }, .bevel = 0.008 } }, .pos = .{ -1.185, 0.50, -5.05 }, .material = .hull_cream },
+
+                // Bathroom partition (z = -4.70) with a 0.90 doorway: left + right panels + header + door frame
+                .{ .shape = .{ .box = .{ .dim = .{ 0.75, 2.60, 0.08 } } }, .pos = .{ -0.825, 1.30, -4.70 }, .material = .wall_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.75, 2.60, 0.08 } } }, .pos = .{ 0.825, 1.30, -4.70 }, .material = .wall_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.90, 0.50, 0.08 } } }, .pos = .{ 0.0, 2.35, -4.70 }, .material = .wall_paint },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.10, 0.12 }, .bevel = 0.008 } }, .pos = .{ -0.475, 1.05, -4.70 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.10, 0.12 }, .bevel = 0.008 } }, .pos = .{ 0.475, 1.05, -4.70 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.00, 0.05, 0.12 }, .bevel = 0.008 } }, .pos = .{ 0.0, 2.125, -4.70 }, .material = .titanium },
+
+                // Bathroom tiling (wet walls to 1.4 m) + brass trim
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 1.40, 1.45 } } }, .pos = .{ -1.19, 0.70, -5.475 }, .material = .tile_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 1.40, 1.45 } } }, .pos = .{ 1.19, 0.70, -5.475 }, .material = .tile_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.38, 1.40, 0.02 } } }, .pos = .{ 0.0, 0.70, -6.19 }, .material = .tile_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.73, 1.40, 0.02 } } }, .pos = .{ -0.835, 0.70, -4.75 }, .material = .tile_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.73, 1.40, 0.02 } } }, .pos = .{ 0.835, 0.70, -4.75 }, .material = .tile_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.026, 0.024, 1.45 } } }, .pos = .{ -1.185, 1.41, -5.475 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.026, 0.024, 1.45 } } }, .pos = .{ 1.185, 1.41, -5.475 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.38, 0.024, 0.026 } } }, .pos = .{ 0.0, 1.41, -6.185 }, .material = .brass },
+
+                // Door nameplate inside, above the doorway (faces the cabin)
+                .{
+                    .pos = .{ 0.0, 2.43, -0.205 },
+                    .rot = .{ 0, 180, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.74, 0.17, 0.030 }, .bevel = 0.008 } }, .material = .crt_bezel_dark },
+                        .{ .pos = .{ 0.0, 0.0, 0.019 }, .screen = .{ .size = .{ 0.66, 0.12 }, .theme = .nixie, .mode = .label, .font_scale = 1.1, .title = "CABIN B-02" } },
+                    },
+                },
+            },
+        },
+
+        // =================================================================================
+        // 2. WARDROBE + LIGHT SWITCH + PINBOARD (entry)
+        // =================================================================================
+        .{
+            .name = "cabin_entry_fixtures",
+            .role = .props,
+            .children = .{
+                // Tall wardrobe against the port wall
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.55, 2.30, 0.90 }, .bevel = 0.012 } }, .pos = .{ -0.905, 1.15, -0.85 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.02, 2.14, 0.42 }, .bevel = 0.006 } }, .pos = .{ -0.62, 1.15, -0.63 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.02, 2.14, 0.42 }, .bevel = 0.006 } }, .pos = .{ -0.62, 1.15, -1.07 }, .material = .hull_cream },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.34, .sides = 8 } }, .pos = .{ -0.595, 1.10, -0.82 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.34, .sides = 8 } }, .pos = .{ -0.595, 1.10, -0.88 }, .material = .brass },
+
+                // Cabin light switch plate (inside the front wall) + status LED
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.16, 0.020 }, .bevel = 0.006 } }, .pos = .{ -0.85, 1.30, -0.21 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.044, 0.07, 0.016 }, .bevel = 0.005 } }, .pos = .{ -0.85, 1.28, -0.225 }, .material = .accent_ochre },
+                .{ .shape = .{ .sphere = .{ .r = 0.008, .rings = 6, .sectors = 8 } }, .pos = .{ -0.85, 1.35, -0.225 }, .material = .led_switch },
+
+                // Pinboard + notes on the right front wall panel
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.40, 0.020 }, .bevel = 0.006 } }, .pos = .{ 0.95, 1.55, -0.205 }, .material = .cork },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.54, 0.44, 0.016 }, .bevel = 0.008 } }, .pos = .{ 0.95, 1.55, -0.198 }, .material = .walnut },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.18, 0.004 } } }, .pos = .{ 0.84, 1.58, -0.218 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.10, 0.004 } } }, .pos = .{ 1.01, 1.50, -0.218 }, .material = .accent_lemon },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.14, 0.004 } } }, .pos = .{ 1.06, 1.66, -0.218 }, .material = .accent_teal },
+            },
+        },
+
+        // =================================================================================
+        // 3. BED under the port window + nightstand + lamp + stool + plant
+        // =================================================================================
+        .{
+            .name = "cabin_bed_zone",
+            .role = .props,
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.98, 0.26, 2.12 }, .bevel = 0.012 } }, .pos = .{ -0.70, 0.13, -3.11 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.20, 2.00 }, .bevel = 0.05 } }, .pos = .{ -0.70, 0.36, -3.11 }, .material = .linen },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.94, 0.05, 1.12 }, .bevel = 0.02 } }, .pos = .{ -0.70, 0.485, -2.70 }, .material = .blanket_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.95, 0.07, 0.20 }, .bevel = 0.03 } }, .pos = .{ -0.70, 0.49, -2.20 }, .material = .cognac_leather },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.13, 0.28 }, .bevel = 0.05 } }, .pos = .{ -0.88, 0.52, -3.97 }, .material = .linen },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.13, 0.28 }, .bevel = 0.05 } }, .pos = .{ -0.52, 0.52, -3.97 }, .material = .linen },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.98, 0.62, 0.06 }, .bevel = 0.010 } }, .pos = .{ -0.70, 0.57, -4.19 }, .material = .walnut },
+
+                // Nightstand + bedside lamp
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.40, 0.50, 0.34 }, .bevel = 0.010 } }, .pos = .{ -0.98, 0.25, -4.45 }, .material = .walnut },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.07, .sides = 8 } }, .pos = .{ -0.78, 0.30, -4.45 }, .rot = .{ 0, 0, 90 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.05, .h = 0.020, .sides = 14 } }, .pos = .{ -0.98, 0.51, -4.45 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.24, .sides = 8 } }, .pos = .{ -0.98, 0.64, -4.45 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.10, .r_top = 0.065, .h = 0.15, .sides = 14 } }, .pos = .{ -0.98, 0.84, -4.45 }, .material = .lamp_shade },
+                .{ .pos = .{ -0.98, 0.84, -4.45 }, .glow = .{ .r = 0.32, .offset = .{ 0.0, 0.02, 0.0 }, .color = .{ 1.0, 0.72, 0.38 }, .intensity = "0.34 * cabin_lights" } },
+
+                // Stool + plant by the partition
+                .{ .shape = .{ .cylinder = .{ .r = 0.17, .h = 0.42, .sides = 18 } }, .pos = .{ 0.85, 0.21, -4.12 }, .material = .cognac_leather },
+                .{ .shape = .{ .cylinder = .{ .r = 0.15, .h = 0.03, .sides = 18 } }, .pos = .{ 0.85, 0.435, -4.12 }, .material = .brass },
+                .{ .use = .potted_plant, .pos = .{ 1.04, 0.0, -4.50 } },
+            },
+        },
+
+        // =================================================================================
+        // 4. MICRO-KITCHEN along the starboard wall: top-open refrigerator, hotplate counter, sink
+        // =================================================================================
+        .{
+            .name = "cabin_microkitchen",
+            .role = .props,
+            .children = .{
+                // Counter cabinets (hotplate run + sink run), walnut worktop, drawer fronts + pulls
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.84, 1.20 }, .bevel = 0.010 } }, .pos = .{ 0.89, 0.42, -2.25 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.84, 0.80 }, .bevel = 0.010 } }, .pos = .{ 0.89, 0.42, -3.25 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.66, 0.04, 2.00 }, .bevel = 0.008 } }, .pos = .{ 0.89, 0.86, -2.65 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.02, 0.24, 1.12 }, .bevel = 0.006 } }, .pos = .{ 0.575, 0.70, -2.25 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.02, 0.40, 0.54 }, .bevel = 0.006 } }, .pos = .{ 0.575, 0.28, -2.00 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.02, 0.40, 0.54 }, .bevel = 0.006 } }, .pos = .{ 0.575, 0.28, -2.52 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.02, 0.64, 0.72 }, .bevel = 0.006 } }, .pos = .{ 0.575, 0.46, -3.25 }, .material = .walnut },
+                .{ .shape = .{ .cylinder = .{ .r = 0.008, .h = 0.34, .sides = 8 } }, .pos = .{ 0.56, 0.70, -2.25 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.008, .h = 0.12, .sides = 8 } }, .pos = .{ 0.56, 0.42, -2.25 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.008, .h = 0.12, .sides = 8 } }, .pos = .{ 0.56, 0.55, -3.25 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.55, 0.08, 2.00 }, .bevel = 0.004 } }, .pos = .{ 0.86, 0.04, -2.65 }, .material = .gunmetal },
+
+                // Sink: titanium rim, dark basin, mixer tap
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.012, 0.54 }, .bevel = 0.004 } }, .pos = .{ 0.90, 0.886, -3.25 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.014, 0.46 }, .bevel = 0.004 } }, .pos = .{ 0.90, 0.893, -3.25 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.022, .h = 0.06, .sides = 12 } }, .pos = .{ 1.12, 0.91, -3.25 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.26, .sides = 10 } }, .pos = .{ 1.12, 1.07, -3.25 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.20, .sides = 10 } }, .pos = .{ 1.02, 1.19, -3.25 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.009, .h = 0.07, .sides = 8 } }, .pos = .{ 1.12, 0.96, -3.18 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+
+                // Tile backsplash + brass rail + upper cabinets with under-cabinet light
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.62, 2.00 } } }, .pos = .{ 1.19, 1.20, -2.65 }, .material = .tile_wall },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 1.70, .sides = 8 } }, .pos = .{ 1.12, 1.42, -2.65 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.62, 2.00 }, .bevel = 0.010 } }, .pos = .{ 1.04, 1.84, -2.65 }, .material = .hull_cream },
+                .{ .use = .cabinet_door, .pos = .{ 0.875, 1.84, -1.90 } },
+                .{ .use = .cabinet_door, .pos = .{ 0.875, 1.84, -2.40 } },
+                .{ .use = .cabinet_door, .pos = .{ 0.875, 1.84, -2.90 } },
+                .{ .use = .cabinet_door, .pos = .{ 0.875, 1.84, -3.40 } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.02, 1.80 }, .bevel = 0.004 } }, .pos = .{ 0.90, 1.52, -2.65 }, .material = .strip_cabin },
+
+                // Shelf above the refrigerator with a potted plant
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.03, 0.80 }, .bevel = 0.006 } }, .pos = .{ 1.08, 1.75, -1.25 }, .material = .walnut },
+                .{ .use = .potted_plant, .pos = .{ 1.08, 1.765, -1.10 } },
+
+                // Hotplate: twin burners on the counter (glow when switched on)
+                .{
+                    .name = "hotplate",
+                    .pos = .{ 0.88, 0.92, -2.15 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.46, 0.05, 0.64 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.0, 0.0 }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.10, .h = 0.012, .sides = 24 } }, .pos = .{ 0.0, 0.030, 0.16 }, .material = .burner },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.10, .h = 0.012, .sides = 24 } }, .pos = .{ 0.0, 0.030, -0.16 }, .material = .burner },
+                        .{ .shape = .{ .torus = .{ .major = 0.108, .minor = 0.007, .sides = 24, .tube_sides = 6 } }, .pos = .{ 0.0, 0.036, 0.16 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                        .{ .shape = .{ .torus = .{ .major = 0.108, .minor = 0.007, .sides = 24, .tube_sides = 6 } }, .pos = .{ 0.0, 0.036, -0.16 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.022, .h = 0.024, .sides = 14 } }, .pos = .{ -0.235, 0.0, 0.16 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.022, .h = 0.024, .sides = 14 } }, .pos = .{ -0.235, 0.0, -0.16 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                        .{ .shape = .{ .sphere = .{ .r = 0.008, .rings = 6, .sectors = 8 } }, .pos = .{ -0.235, 0.0, 0.0 }, .material = .burner_led },
+                        // Saucepan on the front burner
+                        .{ .shape = .{ .cylinder = .{ .r = 0.085, .h = 0.10, .sides = 18, .cup_wall = 0.010 } }, .pos = .{ 0.0, 0.092, 0.16 }, .material = .titanium },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.15, 0.016, 0.024 }, .bevel = 0.004 } }, .pos = .{ -0.15, 0.115, 0.16 }, .material = .gunmetal },
+                    },
+                    .glow = .{ .r = 0.30, .offset = .{ 0.0, 0.08, -0.16 }, .color = .{ 1.0, 0.45, 0.14 }, .intensity = "0.45 * smoothstep(0.0, 1.0, cabin_hotplate_on)" },
+                },
+                // Mug by the sink
+                .{ .shape = .{ .cylinder = .{ .r = 0.042, .h = 0.09, .sides = 14, .cup_wall = 0.007 } }, .pos = .{ 0.96, 0.925, -2.72 }, .material = .accent_teal },
+
+                // ---- Top-open refrigerator (chest fridge, NO freezer): body, liner, contents, hinged lid ----
+                .{
+                    .name = "refrigerator",
+                    .pos = .{ 0.89, 0.0, -1.25 },
+                    .children = .{
+                        // outer shell
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.04, 0.86, 0.80 }, .bevel = 0.008 } }, .pos = .{ -0.29, 0.43, 0.0 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.04, 0.86, 0.80 }, .bevel = 0.008 } }, .pos = .{ 0.29, 0.43, 0.0 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.86, 0.04 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.43, 0.38 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.86, 0.04 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.43, -0.38 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.04, 0.80 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.02, 0.0 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.60, 0.06, 0.78 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.12, 0.0 }, .material = .gunmetal },
+                        // cold liner (white) lining the cavity
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.012, 0.80, 0.72 } } }, .pos = .{ -0.264, 0.46, 0.0 }, .material = .fridge_liner },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.012, 0.80, 0.72 } } }, .pos = .{ 0.264, 0.46, 0.0 }, .material = .fridge_liner },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.54, 0.80, 0.012 } } }, .pos = .{ 0.0, 0.46, 0.354 }, .material = .fridge_liner },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.54, 0.80, 0.012 } } }, .pos = .{ 0.0, 0.46, -0.354 }, .material = .fridge_liner },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.54, 0.012, 0.72 } } }, .pos = .{ 0.0, 0.064, 0.0 }, .material = .fridge_liner },
+                        // rim around the opening
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.016, 0.80 }, .bevel = 0.004 } }, .pos = .{ -0.28, 0.866, 0.0 }, .material = .hull_cream },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.016, 0.80 }, .bevel = 0.004 } }, .pos = .{ 0.28, 0.866, 0.0 }, .material = .hull_cream },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.016, 0.06 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.866, 0.37 }, .material = .hull_cream },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.016, 0.06 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.866, -0.37 }, .material = .hull_cream },
+                        // interior light strips (lit while the lid is up)
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.30, 0.014, 0.018 } } }, .pos = .{ 0.0, 0.80, 0.34 }, .material = .fridge_lamp },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.30, 0.014, 0.018 } } }, .pos = .{ 0.0, 0.80, -0.34 }, .material = .fridge_lamp },
+                        // shelf tray + contents
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.014, 0.22 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.56, -0.24 }, .material = .titanium },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.20, 0.05, 0.12 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.592, -0.24 }, .material = .hull_cream },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.22, 0.07 }, .bevel = 0.006 } }, .pos = .{ -0.17, 0.19, -0.26 }, .material = .hull_cream },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.04, 0.072 }, .bevel = 0.004 } }, .pos = .{ -0.17, 0.32, -0.26 }, .material = .accent_teal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 0.28, .sides = 12 } }, .pos = .{ -0.05, 0.21, -0.27 }, .material = .accent_teal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.030, .h = 0.24, .sides = 12 } }, .pos = .{ 0.05, 0.19, -0.28 }, .material = .accent_orange },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 0.26, .sides = 12 } }, .pos = .{ 0.16, 0.20, -0.26 }, .material = .accent_green },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.018, .h = 0.03, .sides = 10 } }, .pos = .{ -0.05, 0.365, -0.27 }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 0.03, .sides = 10 } }, .pos = .{ 0.05, 0.325, -0.28 }, .material = .gunmetal },
+                        .{ .shape = .{ .sphere = .{ .r = 0.06, .rings = 7, .sectors = 10 } }, .pos = .{ -0.13, 0.12, 0.12 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.055, .rings = 7, .sectors = 10 } }, .pos = .{ -0.02, 0.115, 0.20 }, .material = .accent_lemon },
+                        .{ .shape = .{ .sphere = .{ .r = 0.06, .rings = 7, .sectors = 10 } }, .pos = .{ 0.12, 0.12, 0.10 }, .material = .accent_orange },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.12, 0.14 }, .bevel = 0.010 } }, .pos = .{ 0.05, 0.13, 0.26 }, .material = .accent_teal },
+                        // The hinged lid (hinge along the wall edge, x = +0.30): opens upward, driven by cabin_fridge_open
+                        .{
+                            .name = "fridge_lid",
+                            .pos = .{ 0.30, 0.86, 0.0 },
+                            .rot = .{ 0.0, 0.0, "-92.0 * smoothstep(0.0, 1.0, cabin_fridge_open)" },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.05, 0.82 }, .bevel = 0.010 } }, .pos = .{ -0.31, 0.025, 0.0 }, .material = .retro_putty },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.56, 0.012, 0.76 }, .bevel = 0.004 } }, .pos = .{ -0.31, -0.002, 0.0 }, .material = .fridge_liner },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.46, 0.008, 0.05 }, .bevel = 0.003 } }, .pos = .{ -0.31, 0.052, 0.0 }, .material = .accent_ochre },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 0.34, .sides = 10 } }, .pos = .{ -0.61, 0.045, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.03, 0.03 }, .bevel = 0.005 } }, .pos = .{ -0.60, 0.032, 0.17 }, .material = .gunmetal },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.03, 0.03 }, .bevel = 0.005 } }, .pos = .{ -0.60, 0.032, -0.17 }, .material = .gunmetal },
+                            },
+                        },
+                    },
+                    .glow = .{ .r = 0.34, .offset = .{ 0.0, 0.78, 0.0 }, .color = .{ 0.95, 0.98, 1.0 }, .intensity = "0.30 * smoothstep(0.0, 1.0, cabin_fridge_open)" },
+                },
+            },
+        },
+
+        // =================================================================================
+        // 5. BATHROOM SLIDING DOOR (driven by cabin_bath_door_open)
+        // =================================================================================
+        .{
+            .name = "bath_door",
+            .role = .doors,
+            .pos = .{ "-0.78 * smoothstep(0.0, 1.0, cabin_bath_door_open)", 0.0, -4.64 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 2.06, 0.04 }, .bevel = 0.010 } }, .pos = .{ 0.0, 1.04, 0.0 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.80, 0.18, 0.046 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.62, 0.0 }, .material = .accent_ochre },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.34, .sides = 10 } }, .pos = .{ 0.34, 1.05, 0.04 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.08, 0.02 }, .bevel = 0.004 } }, .pos = .{ 0.34, 1.20, 0.02 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.08, 0.02 }, .bevel = 0.004 } }, .pos = .{ 0.34, 0.90, 0.02 }, .material = .gunmetal },
+                .{ .pos = .{ -0.14, 1.62, 0.025 }, .screen = .{ .size = .{ 0.30, 0.10 }, .theme = .plaque, .mode = .label, .title = "WC / SHOWER" } },
+            },
+        },
+
+        // =================================================================================
+        // 6. MINI-BATHROOM: toilet, vanity + mirror, walk-in shower (frosted screen), towel rail
+        // =================================================================================
+        .{
+            .name = "cabin_bathroom",
+            .role = .props,
+            .children = .{
+                // Toilet against the far wall
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.40, 0.40, 0.18 }, .bevel = 0.020 } }, .pos = .{ -0.70, 0.62, -6.08 }, .material = .porcelain },
+                .{ .shape = .{ .cylinder = .{ .r = 0.026, .h = 0.012, .sides = 14 } }, .pos = .{ -0.70, 0.826, -6.08 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.10, .r_top = 0.13, .h = 0.30, .sides = 16 } }, .pos = .{ -0.70, 0.15, -5.97 }, .material = .porcelain },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.19, 0.17, 0.27 }, .rings = 8, .sectors = 16 } }, .pos = .{ -0.70, 0.30, -5.86 }, .material = .porcelain },
+                .{ .shape = .{ .torus = .{ .major = 0.15, .minor = 0.026, .sides = 20, .tube_sides = 8 } }, .pos = .{ -0.70, 0.452, -5.85 }, .rot = .{ 90, 0, 0 }, .scale = .{ 1.0, 1.35, 1.0 }, .material = .hull_cream },
+                .{ .shape = .{ .cylinder = .{ .r = 0.15, .h = 0.020, .sides = 20 } }, .pos = .{ -0.70, 0.468, -5.85 }, .scale = .{ 1.0, 1.0, 1.35 }, .material = .hull_cream },
+                .{ .shape = .{ .cylinder = .{ .r = 0.040, .h = 0.11, .sides = 12 } }, .pos = .{ -1.12, 0.78, -5.58 }, .rot = .{ 0, 0, 90 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.03, 0.05 }, .bevel = 0.004 } }, .pos = .{ -1.16, 0.78, -5.58 }, .material = .titanium },
+
+                // Wall-hung vanity, basin, mixer, trap
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.14, 0.52 }, .bevel = 0.012 } }, .pos = .{ -0.97, 0.78, -5.05 }, .material = .porcelain },
+                .{ .shape = .{ .cylinder = .{ .r = 0.20, .h = 0.09, .sides = 22, .cup_wall = 0.022 } }, .pos = .{ -0.95, 0.885, -5.05 }, .material = .porcelain },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.16, .sides = 10 } }, .pos = .{ -1.11, 1.00, -5.05 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.13, .sides = 10 } }, .pos = .{ -1.05, 1.08, -5.05 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.020, .h = 0.46, .sides = 10 } }, .pos = .{ -1.12, 0.48, -5.05 }, .material = .titanium },
+                // Mirror with a light bar
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.04, 0.68, 0.56 }, .bevel = 0.008 } }, .pos = .{ -1.17, 1.58, -5.05 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.62, 0.50 }, .bevel = 0.006 } }, .pos = .{ -1.155, 1.58, -5.05 }, .material = .mirror },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.03, 0.46 }, .bevel = 0.005 } }, .pos = .{ -1.15, 1.97, -5.05 }, .material = .strip_cool },
+
+                // Walk-in shower: tray, drain, frosted screen, riser + head + mixer
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.82, 0.07, 0.88 }, .bevel = 0.012 } }, .pos = .{ 0.78, 0.035, -5.72 }, .material = .porcelain },
+                .{ .shape = .{ .cylinder = .{ .r = 0.045, .h = 0.012, .sides = 16 } }, .pos = .{ 0.80, 0.072, -5.72 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 1.93, 0.80 }, .bevel = 0.006 } }, .pos = .{ 0.36, 1.035, -5.74 }, .material = .frosted_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.0, 0.045 }, .bevel = 0.008 } }, .pos = .{ 0.36, 1.00, -5.33 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.0, 0.045 }, .bevel = 0.008 } }, .pos = .{ 0.36, 1.00, -6.15 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.045, 0.86 }, .bevel = 0.008 } }, .pos = .{ 0.36, 2.0, -5.74 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 1.05, .sides = 10 } }, .pos = .{ 1.15, 1.50, -5.72 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.26, .sides = 10 } }, .pos = .{ 1.03, 2.03, -5.72 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.085, .r_top = 0.03, .h = 0.05, .sides = 18 } }, .pos = .{ 0.90, 2.00, -5.72 }, .rot = .{ 0, 0, 12 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.05, .sides = 14 } }, .pos = .{ 1.16, 1.15, -5.72 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.02, 0.10 }, .bevel = 0.004 } }, .pos = .{ 1.13, 1.15, -5.72 }, .material = .accent_orange },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.10, .sides = 8 } }, .pos = .{ 1.15, 0.80, -5.72 }, .material = .titanium },
+
+                // Towel rail + towel on the far wall, extractor-fan switch plate
+                .{ .shape = .{ .cylinder = .{ .r = 0.011, .h = 0.52, .sides = 10 } }, .pos = .{ 0.05, 1.22, -6.14 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.50, 0.03 }, .bevel = 0.010 } }, .pos = .{ 0.05, 0.97, -6.125 }, .material = .blanket_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.07, 0.034 }, .bevel = 0.010 } }, .pos = .{ 0.05, 0.76, -6.124 }, .material = .accent_ochre },
+            },
+        },
+    },
+}

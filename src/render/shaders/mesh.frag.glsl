@@ -1,0 +1,222 @@
+#version 430 core
+
+in vec3 v_world_pos;
+in vec3 v_local_pos;
+in vec3 v_normal;
+in vec4 v_uv_ao;
+in vec2 v_face_scale;
+flat in int v_mat_id;
+
+out vec4 frag_color;
+
+struct MatGpu {
+    vec4 albedo_rough;   // rgb = albedo, w = roughness
+    vec4 emissive_metal; // rgb = emission, w = metallic
+    vec4 pattern;        // x = kind, y = scale, z = strength, w = sheen
+};
+
+layout(std430, binding = 1) readonly buffer MatBuf {
+    MatGpu mats[];
+};
+
+// [0] = cam_pos.xyz, time
+// [1] = sun_dir.xyz, sun_intensity
+// [2] = sun_color.xyz, ambient
+// [3] = hemi_sky.xyz, fog_density
+// [4] = hemi_ground.xyz, 0
+// [5] = fog_color.xyz, 0
+// [6..29] = 12 point lights (2 vec4s each: pos_inv_r, color_enabled)
+uniform vec4 u_fs_params[30];
+
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+void apply_pattern(
+    int kind,
+    float p_scale,
+    float p_strength,
+    vec3 wpos,
+    vec3 lpos,
+    vec3 nrm,
+    vec2 uv,
+    inout vec3 albedo,
+    inout float rough
+) {
+    if (kind == 0 || p_strength <= 0.001) return;
+
+    // Triplanar world-aligned coords for seamless architectural & wood surfaces
+    vec3 an = abs(nrm);
+    vec2 p2 = (an.y >= an.x && an.y >= an.z) ? wpos.xz : ((an.x >= an.z) ? wpos.zy : wpos.xy);
+    vec2 sp = p2 * max(p_scale, 0.05);
+
+    if (kind == 1) {
+        // Warm oiled walnut/teak wood grain
+        float warp = sin(sp.y * 5.5 + sin(sp.x * 2.3) * 1.4) * 0.35;
+        float grain = sin((sp.y * 26.0 + warp * 8.0) + sin(sp.x * 3.1) * 1.8);
+        float fine = sin(sp.y * 110.0 + sp.x * 4.0) * 0.3;
+        float g = 0.5 + 0.5 * (grain * 0.75 + fine * 0.25);
+        albedo *= mix(1.0 - p_strength * 0.55, 1.0 + p_strength * 0.35, g);
+        rough = clamp(rough + (0.5 - g) * 0.08, 0.06, 0.98);
+    } else if (kind == 2) {
+        // Brushed anodized aluminum / titanium
+        float streak = sin(sp.x * 190.0 + sin(sp.y * 18.0) * 0.6) * 0.5 + 0.5;
+        albedo *= mix(1.0 - p_strength * 0.22, 1.0 + p_strength * 0.22, streak);
+        rough = clamp(rough + (streak - 0.5) * 0.07, 0.05, 0.95);
+    } else if (kind == 3) {
+        // Spaceship bulkhead panel seams + subtle plate tone variation
+        vec2 cell = floor(sp * 1.25);
+        vec2 f = abs(fract(sp * 1.25) - 0.5);
+        float seam = smoothstep(0.475, 0.496, max(f.x, f.y));
+        float tint = (hash21(cell) - 0.5) * p_strength * 0.35;
+        albedo *= (1.0 + tint) * (1.0 - seam * p_strength * 1.15);
+        rough = mix(rough, min(rough + 0.25, 0.95), seam);
+    } else if (kind == 4) {
+        // Cozy woven acoustic fabric / ergonomic chair upholstery
+        float wx = sin(sp.x * 140.0);
+        float wy = sin(sp.y * 140.0);
+        float weave = 0.5 + 0.5 * (wx * wy);
+        albedo *= mix(1.0 - p_strength * 0.35, 1.0 + p_strength * 0.25, weave);
+    } else if (kind == 5) {
+        // Woven cabin rug with subtle geometric accent stripes & warm border trim
+        float weave = 0.5 + 0.5 * sin(sp.x * 95.0) * sin(sp.y * 95.0);
+        float border_band = smoothstep(0.38, 0.44, max(abs(uv.x - 0.5), abs(uv.y - 0.5)));
+        float stripe = smoothstep(0.035, 0.015, abs(fract(sp.y * 2.2) - 0.5) - 0.38);
+        vec3 warm_band = albedo * vec3(1.36, 0.94, 0.60);
+        albedo = mix(albedo, warm_band, max(stripe, border_band * 0.75) * p_strength * 1.4);
+        albedo *= mix(0.90, 1.06, weave * p_strength + 0.5);
+    } else if (kind == 6) {
+        // Precision desk mat / drafting grid
+        vec2 gf = abs(fract(sp * 8.0) - 0.5);
+        float line_minor = smoothstep(0.472, 0.495, max(gf.x, gf.y));
+        vec2 gf_maj = abs(fract(sp * 1.6) - 0.5);
+        float line_major = smoothstep(0.486, 0.498, max(gf_maj.x, gf_maj.y));
+        float grid = max(line_minor * 0.35, line_major * 0.85);
+        albedo = mix(albedo, albedo + vec3(0.10, 0.14, 0.16), grid * p_strength);
+    } else if (kind == 7) {
+        // Deck tile checker
+        vec2 ci = floor(sp);
+        float chk = mod(ci.x + ci.y, 2.0);
+        albedo *= mix(1.0 - p_strength * 0.22, 1.0 + p_strength * 0.12, chk);
+    } else if (kind == 8) {
+        // Bot-dock diagonal industrial caution stripe
+        float diag = fract((sp.x + sp.y) * 3.5);
+        float band = smoothstep(0.46, 0.50, diag) - smoothstep(0.96, 1.0, diag);
+        albedo = mix(albedo, vec3(0.06, 0.065, 0.075), band * clamp(p_strength * 2.0, 0.0, 0.92));
+    } else if (kind == 9) {
+        // Organic plant leaf variation
+        float v = 0.5 + 0.5 * sin(lpos.x * 32.0 + lpos.y * 24.0 + lpos.z * 29.0);
+        albedo *= mix(0.82, 1.18, v * p_strength * 2.0);
+    }
+}
+
+vec3 shade_light(
+    vec3 N,
+    vec3 V,
+    vec3 L,
+    vec3 light_rgb,
+    vec3 diff_col,
+    vec3 f0,
+    float rough,
+    float sheen
+) {
+    float ndl = max(dot(N, L), 0.0);
+    if (ndl <= 0.0) return vec3(0.0);
+
+    vec3 H = normalize(L + V);
+    float ndh = max(dot(N, H), 0.0);
+    float vdh = max(dot(V, H), 0.0);
+
+    // Cheap normalized Blinn-Phong / GGX approximation
+    float alpha = max(rough * rough, 0.008);
+    float spec_pow = max(2.0 / (alpha * alpha) - 2.0, 2.0);
+    spec_pow = min(spec_pow, 512.0);
+    float D = ((spec_pow + 2.0) * 0.15915494) * pow(ndh, spec_pow);
+    vec3 F = f0 + (1.0 - f0) * pow(1.0 - vdh, 5.0);
+    vec3 spec = D * F * 0.25;
+
+    // Optional soft fabric sheen on grazing angles
+    float rim = sheen * pow(1.0 - max(dot(N, V), 0.0), 3.0);
+
+    return (diff_col + spec + vec3(rim * 0.15)) * light_rgb * ndl;
+}
+
+void main() {
+    MatGpu mat = mats[v_mat_id];
+
+    vec3 cam_pos = u_fs_params[0].xyz;
+    vec3 sun_dir = normalize(u_fs_params[1].xyz);
+    float sun_int = u_fs_params[1].w;
+    vec3 sun_col = u_fs_params[2].xyz * sun_int;
+    float amb_str = u_fs_params[2].w;
+    vec3 hemi_sky = u_fs_params[3].xyz;
+    float fog_dens = u_fs_params[3].w;
+    vec3 hemi_gnd = u_fs_params[4].xyz;
+    vec3 fog_col = u_fs_params[5].xyz;
+
+    vec3 N = normalize(v_normal);
+    vec3 to_cam = cam_pos - v_world_pos;
+    float dist = length(to_cam);
+    vec3 V = (dist > 1e-5) ? (to_cam / dist) : vec3(0.0, 0.0, 1.0);
+
+    vec3 albedo = mat.albedo_rough.rgb;
+    float rough = clamp(mat.albedo_rough.w, 0.05, 0.99);
+    float metallic = clamp(mat.emissive_metal.w, 0.0, 1.0);
+    vec3 emission = mat.emissive_metal.rgb;
+    int p_kind = int(mat.pattern.x + 0.5);
+    float sheen = mat.pattern.w;
+
+    apply_pattern(p_kind, mat.pattern.y, mat.pattern.z, v_world_pos, v_local_pos, N, v_uv_ao.xy, albedo, rough);
+
+    float ao = clamp(v_uv_ao.z, 0.15, 1.0);
+    float bevel_edge = v_uv_ao.w;
+
+    // Subtle crisp edge highlight on chamfered bevels so retro hardware edges pop
+    rough = max(rough - bevel_edge * 0.08, 0.05);
+
+    vec3 diff_col = albedo * (1.0 - metallic) * 0.318309886;
+    vec3 f0 = mix(vec3(0.04), albedo, metallic);
+
+    // 1. Cabin hemisphere ambient + fake sky-metal reflection
+    vec3 hemi = mix(hemi_gnd, hemi_sky, 0.5 + 0.5 * N.y) * amb_str * ao;
+    vec3 R = reflect(-V, N);
+    vec3 env_refl = mix(hemi_gnd, hemi_sky * 1.35, smoothstep(-0.4, 0.6, R.y));
+    float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+    vec3 env_spec = env_refl * mix(f0, vec3(max(1.0 - rough, 0.04)), fres * 0.5) * (1.0 - rough * 0.72) * ao * amb_str * 1.15;
+
+    vec3 color = albedo * (1.0 - metallic * 0.75) * hemi + env_spec;
+
+    // 2. Directional viewport starlight / sun
+    color += shade_light(N, V, sun_dir, sun_col, diff_col, f0, rough, sheen);
+
+    // 3. Up to 12 analytical point lights (stitched add-ons bring their own) (desk lamp, shelf strips, CRT bounce, bot dock)
+    for (int i = 0; i < 12; i++) {
+        vec4 lp = u_fs_params[6 + i * 2];
+        vec4 lc = u_fs_params[7 + i * 2];
+        if (lc.w < 0.5) continue;
+
+        vec3 lvec = lp.xyz - v_world_pos;
+        float d2 = dot(lvec, lvec);
+        float inv_r = lp.w;
+        float r2 = d2 * (inv_r * inv_r);
+        if (r2 >= 1.0) continue;
+
+        float win = 1.0 - r2;
+        float atten = (win * win) / (1.0 + 3.2 * r2);
+        vec3 L = lvec * inversesqrt(max(d2, 1e-5));
+        color += shade_light(N, V, L, lc.rgb * atten, diff_col, f0, rough, sheen);
+    }
+
+    // 4. Emissive indicators / backlit elements
+    color += emission;
+
+    // 5. Subtle atmospheric cabin depth
+    if (fog_dens > 1e-5) {
+        float fog = 1.0 - exp(-max(dist - 1.2, 0.0) * fog_dens);
+        color = mix(color, fog_col, clamp(fog, 0.0, 0.65));
+    }
+
+    frag_color = vec4(max(color, vec3(0.0)), 1.0);
+}

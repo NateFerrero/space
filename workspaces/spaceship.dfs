@@ -1,0 +1,1202 @@
+.{
+    .space = 1,
+    .name = "Spaceship Workstation // Bay 04",
+    .description = "Retro-futuristic orbital office workstation for humans and bots alike — cheap Z-buffered low-poly meshes, tactile hardware, shelves, and panoramic space viewport.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .seated,
+        .seat_eye = .{ 0.0, 1.25, 1.24 },
+        .target = .{ 0.0, 0.96, -0.45 },
+        .distance = 3.15,
+        .yaw = 0.0,
+        .pitch = -7.5,
+        .fov = 58.0,
+    },
+
+    .spawns = .{
+        .from_corridor = .{
+            .mode = .seated,
+            .seat_eye = .{ 0.0, 1.25, 1.24 },
+            .yaw = 0.0,
+            .pitch = -7.5,
+            .fov = 58.0,
+            .entry_from = .{ 0.0, 1.48, 2.18 },
+            .entry_yaw = 0.0,
+            .entry_pitch = -6.0,
+        },
+    },
+
+    .computers = .{
+        .bay04_desk = .{
+            .title = "BAY 04 // PERSONAL WORKSTATION CRT",
+            .subtitle = "HABITATION RING DEEP-89 • CREW TERMINAL & TECH GUIDE",
+            .theme = .amber,
+            .usage_guide = "Your personal cabin computer. Scroll wheel leans in to read 3D monitors, keys 1-5 quick-glance around the cabin, and the rear door (key 5) exits to Deck B Corridor -> Sector B-North -> Bridge Spine.",
+            .lines = .{
+                "STATION ID      : BAY 04 • DECK B RING TAU-9",
+                "COMPANION BOT   : MOTE-1 ONLINE [DOCK NOMINAL]",
+                "LIFE SUPPORT    : 101.3 kPa • 21.4 C • 0.89 G",
+                "SHIP NOTICE     : BRIDGE SPINE ACCESS VIA B-NORTH",
+                "> SELECT [1] TO TURN TOWARD CABIN AIRLOCK DOOR",
+            },
+            .actions = .{
+                .{
+                    .label = "Turn Toward Cabin Airlock Door",
+                    .desc = "Points your view at the rear cabin door to begin walking toward the Corridor & Bulkhead.",
+                    .look_at_control = .exit_to_corridor,
+                    .close_on_exec = true,
+                    .toast = "Facing Cabin Airlock Door — press Space or Click to exit",
+                },
+                .{
+                    .label = "Ping MOTE-1 Companion Diagnostic",
+                    .desc = "Checks battery and sensor status on your desk companion bot.",
+                    .toast = "MOTE-1 chirps happily • Battery 99% • Gyro steady",
+                },
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "exit_to_corridor",
+            .label = "Deck B Corridor",
+            .prompt = "Exit to Corridor",
+            .instructions = "Cabin airlock keypad: press Space or Click to step out into Deck B Sector Corridor.",
+            .pos = .{ -0.46, 1.34, 2.48 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 6.0,
+            .target_scene = "corridor.dfs",
+            .target_spawn = .from_office,
+            .cutscene_cam_pos = .{ 0.0, 1.40, 1.18 },
+            .cutscene_cam_target = .{ 0.0, 1.30, 2.60 },
+            .cutscene_fov = 45.0,
+            .cutscene_title = "BULKHEAD SEAL // BAY 04",
+            .cutscene_subtitle = "OFFICE WORKSTATION  >>  DECK B CORRIDOR",
+        },
+        .{
+            .name = "use_desk_computer",
+            .computer = .bay04_desk,
+            .label = "Workstation Computer",
+            .prompt = "Open Desk CRT",
+            .instructions = "Main desk CRT computer: view ship notices, MOTE-1 bot status, and cabin tech tips.",
+            .pos = .{ -0.06, 0.96, -0.42 },
+            .normal = .{ 0.0, 0.15, 1.0 },
+            .max_distance = 2.8,
+        },
+        .{
+            .name = "desk_lamp_pullchain",
+            .toggle_var = .cabin_desk_lamp,
+            .default_on = true,
+            .label = "Architect Desk Lamp",
+            .prompt = "Turn Off Lamp",
+            .off_prompt = "Turn On Lamp",
+            .hint = "Pull chain",
+            .toast_on = "Architect Desk Lamp turned ON",
+            .toast_off = "Architect Desk Lamp turned OFF",
+            .instructions = "Brass pullchain under desk lamp shade: press Space or Click to switch your desk lamp on or off.",
+            .pos = .{ -0.684, 1.162, -0.429 },
+            .card_offset = .{ -156.0, 116.0 },
+            .max_distance = 3.6,
+        },
+        .{
+            .name = "floor_lamp_pullchain",
+            .toggle_var = .cabin_floor_lamp,
+            .default_on = true,
+            .label = "Corner Floor Lamp",
+            .prompt = "Turn Off Lamp",
+            .off_prompt = "Turn On Lamp",
+            .hint = "Pull chain",
+            .toast_on = "Corner Floor Lamp turned ON",
+            .toast_off = "Corner Floor Lamp turned OFF",
+            .instructions = "Brass pullchain under rear corner floor lamp shade: press Space or Click to switch the corner lamp on or off.",
+            .pos = .{ -1.778, 1.375, 2.012 },
+            .card_offset = .{ 184.0, -8.0 },
+            .max_distance = 5.2,
+        },
+    },
+
+    .glances = .{
+        .{ .name = "Main Desk & Terminals", .yaw = 0.0, .pitch = -7.5, .lean = 0.0 },
+        .{ .name = "Left Library & Oscilloscope", .yaw = 42.0, .pitch = -4.0, .lean = 0.06 },
+        .{ .name = "MOTE-1 & Bot Dock Bay", .yaw = -46.0, .pitch = -10.0, .lean = 0.06 },
+        .{ .name = "Panoramic Space Viewport", .yaw = 4.0, .pitch = 13.0, .lean = 0.10 },
+        .{ .name = "Cabin Airlock Door", .yaw = 180.0, .pitch = 3.5, .lean = 0.0 },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .slow_breath = "sin(t * tau / 8.0)",
+        .bot_nod = "sin(t * 1.4)",
+        .bot_look = "sin(t * 0.65)",
+        .fan_spin = "t * 360.0",
+        .gyro_spin = "t * 22.5",
+        .cabin_desk_lamp = 1.0,
+        .cabin_desk_lamp_pull = 0.0,
+        .cabin_floor_lamp = 1.0,
+        .cabin_floor_lamp_pull = 0.0,
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.0015, 0.003, 0.009 },
+        .sky_horizon = .{ 0.006, 0.014, 0.032 },
+        .sky_bottom = .{ 0.002, 0.003, 0.007 },
+        .nebula_color = .{ 0.06, 0.24, 0.34 },
+        .nebula_accent = .{ 0.55, 0.22, 0.10 },
+        .planet_dir = .{ -0.02, 0.24, -0.97 },
+        .planet_color = .{ 0.84, 0.62, 0.40 },
+        .planet_radius = 0.112,
+        .star_density = 1.35,
+
+        .sun_dir = .{ -0.45, 0.52, -0.72 },
+        .sun_color = .{ 0.80, 0.89, 1.0 },
+        .sun_intensity = 0.52,
+
+        .hemi_sky = .{ 0.15, 0.19, 0.28 },
+        .hemi_ground = .{ 0.22, 0.15, 0.10 },
+        .ambient = 0.30,
+
+        .fog_color = .{ 0.025, 0.030, 0.045 },
+        .fog_density = 0.008,
+    },
+
+    .lights = .{
+        .{
+            .name = "architect_desk_lamp",
+            .pos = .{ -0.66, 1.14, -0.28 },
+            .color = .{ 1.0, 0.72, 0.34 },
+            .intensity = "2.85 * cabin_desk_lamp",
+            .radius = 2.05,
+        },
+        .{
+            .name = "hutch_under_strip",
+            .pos = .{ 0.0, 1.32, -0.50 },
+            .color = .{ 1.0, 0.84, 0.62 },
+            .intensity = 1.75,
+            .radius = 2.25,
+        },
+        .{
+            .name = "crt_screen_bounce",
+            .pos = .{ -0.06, 1.00, -0.26 },
+            .color = .{ 0.65, 0.82, 0.85 },
+            .intensity = 0.65,
+            .radius = 1.35,
+        },
+        .{
+            .name = "left_shelf_wash",
+            .pos = .{ -1.46, 1.48, -0.35 },
+            .color = .{ 1.0, 0.78, 0.48 },
+            .intensity = 1.70,
+            .radius = 2.40,
+        },
+        .{
+            .name = "right_shelf_wash",
+            .pos = .{ 1.46, 1.48, -0.35 },
+            .color = .{ 1.0, 0.80, 0.52 },
+            .intensity = 1.55,
+            .radius = 2.35,
+        },
+        .{
+            .name = "bot_dock_pad_glow",
+            .pos = .{ 1.72, 0.42, 0.58 },
+            .color = .{ 0.20, 0.88, 0.98 },
+            .intensity = "1.15 + 0.25 * pulse",
+            .radius = 2.15,
+        },
+        .{
+            .name = "cabin_overhead_dome",
+            .pos = .{ 0.0, 2.58, 0.45 },
+            .color = .{ 0.94, 0.88, 0.80 },
+            .intensity = 0.95,
+            .radius = 4.80,
+        },
+        .{
+            .name = "rear_corner_floor_lamp",
+            .pos = .{ -1.78, 1.62, 1.92 },
+            .color = .{ 1.0, 0.68, 0.32 },
+            .intensity = "1.95 * cabin_floor_lamp",
+            .radius = 3.50,
+        },
+    },
+
+    .materials = .{
+        // Architectural & Hull
+        .deck_floor = .{ .albedo = .{ 0.14, 0.155, 0.18 }, .roughness = 0.52, .metallic = 0.15, .pattern = .hull_panel, .pattern_scale = 1.2, .pattern_strength = 0.24 },
+        .hull_wall = .{ .albedo = .{ 0.21, 0.235, 0.275 }, .roughness = 0.58, .metallic = 0.18, .pattern = .hull_panel, .pattern_scale = 0.85, .pattern_strength = 0.20 },
+        .hull_cream = .{ .albedo = .{ 0.72, 0.69, 0.63 }, .roughness = 0.52, .metallic = 0.06, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.12 },
+        .hull_rib = .{ .albedo = .{ 0.15, 0.165, 0.195 }, .roughness = 0.42, .metallic = 0.48, .pattern = .brushed_metal, .pattern_scale = 2.0, .pattern_strength = 0.16 },
+        .titanium = .{ .albedo = .{ 0.56, 0.58, 0.62 }, .roughness = 0.28, .metallic = 0.78, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.20 },
+        .gunmetal = .{ .albedo = .{ 0.13, 0.14, 0.16 }, .roughness = 0.36, .metallic = 0.65, .pattern = .brushed_metal, .pattern_scale = 2.5, .pattern_strength = 0.15 },
+        .brass = .{ .albedo = .{ 0.84, 0.62, 0.28 }, .roughness = 0.24, .metallic = 0.86, .pattern = .brushed_metal, .pattern_scale = 4.0, .pattern_strength = 0.14 },
+
+        // Cozy Office Warmth (Wood, Rug, Acoustic Panels, Leather)
+        .walnut = .{ .albedo = .{ 0.40, 0.23, 0.125 }, .roughness = 0.38, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.4, .pattern_strength = 0.26 },
+        .oak_light = .{ .albedo = .{ 0.62, 0.43, 0.25 }, .roughness = 0.44, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.8, .pattern_strength = 0.22 },
+        .acoustic_ochre = .{ .albedo = .{ 0.58, 0.42, 0.19 }, .roughness = 0.84, .pattern = .fabric, .pattern_scale = 3.2, .pattern_strength = 0.22, .sheen = 0.35 },
+        .acoustic_slate = .{ .albedo = .{ 0.20, 0.26, 0.31 }, .roughness = 0.84, .pattern = .fabric, .pattern_scale = 3.2, .pattern_strength = 0.22, .sheen = 0.30 },
+        .cabin_rug = .{ .albedo = .{ 0.48, 0.22, 0.15 }, .roughness = 0.88, .pattern = .rug, .pattern_scale = 2.2, .pattern_strength = 0.28, .sheen = 0.32 },
+        .desk_mat = .{ .albedo = .{ 0.11, 0.125, 0.145 }, .roughness = 0.76, .pattern = .grid, .pattern_scale = 1.8, .pattern_strength = 0.22 },
+        .cognac_leather = .{ .albedo = .{ 0.52, 0.26, 0.13 }, .roughness = 0.50, .pattern = .fabric, .pattern_scale = 4.0, .pattern_strength = 0.12, .sheen = 0.25 },
+
+        // 1980s Retro Hardware Plastics & Accents
+        .retro_beige = .{ .albedo = .{ 0.78, 0.74, 0.65 }, .roughness = 0.42, .metallic = 0.02 },
+        .retro_putty = .{ .albedo = .{ 0.64, 0.61, 0.55 }, .roughness = 0.46, .metallic = 0.04 },
+        .charcoal_abs = .{ .albedo = .{ 0.14, 0.145, 0.16 }, .roughness = 0.44, .metallic = 0.05 },
+        .crt_bezel_dark = .{ .albedo = .{ 0.06, 0.065, 0.075 }, .roughness = 0.24, .metallic = 0.08 },
+        .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32, .metallic = 0.04 },
+        .accent_ochre = .{ .albedo = .{ 0.88, 0.62, 0.18 }, .roughness = 0.34, .metallic = 0.05 },
+        .accent_teal = .{ .albedo = .{ 0.16, 0.52, 0.56 }, .roughness = 0.36, .metallic = 0.06 },
+        .accent_cobalt = .{ .albedo = .{ 0.20, 0.38, 0.68 }, .roughness = 0.38, .metallic = 0.05 },
+        .accent_olive = .{ .albedo = .{ 0.34, 0.44, 0.26 }, .roughness = 0.46, .metallic = 0.03 },
+        .ceramic_cream = .{ .albedo = .{ 0.88, 0.85, 0.79 }, .roughness = 0.20, .metallic = 0.0 },
+        .coffee_dark = .{ .albedo = .{ 0.10, 0.055, 0.03 }, .roughness = 0.10, .metallic = 0.0 },
+        .paper_cream = .{ .albedo = .{ 0.90, 0.87, 0.79 }, .roughness = 0.78, .metallic = 0.0 },
+        .terracotta = .{ .albedo = .{ 0.66, 0.32, 0.20 }, .roughness = 0.72, .metallic = 0.0 },
+        .plant_green = .{ .albedo = .{ 0.22, 0.52, 0.24 }, .roughness = 0.56, .pattern = .foliage, .pattern_scale = 2.0, .pattern_strength = 0.30, .sheen = 0.22 },
+        .cable_dark = .{ .albedo = .{ 0.09, 0.095, 0.11 }, .roughness = 0.55, .metallic = 0.05 },
+        .ruby_ball = .{ .albedo = .{ 0.78, 0.12, 0.16 }, .roughness = 0.12, .metallic = 0.05, .emission = .{ 0.12, 0.01, 0.02 } },
+        .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.48, .pattern = .hazard, .pattern_scale = 2.5, .pattern_strength = 0.45 },
+
+        // Emissive Lamps & Indicators
+        .lamp_bulb = .{ .albedo = .{ 1.0, 0.92, 0.75 }, .roughness = 0.2, .emission = .{ 3.6, 2.5, 1.2 } },
+        .desk_lamp_bulb = .{
+            .albedo = "mix([0.32, 0.30, 0.28], [1.0, 0.92, 0.75], cabin_desk_lamp)",
+            .roughness = 0.2,
+            .emission = "[3.6, 2.5, 1.2] * cabin_desk_lamp",
+        },
+        .floor_lamp_bulb = .{
+            .albedo = "mix([0.32, 0.30, 0.28], [1.0, 0.92, 0.75], cabin_floor_lamp)",
+            .roughness = 0.2,
+            .emission = "[3.6, 2.5, 1.2] * cabin_floor_lamp",
+        },
+        .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.6, 1.9, 1.1 } },
+        .led_green = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = .{ 0.25, 1.85, 0.55 } },
+        .led_amber_pulse = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.1, 1.15, 0.2] * (0.45 + 0.55 * pulse)" },
+        .led_cyan_pulse = .{ .albedo = .{ 0.2, 0.85, 1.0 }, .roughness = 0.2, .emission = "[0.28, 1.55, 1.95] * (0.65 + 0.35 * pulse)" },
+    },
+
+    .prefabs = .{
+        .hull_arch_rib = .{
+            .children = .{
+                // Left pillar
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.80, 0.18 }, .bevel = 0.02 } }, .pos = .{ -2.32, 1.40, 0.0 }, .material = .hull_rib },
+                // Right pillar
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.80, 0.18 }, .bevel = 0.02 } }, .pos = .{ 2.32, 1.40, 0.0 }, .material = .hull_rib },
+                // Left upper chamfer gusset
+                .{ .shape = .{ .box = .{ .dim = .{ 0.46, 0.14, 0.18 } } }, .pos = .{ -2.12, 2.62, 0.0 }, .rot = .{ 0, 0, 38 }, .material = .hull_rib },
+                // Right upper chamfer gusset
+                .{ .shape = .{ .box = .{ .dim = .{ 0.46, 0.14, 0.18 } } }, .pos = .{ 2.12, 2.62, 0.0 }, .rot = .{ 0, 0, -38 }, .material = .hull_rib },
+                // Overhead beam
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.20, 0.12, 0.18 }, .bevel = 0.02 } }, .pos = .{ 0.0, 2.78, 0.0 }, .material = .hull_rib },
+            },
+        },
+        .keycap_cream = .{
+            .shape = .{ .bevel_box = .{ .dim = .{ 0.015, 0.009, 0.015 }, .bevel = 0.0022 } },
+            .material = .retro_beige,
+        },
+        .tape_cartridge = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.024, 0.145, 0.105 }, .bevel = 0.003 } } },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.026, 0.032, 0.082 } } }, .pos = .{ 0.0, 0.032, 0.008 }, .material = .paper_cream },
+            },
+        },
+        .book_upright = .{
+            .shape = .{ .bevel_box = .{ .dim = .{ 0.034, 0.22, 0.165 }, .bevel = 0.003 } },
+        },
+        .storage_bin = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.21, 0.125, 0.24 }, .bevel = 0.008 } }, .material = .retro_putty },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.024, 0.016 }, .bevel = 0.003 } }, .pos = .{ 0.0, 0.01, 0.122 }, .material = .charcoal_abs },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.075, 0.022, 0.004 } } }, .pos = .{ 0.0, -0.028, 0.121 }, .material = .paper_cream },
+            },
+        },
+        .server_blade = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.052, 0.34 }, .bevel = 0.004 } }, .material = .charcoal_abs },
+                // Rack pull handles
+                .{ .shape = .{ .torus = .{ .major = 0.018, .minor = 0.004, .arc_deg = 180, .sides = 8, .tube_sides = 6 } }, .pos = .{ -0.185, 0.0, 0.17 }, .rot = .{ 0, 90, 90 }, .material = .titanium },
+                .{ .shape = .{ .torus = .{ .major = 0.018, .minor = 0.004, .arc_deg = 180, .sides = 8, .tube_sides = 6 } }, .pos = .{ 0.185, 0.0, 0.17 }, .rot = .{ 0, 90, 90 }, .material = .titanium },
+                // Status LEDs
+                .{ .shape = .{ .box = .{ .dim = .{ 0.012, 0.006, 0.006 } } }, .pos = .{ -0.12, 0.008, 0.171 }, .material = .led_green },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.012, 0.006, 0.006 } } }, .pos = .{ -0.095, 0.008, 0.171 }, .material = .led_amber_pulse },
+            },
+        },
+        .potted_succulent = .{
+            .children = .{
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.052, .r_top = 0.068, .h = 0.11, .sides = 12, .cup_wall = 0.008 } }, .pos = .{ 0, 0.055, 0 }, .material = .terracotta },
+                .{ .shape = .{ .cylinder = .{ .r = 0.056, .h = 0.02, .sides = 12 } }, .pos = .{ 0, 0.088, 0 }, .material = .coffee_dark },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.058, 0.048, 0.058 }, .rings = 7, .sectors = 10 } }, .pos = .{ 0.0, 0.125, 0.0 }, .material = .plant_green },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.042, 0.055, 0.038 }, .rings = 6, .sectors = 10 } }, .pos = .{ -0.032, 0.145, 0.02 }, .rot = .{ 12, 0, 22 }, .material = .plant_green },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.038, 0.052, 0.042 }, .rings = 6, .sectors = 10 } }, .pos = .{ 0.034, 0.142, -0.018 }, .rot = .{ -14, 0, -20 }, .material = .plant_green },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =====================================================================
+        // 1. SPACESHIP CABIN ARCHITECTURE & PANORAMIC VIEWPORT WINDOW
+        // =====================================================================
+        .{
+            .name = "cabin_shell",
+            .role = .architecture,
+            .children = .{
+                // Deck floor + cozy woven rug
+                .{ .name = "deck_floor", .shape = .{ .box = .{ .dim = .{ 4.90, 0.08, 4.40 } } }, .pos = .{ 0.0, -0.04, 0.55 }, .material = .deck_floor },
+                .{ .name = "cabin_rug", .shape = .{ .bevel_box = .{ .dim = .{ 2.55, 0.012, 1.95 }, .bevel = 0.004 } }, .pos = .{ -0.04, 0.006, 0.68 }, .material = .cabin_rug },
+
+                // Ceiling deck + warm recessed light coves
+                .{ .shape = .{ .box = .{ .dim = .{ 4.90, 0.08, 4.40 } } }, .pos = .{ 0.0, 2.86, 0.55 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.80, 0.03, 0.22 }, .bevel = 0.008 } }, .pos = .{ 0.0, 2.79, 0.45 }, .material = .strip_warm },
+
+                // Repeating structural spaceship hull ribs along cabin depth
+                .{
+                    .use = .hull_arch_rib,
+                    .pos = .{ 0.0, 0.0, -1.36 },
+                    .repeat = .{ .count = 4, .step = .{ 0.0, 0.0, 1.22 } },
+                },
+
+                // Front Bulkhead (z = -1.46) with wide Panoramic Space Viewport opening (x = -1.65..+1.65, y = 1.44..2.44)!
+                // Lower front wall behind desk + acoustic ribbed wall panels
+                .{ .shape = .{ .box = .{ .dim = .{ 4.80, 1.44, 0.08 } } }, .pos = .{ 0.0, 0.72, -1.46 }, .material = .hull_wall },
+                // Upper header above viewport
+                .{ .shape = .{ .box = .{ .dim = .{ 4.80, 0.42, 0.08 } } }, .pos = .{ 0.0, 2.65, -1.46 }, .material = .hull_wall },
+                // Left & right piers flanking the panoramic viewport
+                .{ .shape = .{ .box = .{ .dim = .{ 0.78, 1.04, 0.08 } } }, .pos = .{ -2.04, 1.94, -1.46 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.78, 1.04, 0.08 } } }, .pos = .{ 2.04, 1.94, -1.46 }, .material = .hull_wall },
+
+                // Beveled Titanium Viewport Frame & Structural Mullions
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.42, 0.065, 0.14 }, .bevel = 0.015 } }, .pos = .{ 0.0, 1.44, -1.43 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.42, 0.065, 0.14 }, .bevel = 0.015 } }, .pos = .{ 0.0, 2.44, -1.43 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.065, 1.06, 0.14 }, .bevel = 0.015 } }, .pos = .{ -1.68, 1.94, -1.43 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.065, 1.06, 0.14 }, .bevel = 0.015 } }, .pos = .{ 1.68, 1.94, -1.43 }, .material = .titanium },
+                // Angled bridge window mullions
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 1.02, 0.11 }, .bevel = 0.01 } }, .pos = .{ -0.62, 1.94, -1.43 }, .rot = .{ 0, 0, -6 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 1.02, 0.11 }, .bevel = 0.01 } }, .pos = .{ 0.62, 1.94, -1.43 }, .rot = .{ 0, 0, 6 }, .material = .titanium },
+                // Brass zero-G / observation grab rail below viewport
+                .{ .shape = .{ .torus = .{ .major = 0.06, .minor = 0.010, .arc_deg = 180, .sides = 10, .tube_sides = 6 } }, .pos = .{ -1.15, 1.44, -1.36 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .torus = .{ .major = 0.06, .minor = 0.010, .arc_deg = 180, .sides = 10, .tube_sides = 6 } }, .pos = .{ 1.15, 1.44, -1.36 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+
+                // Warm Acoustic Fabric Tiles behind the desk monitors (cozy studio office feel!)
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.56, 0.032 }, .bevel = 0.008 } },
+                    .pos = .{ -0.90, 1.06, -1.40 },
+                    .repeat = .{ .count = 6, .step = .{ 0.36, 0.0, 0.0 } },
+                    .material = .acoustic_ochre,
+                },
+
+                // Left Bulkhead Wall (x = -2.42) with secondary tall Observation Porthole!
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.86, 1.55 } } }, .pos = .{ -2.42, 1.43, -0.70 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.05, 1.10 } } }, .pos = .{ -2.42, 0.525, 0.62 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.65, 1.10 } } }, .pos = .{ -2.42, 2.53, 0.62 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.86, 1.55 } } }, .pos = .{ -2.42, 1.43, 1.94 }, .material = .hull_wall },
+                // Left porthole titanium frame (z = 0.62, y = 1.62)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.06, 1.14 }, .bevel = 0.014 } }, .pos = .{ -2.39, 1.06, 0.62 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.06, 1.14 }, .bevel = 0.014 } }, .pos = .{ -2.39, 2.20, 0.62 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 1.18, 0.06 }, .bevel = 0.014 } }, .pos = .{ -2.39, 1.63, 0.08 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 1.18, 0.06 }, .bevel = 0.014 } }, .pos = .{ -2.39, 1.63, 1.16 }, .material = .titanium },
+
+                // Right Bulkhead Wall (x = +2.42) + Crew/Bot Status Schematic Board
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.86, 4.40 } } }, .pos = .{ 2.42, 1.43, 0.55 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 1.05, 1.60 }, .bevel = 0.01 } }, .pos = .{ 2.37, 1.46, 0.58 }, .material = .hull_cream },
+                // Framed retro schematic & bot fiducial alignment marker on right bulkhead
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.48, 0.68 }, .bevel = 0.008 } }, .pos = .{ 2.35, 1.62, 0.35 }, .material = .gunmetal },
+                .{
+                    .pos = .{ 2.33, 1.62, 0.35 },
+                    .rot = .{ 0, -90, 0 },
+                    .screen = .{
+                        .size = .{ 0.62, 0.42 },
+                        .theme = .cyan,
+                        .mode = .radar,
+                        .title = "SECTOR TAU-9 // FIDUCIAL GRID",
+                        .lines = .{ "DOCK VECTOR: LOCKED", "HUMAN + BOT PARITY" },
+                    },
+                },
+                // Conduit pipes along right bulkhead
+                .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 1.55, .sides = 10 } }, .pos = .{ 2.34, 1.96, 0.58 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 1.55, .sides = 10 } }, .pos = .{ 2.34, 2.02, 0.58 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+
+                // Rear Bulkhead Wall (z = +2.68) with Spaceship Cabin Airlock Door & Cozy Corner Lamp!
+                .{ .shape = .{ .box = .{ .dim = .{ 4.90, 2.86, 0.08 } } }, .pos = .{ 0.0, 1.43, 2.68 }, .material = .hull_wall },
+                // Chamfered sliding airlock door
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.16, 2.18, 0.08 }, .bevel = 0.02 } }, .pos = .{ 0.0, 1.09, 2.62 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 2.04, 0.05 }, .bevel = 0.015 } }, .pos = .{ 0.0, 1.06, 2.59 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.22, 0.04 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.56, 2.57 }, .material = .crt_bezel_dark },
+                // Tactile bulkhead door access keypad on jamb beside the door
+                .{
+                    .name = "office_door_keypad",
+                    .pos = .{ -0.74, 1.28, 2.61 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.24, 0.045 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.09, 0.016 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.045, -0.020 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.085, 0.042, 0.018 }, .bevel = 0.004 } }, .pos = .{ 0.0, -0.052, -0.022 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ -0.036, 0.045, -0.028 }, .material = .led_amber_pulse },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.036, 0.045, -0.028 }, .material = .led_green },
+                    },
+                    .glow = .{ .r = 0.18, .offset = .{ 0.0, 0.02, -0.05 }, .color = .{ 1.0, 0.68, 0.24 }, .intensity = "0.24 + 0.14 * pulse" },
+                },
+                .{
+                    .name = "airlock_sign",
+                    .pos = .{ 0.0, 2.30, 2.59 },
+                    .rot = .{ 0, 180, 0 },
+                    .screen = .{
+                        .size = .{ 0.72, 0.11 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .title = "DECK B • WORKSTATION 04",
+                    },
+                },
+                // Rear cozy mid-century / spaceship floor lamp (left rear corner)
+                .{
+                    .name = "rear_floor_lamp",
+                    .pos = .{ -1.86, 0.0, 2.08 },
+                    .shadow = .{ .size = .{ 0.22, 0.22 }, .opacity = 0.45, .corner = 0.95 },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r = 0.16, .h = 0.03, .sides = 16 } }, .pos = .{ 0, 0.015, 0 }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 1.58, .sides = 10 } }, .pos = .{ 0, 0.80, 0 }, .material = .brass },
+                        .{ .shape = .{ .cylinder = .{ .r_bottom = 0.20, .r_top = 0.11, .h = 0.24, .sides = 16, .cup_wall = 0.006 } }, .pos = .{ 0, 1.62, 0 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.045, .rings = 6, .sectors = 10 } }, .pos = .{ 0, 1.56, 0 }, .material = .floor_lamp_bulb },
+                        // Hanging brass bead pullchain & acorn finial under shade
+                        .{
+                            .name = "floor_lamp_pullchain_mesh",
+                            .pos = .{ 0.082, "1.375 - 0.024 * cabin_floor_lamp_pull", -0.068 },
+                            .children = .{
+                                .{ .shape = .{ .cylinder = .{ .r = 0.0022, .h = 0.18, .sides = 6 } }, .pos = .{ 0, 0.095, 0 }, .material = .gunmetal },
+                                .{ .shape = .{ .sphere = .{ .r = 0.0042, .rings = 5, .sectors = 8 } }, .pos = .{ 0, 0.024, 0 }, .repeat = .{ .count = 8, .step = .{ 0, 0.015, 0 } }, .material = .brass },
+                                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.0092, .r_top = 0.0050, .h = 0.024, .sides = 10 } }, .pos = .{ 0, 0.004, 0 }, .material = .brass },
+                                .{ .shape = .{ .sphere = .{ .r = 0.0092, .rings = 6, .sectors = 10 } }, .pos = .{ 0, -0.008, 0 }, .material = .ceramic_cream },
+                            },
+                        },
+                    },
+                    .glow = .{ .r = 0.26, .offset = .{ 0, 1.54, 0 }, .color = .{ 1.0, 0.70, 0.34 }, .intensity = "0.42 * cabin_floor_lamp" },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 2. THE WORKSTATION DESK & OVERHEAD BRIDGE HUTCH
+        // =====================================================================
+        .{
+            .name = "workstation_desk",
+            .role = .furniture,
+            .pos = .{ 0.0, 0.0, -0.56 },
+            .children = .{
+                // Main oiled walnut butcher-block tabletop (2.06m wide x 0.88m deep at y = 0.74m)
+                .{
+                    .name = "desktop_main",
+                    .shape = .{ .bevel_box = .{ .dim = .{ 2.06, 0.044, 0.88 }, .bevel = 0.008 } },
+                    .pos = .{ 0.0, 0.738, 0.0 },
+                    .material = .walnut,
+                },
+                // Left & right flush wrap-around ergonomic return wings + front support legs!
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.044, 0.44 }, .bevel = 0.008 } },
+                    .pos = .{ -0.79, 0.738, 0.655 },
+                    .material = .walnut,
+                },
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.044, 0.44 }, .bevel = 0.008 } },
+                    .pos = .{ 0.79, 0.738, 0.655 },
+                    .material = .walnut,
+                },
+                .{ .shape = .{ .cylinder = .{ .r = 0.022, .h = 0.72, .sides = 12 } }, .pos = .{ -0.94, 0.36, 0.80 }, .material = .gunmetal, .shadow = .{ .size = .{ 0.07, 0.07 }, .offset = .{ 0, -0.358, 0 }, .opacity = 0.45, .corner = 0.95 } },
+                .{ .shape = .{ .cylinder = .{ .r = 0.022, .h = 0.72, .sides = 12 } }, .pos = .{ 0.94, 0.36, 0.80 }, .material = .gunmetal, .shadow = .{ .size = .{ 0.07, 0.07 }, .offset = .{ 0, -0.358, 0 }, .opacity = 0.45, .corner = 0.95 } },
+                // Precision dark drafting / desk mat
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 0.005, 0.44 }, .bevel = 0.002 } },
+                    .pos = .{ -0.04, 0.762, 0.16 },
+                    .material = .desk_mat,
+                },
+
+                // Heavy-duty cantilevered gunmetal spaceship desk stanchions + footrest bar
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.07, 0.72, 0.66 }, .bevel = 0.01 } },
+                    .pos = .{ -0.94, 0.36, -0.02 },
+                    .material = .gunmetal,
+                    .shadow = .{ .size = .{ 0.11, 0.38 }, .offset = .{ 0, -0.358, 0 }, .opacity = 0.50 },
+                },
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.07, 0.72, 0.66 }, .bevel = 0.01 } },
+                    .pos = .{ 0.94, 0.36, -0.02 },
+                    .material = .gunmetal,
+                    .shadow = .{ .size = .{ 0.11, 0.38 }, .offset = .{ 0, -0.358, 0 }, .opacity = 0.50 },
+                },
+                // Under-desk modesty / cable management trough + foot rail
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.82, 0.12, 0.14 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.62, -0.30 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.018, .h = 1.80, .sides = 10 } }, .pos = .{ 0.0, 0.16, -0.14 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                // Under-desk hanging drawer pedestal (left)
+                .{
+                    .pos = .{ -0.74, 0.52, 0.08 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.36, 0.52 }, .bevel = 0.008 } }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 0.14, 0.02 }, .bevel = 0.004 } }, .pos = .{ 0, 0.08, 0.262 }, .material = .retro_beige },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 0.16, 0.02 }, .bevel = 0.004 } }, .pos = .{ 0, -0.08, 0.262 }, .material = .retro_beige },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.016, 0.018 }, .bevel = 0.003 } }, .pos = .{ 0, 0.08, 0.275 }, .material = .charcoal_abs },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.016, 0.018 }, .bevel = 0.003 } }, .pos = .{ 0, -0.08, 0.275 }, .material = .charcoal_abs },
+                    },
+                },
+
+                // Overhead Bridge Hutch Shelf (y = 1.35m, framing the monitors & casting warm LED light!)
+                .{
+                    .name = "overhead_hutch",
+                    .pos = .{ 0.0, 1.35, -0.26 },
+                    .children = .{
+                        // Uprights connecting desk back to hutch
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.036, 0.60, 0.05 }, .bevel = 0.005 } }, .pos = .{ -0.96, -0.29, -0.10 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.036, 0.60, 0.05 }, .bevel = 0.005 } }, .pos = .{ 0.96, -0.29, -0.10 }, .material = .gunmetal },
+                        // Walnut bridge shelf board
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.02, 0.032, 0.28 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.0, 0.0 }, .material = .walnut },
+                        // Warm under-shelf LED diffuser strip
+                        .{ .shape = .{ .box = .{ .dim = .{ 1.56, 0.012, 0.028 } } }, .pos = .{ 0.0, -0.018, 0.04 }, .material = .strip_warm },
+
+                        // Nixie / Flip Clock on center-left of hutch
+                        .{
+                            .pos = .{ -0.44, 0.062, 0.02 },
+                            .shadow = .{ .size = .{ 0.12, 0.06 }, .offset = .{ 0, -0.044, 0 }, .opacity = 0.40 },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.09, 0.09 }, .bevel = 0.008 } }, .material = .walnut },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.20, 0.072, 0.012 }, .bevel = 0.004 } }, .pos = .{ 0, 0, 0.044 }, .material = .crt_bezel_dark },
+                                .{
+                                    .name = "hutch_clock",
+                                    .pos = .{ 0, 0, 0.051 },
+                                    .screen = .{
+                                        .size = .{ 0.185, 0.062 },
+                                        .theme = .nixie,
+                                        .mode = .clock,
+                                        .font_scale = 0.78,
+                                        .title = "08:04 • BAY 04",
+                                    },
+                                },
+                            },
+                        },
+
+                        // Subspace Radio Transceiver + Antenna on hutch
+                        .{
+                            .pos = .{ -0.76, 0.068, 0.01 },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.10, 0.14 }, .bevel = 0.006 } }, .material = .retro_putty },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.21, 0.076, 0.01 }, .bevel = 0.003 } }, .pos = .{ 0, 0, 0.07 }, .material = .charcoal_abs },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.018, .h = 0.02, .sides = 12 } }, .pos = .{ 0.065, -0.008, 0.078 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.02, .sides = 12 } }, .pos = .{ 0.02, -0.008, 0.078 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
+                                .{ .shape = .{ .box = .{ .dim = .{ 0.014, 0.008, 0.008 } } }, .pos = .{ -0.075, 0.018, 0.075 }, .material = .led_green },
+                            },
+                        },
+
+                        // Spare Bot Power Cells charging on hutch (right)
+                        .{
+                            .pos = .{ 0.56, 0.032, 0.02 },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.032, 0.13 }, .bevel = 0.005 } }, .material = .charcoal_abs },
+                                .{
+                                    .shape = .{ .cylinder = .{ .r = 0.024, .h = 0.095, .sides = 12 } },
+                                    .pos = .{ -0.065, 0.055, 0.0 },
+                                    .repeat = .{ .count = 3, .step = .{ 0.065, 0.0, 0.0 } },
+                                    .material = .accent_ochre,
+                                },
+                                .{
+                                    .shape = .{ .cylinder = .{ .r = 0.014, .h = 0.012, .sides = 10 } },
+                                    .pos = .{ -0.065, 0.106, 0.0 },
+                                    .repeat = .{ .count = 3, .step = .{ 0.065, 0.0, 0.0 } },
+                                    .material = .led_cyan_pulse,
+                                },
+                            },
+                        },
+
+                        // Miniature Retro Spaceship Scale Model on brass stand!
+                        .{
+                            .pos = .{ 0.12, 0.02, 0.02 },
+                            .children = .{
+                                .{ .shape = .{ .cylinder = .{ .r = 0.048, .h = 0.014, .sides = 14 } }, .pos = .{ 0, 0.0, 0 }, .material = .walnut },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.005, .h = 0.085, .sides = 8 } }, .pos = .{ 0, 0.045, 0 }, .rot = .{ 0, 0, -14 }, .material = .brass },
+                                .{
+                                    .pos = .{ 0.01, 0.092, 0.0 },
+                                    .rot = .{ 8, "18.0 * sin(t * 0.4)", 14 },
+                                    .children = .{
+                                        .{ .shape = .{ .sphere = .{ .radii = .{ 0.085, 0.022, 0.032 }, .rings = 7, .sectors = 12 } }, .material = .ceramic_cream },
+                                        .{ .shape = .{ .torus = .{ .major = 0.045, .minor = 0.007, .sides = 16, .tube_sides = 8 } }, .pos = .{ -0.02, 0, 0 }, .rot = .{ 0, 90, 0 }, .material = .accent_orange },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 3. TRIPLE RETRO-FUTURISTIC DISPLAYS & PROGRAMMABLE TERMINALS
+        // =====================================================================
+        .{
+            .name = "displays_cluster",
+            .role = .computing,
+            .children = .{
+                // A) Primary Center Widescreen Beveled Terminal Monitor
+                .{
+                    .name = "primary_monitor",
+                    .pos = .{ 0.0, 1.035, -0.66 },
+                    .rot = .{ -5.0, 0.0, 0.0 },
+                    .children = .{
+                        // Articulated monitor stand base & column on desk
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.018, 0.18 }, .bevel = 0.005 } }, .pos = .{ 0.0, -0.266, -0.05 }, .rot = .{ 5.0, 0, 0 }, .material = .titanium, .shadow = .{ .size = .{ 0.15, 0.12 }, .offset = .{ 0, -0.008, 0 }, .opacity = 0.46 } },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.024, .h = 0.24, .sides = 12 } }, .pos = .{ 0.0, -0.15, -0.08 }, .material = .gunmetal },
+                        // Cream retro-futuristic outer housing + dark recessed screen bezel
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.72, 0.44, 0.075 }, .bevel = 0.016 } }, .pos = .{ 0.0, 0.0, -0.02 }, .material = .retro_beige },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.66, 0.38, 0.025 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.006, 0.014 }, .material = .crt_bezel_dark },
+                        // Power toggle + indicator LED on lower bezel
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.026, 0.012, 0.012 }, .bevel = 0.003 } }, .pos = .{ 0.28, -0.198, 0.02 }, .material = .accent_orange },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.010, 0.006, 0.006 } } }, .pos = .{ 0.245, -0.198, 0.02 }, .material = .led_green },
+                        // Programmable 3D Screen!
+                        .{
+                            .name = "main_terminal",
+                            .role = .screen,
+                            .pos = .{ 0.0, 0.006, 0.027 },
+                            .screen = .{
+                                .size = .{ 0.62, 0.34 },
+                                .theme = .amber,
+                                .mode = .terminal,
+                                .font_scale = 0.78,
+                                .title = "SPACE // WORKSTATION OS v0.1 [BAY 04]",
+                                .lines = .{
+                                    "VESSEL : ORBITAL HAB 'DEEP-89' • DECK B",
+                                    "SCENE  : workspaces/spaceship.dfs [LIVE]",
+                                    "RENDER : Z-BUFFER MESH + 4X MSAA (NO SDF)",
+                                    "CREW   : HUMAN + MOTE-1 + ROVER-89",
+                                    "CABIN  : 21.4°C • 101.3 kPa • QUIET MODE",
+                                    "> ready for programmable workspace_",
+                                },
+                            },
+                        },
+                    },
+                },
+
+                // B) Left Chunky 1980s 4:3 CRT Monitor (Orbital Radar & Star-Chart)
+                .{
+                    .name = "left_crt_unit",
+                    .pos = .{ -0.58, 0.965, -0.52 },
+                    .rot = .{ -6.0, 26.0, 0.0 },
+                    .shadow = .{ .size = .{ 0.20, 0.19 }, .offset = .{ 0, -0.202, 0 }, .opacity = 0.48 },
+                    .children = .{
+                        // Swivel pedestal
+                        .{ .shape = .{ .cylinder = .{ .r_bottom = 0.13, .r_top = 0.10, .h = 0.036, .sides = 14 } }, .pos = .{ 0, -0.186, 0 }, .material = .retro_putty },
+                        // Deep CRT front cabinet + tapered tube back
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 0.33, 0.22 }, .bevel = 0.018 } }, .pos = .{ 0, 0.0, 0.02 }, .material = .retro_beige },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 0.24, 0.16 }, .bevel = 0.020 } }, .pos = .{ 0, -0.01, -0.14 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.26, 0.02 }, .bevel = 0.008 } }, .pos = .{ 0, 0.012, 0.125 }, .material = .crt_bezel_dark },
+                        // Rotary brightness/contrast dials
+                        .{ .shape = .{ .cylinder = .{ .r = 0.011, .h = 0.016, .sides = 10 } }, .pos = .{ 0.13, -0.135, 0.132 }, .rot = .{ 90, 0, 0 }, .material = .charcoal_abs },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.011, .h = 0.016, .sides = 10 } }, .pos = .{ 0.10, -0.135, 0.132 }, .rot = .{ 90, 0, 0 }, .material = .charcoal_abs },
+                        .{
+                            .name = "left_crt",
+                            .role = .screen,
+                            .pos = .{ 0.0, 0.012, 0.136 },
+                            .screen = .{
+                                .size = .{ 0.285, 0.225 },
+                                .theme = .green,
+                                .mode = .radar,
+                                .title = "NAV // ORBIT TRACK",
+                                .lines = .{ "ALT 412 km", "TAU-9 LOCK" },
+                            },
+                        },
+                    },
+                },
+
+                // C) Right Angled Telemetry Console + Data Cartridge Deck!
+                .{
+                    .name = "right_telemetry_deck",
+                    .pos = .{ 0.57, 0.92, -0.52 },
+                    .rot = .{ -8.0, -25.0, 0.0 },
+                    .shadow = .{ .size = .{ 0.21, 0.17 }, .offset = .{ 0, -0.158, 0 }, .opacity = 0.46 },
+                    .children = .{
+                        // Sloped cyberdeck console base + vertical slate
+                        .{ .shape = .{ .wedge = .{ .dim = .{ 0.36, 0.09, 0.26 } } }, .pos = .{ 0.0, -0.115, 0.04 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.36, 0.27, 0.055 }, .bevel = 0.012 } }, .pos = .{ 0.0, 0.035, -0.04 }, .material = .charcoal_abs },
+                        // Cartridge slots on the sloped front deck with 3 inserted colorful ROM cartridges!
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.075, 0.048, 0.026 }, .bevel = 0.004 } }, .pos = .{ -0.10, -0.075, 0.08 }, .rot = .{ -20, 0, 0 }, .material = .accent_orange },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.075, 0.048, 0.026 }, .bevel = 0.004 } }, .pos = .{ 0.0, -0.075, 0.08 }, .rot = .{ -20, 0, 0 }, .material = .accent_teal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.075, 0.048, 0.026 }, .bevel = 0.004 } }, .pos = .{ 0.10, -0.075, 0.08 }, .rot = .{ -20, 0, 0 }, .material = .accent_ochre },
+                        .{
+                            .name = "right_telemetry",
+                            .role = .screen,
+                            .pos = .{ 0.0, 0.038, -0.011 },
+                            .screen = .{
+                                .size = .{ 0.32, 0.225 },
+                                .theme = .cyan,
+                                .mode = .telemetry,
+                                .title = "BOT BUS // TELEMETRY",
+                                .lines = .{
+                                    "LINK   99.8% OPTIMAL",
+                                    "CARTS  3 MOUNTED",
+                                    "POWER  SOLAR + FUSION",
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 4. DESK TOOLS, RETRO KEYBOARD, LAMP, COFFEE, PLANT & MOTE-1 BOT!
+        // =====================================================================
+        .{
+            .name = "desk_items",
+            .role = .props,
+            .children = .{
+                // High-Profile Mechanical Retro Keyboard + Coiled Aviator Cable
+                .{
+                    .name = "retro_keyboard",
+                    .pos = .{ -0.06, 0.778, -0.35 },
+                    .rot = .{ 5.0, 2.0, 0.0 },
+                    .shadow = .{ .size = .{ 0.21, 0.09 }, .offset = .{ 0, -0.012, 0 }, .opacity = 0.45 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.39, 0.028, 0.155 }, .bevel = 0.006 } }, .material = .retro_beige },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.36, 0.008, 0.125 }, .bevel = 0.002 } }, .pos = .{ 0, 0.014, 0 }, .material = .charcoal_abs },
+                        // Walnut wrist rest in front of keyboard
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.39, 0.018, 0.065 }, .bevel = 0.005 } }, .pos = .{ 0, -0.005, 0.118 }, .material = .oak_light },
+                        // Keycap rows (4 rows of sculpted cream keys + orange ESC + teal RETURN + spacebar)
+                        .{ .use = .keycap_cream, .pos = .{ -0.145, 0.020, -0.045 }, .repeat = .{ .count = 14, .step = .{ 0.020, 0, 0 } } },
+                        .{ .use = .keycap_cream, .pos = .{ -0.165, 0.020, -0.022 }, .repeat = .{ .count = 15, .step = .{ 0.020, 0, 0 } } },
+                        .{ .use = .keycap_cream, .pos = .{ -0.165, 0.020, 0.001 }, .repeat = .{ .count = 14, .step = .{ 0.020, 0, 0 } } },
+                        .{ .use = .keycap_cream, .pos = .{ -0.165, 0.020, 0.024 }, .repeat = .{ .count = 15, .step = .{ 0.020, 0, 0 } } },
+                        // Iconic Orange ESC key + Return key + Spacebar
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.016, 0.010, 0.015 }, .bevel = 0.002 } }, .pos = .{ -0.166, 0.021, -0.045 }, .material = .accent_orange },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.034, 0.010, 0.015 }, .bevel = 0.002 } }, .pos = .{ 0.132, 0.021, 0.001 }, .material = .accent_orange },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.125, 0.010, 0.016 }, .bevel = 0.0025 } }, .pos = .{ -0.01, 0.020, 0.047 }, .material = .retro_putty },
+                        // Coiled keyboard cable running back to console
+                        .{
+                            .shape = .{ .tube = .{
+                                .points = .{
+                                    .{ 0.08, 0.0, -0.08 },
+                                    .{ 0.09, 0.004, -0.14 },
+                                    .{ 0.05, 0.006, -0.20 },
+                                    .{ 0.08, 0.004, -0.26 },
+                                    .{ 0.06, -0.004, -0.34 },
+                                },
+                                .r = 0.0065,
+                                .sides = 6,
+                            } },
+                            .material = .cable_dark,
+                        },
+                    },
+                },
+
+                // Retro Precision Trackball with Glowing Ruby Sphere!
+                .{
+                    .name = "retro_trackball",
+                    .pos = .{ 0.25, 0.774, -0.32 },
+                    .rot = .{ 0, -8.0, 0 },
+                    .shadow = .{ .size = .{ 0.065, 0.085 }, .offset = .{ 0, -0.010, 0 }, .opacity = 0.44 },
+                    .children = .{
+                        .{ .shape = .{ .wedge = .{ .dim = .{ 0.105, 0.028, 0.14 } } }, .material = .retro_beige },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.030, .h = 0.018, .sides = 14 } }, .pos = .{ 0, 0.012, -0.01 }, .material = .charcoal_abs },
+                        .{ .shape = .{ .sphere = .{ .r = 0.024, .rings = 10, .sectors = 16 } }, .pos = .{ 0, 0.020, -0.01 }, .material = .ruby_ball },
+                    },
+                },
+
+                // Articulated Brass & International-Orange Architect Desk Lamp (left)
+                .{
+                    .name = "architect_lamp",
+                    .pos = .{ -0.86, 0.760, -0.44 },
+                    .rot = .{ 0, 28.0, 0 },
+                    .shadow = .{ .size = .{ 0.11, 0.11 }, .offset = .{ 0, 0.002, 0 }, .opacity = 0.48, .corner = 0.95 },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r = 0.085, .h = 0.024, .sides = 16 } }, .pos = .{ 0, 0.012, 0 }, .material = .gunmetal },
+                        // Lower & upper swing arms
+                        .{
+                            .shape = .{ .tube = .{
+                                .points = .{
+                                    .{ 0.0, 0.024, 0.0 },
+                                    .{ -0.04, 0.26, -0.04 },
+                                    .{ 0.175, 0.475, 0.105 },
+                                },
+                                .r = 0.008,
+                                .sides = 8,
+                            } },
+                            .material = .brass,
+                        },
+                        // Joints
+                        .{ .shape = .{ .sphere = .{ .r = 0.016, .rings = 6, .sectors = 10 } }, .pos = .{ -0.04, 0.26, -0.04 }, .material = .gunmetal },
+                        .{ .shape = .{ .sphere = .{ .r = 0.016, .rings = 6, .sectors = 10 } }, .pos = .{ 0.175, 0.475, 0.105 }, .material = .gunmetal },
+                        // Flared orange enamel shade + warm glowing bulb
+                        .{
+                            .pos = .{ 0.19, 0.43, 0.12 },
+                            .rot = .{ 24, 0, -28 },
+                            .children = .{
+                                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.082, .r_top = 0.032, .h = 0.11, .sides = 16, .cup_wall = 0.005 } }, .material = .accent_orange },
+                                .{ .shape = .{ .sphere = .{ .r = 0.026, .rings = 6, .sectors = 10 } }, .pos = .{ 0, -0.015, 0 }, .material = .desk_lamp_bulb },
+                            },
+                        },
+                        // Hanging brass bead pullchain & acorn finial under lamp socket
+                        .{
+                            .name = "desk_lamp_pullchain_mesh",
+                            .pos = .{ 0.150, "0.402 - 0.020 * cabin_desk_lamp_pull", 0.092 },
+                            .children = .{
+                                .{ .shape = .{ .cylinder = .{ .r = 0.0022, .h = 0.066, .sides = 6 } }, .pos = .{ 0, 0.036, 0 }, .material = .gunmetal },
+                                .{ .shape = .{ .sphere = .{ .r = 0.0040, .rings = 5, .sectors = 8 } }, .pos = .{ 0, 0.015, 0 }, .repeat = .{ .count = 5, .step = .{ 0, 0.011, 0 } }, .material = .brass },
+                                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.0080, .r_top = 0.0044, .h = 0.020, .sides = 10 } }, .pos = .{ 0, 0.003, 0 }, .material = .brass },
+                                .{ .shape = .{ .sphere = .{ .r = 0.0080, .rings = 6, .sectors = 10 } }, .pos = .{ 0, -0.007, 0 }, .material = .ceramic_cream },
+                            },
+                        },
+                    },
+                    .glow = .{ .r = 0.22, .offset = .{ 0.20, 0.39, 0.13 }, .color = .{ 1.0, 0.72, 0.34 }, .intensity = "0.52 * cabin_desk_lamp" },
+                },
+
+                // Paper Field Notebook + Brass Pen + Steaming Ceramic Coffee Mug (left desk)
+                .{
+                    .name = "notebook_and_pen",
+                    .pos = .{ -0.48, 0.768, -0.22 },
+                    .rot = .{ 0, 14.0, 0 },
+                    .shadow = .{ .size = .{ 0.10, 0.13 }, .offset = .{ 0, -0.005, 0 }, .opacity = 0.36 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.165, 0.014, 0.22 }, .bevel = 0.003 } }, .material = .accent_cobalt },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.155, 0.016, 0.21 } } }, .pos = .{ 0.004, 0.002, 0 }, .material = .paper_cream },
+                        // Brass pen resting diagonally
+                        .{ .shape = .{ .cylinder = .{ .r = 0.0045, .h = 0.14, .sides = 8 } }, .pos = .{ 0.03, 0.014, 0.01 }, .rot = .{ 90, 22, 0 }, .material = .brass },
+                    },
+                },
+                .{
+                    .name = "human_coffee_mug",
+                    .pos = .{ -0.34, 0.760, -0.38 },
+                    .rot = .{ 0, -35.0, 0 },
+                    .shadow = .{ .size = .{ 0.06, 0.06 }, .offset = .{ 0, 0.002, 0 }, .opacity = 0.44, .corner = 0.95 },
+                    .children = .{
+                        // Cork coaster
+                        .{ .shape = .{ .cylinder = .{ .r = 0.052, .h = 0.006, .sides = 14 } }, .pos = .{ 0, 0.003, 0 }, .material = .oak_light },
+                        // Hollow ceramic mug + hot coffee inside + handle + retro stripe!
+                        .{ .shape = .{ .cylinder = .{ .r_bottom = 0.040, .r_top = 0.043, .h = 0.092, .sides = 16, .cup_wall = 0.006 } }, .pos = .{ 0, 0.052, 0 }, .material = .ceramic_cream },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.0435, .h = 0.016, .sides = 16 } }, .pos = .{ 0, 0.062, 0 }, .material = .accent_orange },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.036, .h = 0.01, .sides = 14 } }, .pos = .{ 0, 0.078, 0 }, .material = .coffee_dark },
+                        .{ .shape = .{ .torus = .{ .major = 0.026, .minor = 0.006, .arc_deg = 180, .sides = 10, .tube_sides = 6 } }, .pos = .{ 0.041, 0.052, 0 }, .rot = .{ 0, 0, -90 }, .material = .ceramic_cream },
+                    },
+                },
+
+                // Lush Potted Desk Succulent on Left Wing (catching viewport starlight)
+                .{
+                    .use = .potted_succulent,
+                    .pos = .{ -0.88, 0.760, -0.14 },
+                    .shadow = .{ .size = .{ 0.08, 0.08 }, .offset = .{ 0, 0.002, 0 }, .opacity = 0.44, .corner = 0.95 },
+                },
+
+                // =============================================================
+                // "MOTE-1" — Friendly Desk Companion Bot on Inductive Pad!
+                // (Right wing of the desk, complete with its own tiny coolant canister!)
+                // =============================================================
+                .{
+                    .name = "mote_bot_station",
+                    .role = .bot_companion,
+                    .pos = .{ 0.86, 0.760, -0.12 },
+                    .rot = .{ 0, -34.0, 0 },
+                    .shadow = .{ .size = .{ 0.14, 0.14 }, .offset = .{ 0, 0.002, 0 }, .opacity = 0.48, .corner = 0.90 },
+                    .children = .{
+                        // Inductive charging pad + glowing cyan ring
+                        .{ .shape = .{ .cylinder = .{ .r = 0.115, .h = 0.016, .sides = 18 } }, .pos = .{ 0, 0.008, 0 }, .material = .charcoal_abs },
+                        .{ .shape = .{ .torus = .{ .major = 0.098, .minor = 0.004, .sides = 20, .tube_sides = 6 } }, .pos = .{ 0, 0.016, 0 }, .rot = .{ 90, 0, 0 }, .material = .led_cyan_pulse },
+
+                        // Bot's own anodized coolant/oil sipper canister right beside it (human coffee parity!)
+                        .{
+                            .pos = .{ -0.155, 0.0, 0.08 },
+                            .children = .{
+                                .{ .shape = .{ .cylinder = .{ .r = 0.026, .h = 0.078, .sides = 12 } }, .pos = .{ 0, 0.039, 0 }, .material = .titanium },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.027, .h = 0.014, .sides = 12 } }, .pos = .{ 0, 0.048, 0 }, .material = .accent_teal },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.005, .h = 0.032, .sides = 8 } }, .pos = .{ 0.008, 0.086, 0 }, .rot = .{ 0, 0, -18 }, .material = .brass },
+                            },
+                        },
+
+                        // MOTE-1 Body (chunky warm ochre & cream cassette-futurism chassis)
+                        .{
+                            .pos = .{ 0.0, "0.095 + 0.006 * slow_breath", 0.0 },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.135, 0.125, 0.115 }, .bevel = 0.018 } }, .material = .retro_beige },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.105, 0.048, 0.014 }, .bevel = 0.004 } }, .pos = .{ 0, -0.018, 0.056 }, .material = .accent_ochre },
+                                // Articulated side helper arms
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.022, 0.082, 0.028 }, .bevel = 0.006 } }, .pos = .{ -0.082, -0.005, 0.01 }, .rot = .{ -18, 0, 10 }, .material = .titanium },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.022, 0.082, 0.028 }, .bevel = 0.006 } }, .pos = .{ 0.082, -0.005, 0.01 }, .rot = .{ -26, 0, -10 }, .material = .titanium },
+
+                                // Animated Nodding & Glancing Head + Visor Face!
+                                .{
+                                    .name = "mote_bot_head",
+                                    .pos = .{ 0.0, 0.115, 0.005 },
+                                    .rot = .{ "4.5 * bot_nod", "14.0 * bot_look", "2.5 * sin(t * 0.9)" },
+                                    .children = .{
+                                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.165, 0.108, 0.115 }, .bevel = 0.020 } }, .material = .retro_beige },
+                                        // Ear sensor pods
+                                        .{ .shape = .{ .cylinder = .{ .r = 0.024, .h = 0.018, .sides = 12 } }, .pos = .{ -0.088, 0, 0 }, .rot = .{ 0, 0, 90 }, .material = .accent_orange },
+                                        .{ .shape = .{ .cylinder = .{ .r = 0.024, .h = 0.018, .sides = 12 } }, .pos = .{ 0.088, 0, 0 }, .rot = .{ 0, 0, 90 }, .material = .accent_orange },
+                                        // Tiny brass antenna with glowing tip
+                                        .{ .shape = .{ .cylinder = .{ .r = 0.0035, .h = 0.065, .sides = 8 } }, .pos = .{ 0.045, 0.082, -0.01 }, .rot = .{ 0, 0, -10 }, .material = .brass },
+                                        .{ .shape = .{ .sphere = .{ .r = 0.009, .rings = 6, .sectors = 8 } }, .pos = .{ 0.051, 0.116, -0.01 }, .material = .led_amber_pulse },
+                                        // Dark visor bezel + animated friendly bot eyes!
+                                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.138, 0.078, 0.012 }, .bevel = 0.008 } }, .pos = .{ 0, 0.002, 0.055 }, .material = .crt_bezel_dark },
+                                        .{
+                                            .name = "mote_visor",
+                                            .role = .screen,
+                                            .pos = .{ 0, 0.002, 0.062 },
+                                            .screen = .{
+                                                .size = .{ 0.122, 0.064 },
+                                                .theme = .bot,
+                                                .mode = .bot_face,
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 5. CAPTAIN'S ERGONOMIC OFFICE CHAIR (Visible when looking down/around)
+        // =====================================================================
+        .{
+            .name = "ergonomic_chair",
+            .role = .furniture,
+            .pos = .{ 0.0, 0.0, 1.22 },
+            .rot = .{ 0, 180.0, 0 }, // Faces -Z (toward the desk!)
+            .shadow = .{ .size = .{ 0.36, 0.36 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.52, .corner = 0.95 },
+            .children = .{
+                // 5-star caster base + pneumatic cylinder
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 0.032, 0.34 }, .bevel = 0.006 } },
+                    .pos = .{ 0, 0.065, 0.15 },
+                    .rot = .{ 8, 0, 0 },
+                    .repeat = .{ .count = 5, .rot_step = .{ 0, 72.0, 0 } },
+                    .material = .gunmetal,
+                },
+                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.38, .sides = 12 } }, .pos = .{ 0, 0.24, 0 }, .material = .gunmetal },
+                // Plush cognac leather seat cushion + walnut under-shell
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.54, 0.04, 0.50 }, .bevel = 0.012 } }, .pos = .{ 0, 0.43, 0 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.52, 0.085, 0.48 }, .bevel = 0.024 } }, .pos = .{ 0, 0.48, 0.01 }, .material = .cognac_leather },
+                // Padded armrests
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.22, 0.045 }, .bevel = 0.006 } }, .pos = .{ -0.28, 0.55, 0.02 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.22, 0.045 }, .bevel = 0.006 } }, .pos = .{ 0.28, 0.55, 0.02 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.075, 0.032, 0.26 }, .bevel = 0.010 } }, .pos = .{ -0.28, 0.66, 0.04 }, .material = .cognac_leather },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.075, 0.032, 0.26 }, .bevel = 0.010 } }, .pos = .{ 0.28, 0.66, 0.04 }, .material = .cognac_leather },
+                // Spine bar + ribbed ergonomic backrest (kept below seated eye height 1.25m so it never blocks backward gaze!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.46, 0.035 }, .bevel = 0.008 } }, .pos = .{ 0, 0.68, -0.24 }, .rot = .{ -8, 0, 0 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.46, 0.075 }, .bevel = 0.022 } }, .pos = .{ 0, 0.82, -0.22 }, .rot = .{ -8, 0, 0 }, .material = .cognac_leather },
+            },
+        },
+
+        // =====================================================================
+        // 6. LEFT MODULAR SHELVING UNIT (Books, Retro Tapes, Scope & Storage)
+        // =====================================================================
+        .{
+            .name = "left_shelving_tower",
+            .role = .shelves,
+            .pos = .{ -1.72, 0.0, -0.58 },
+            .rot = .{ 0, 24.0, 0 },
+            .shadow = .{ .size = .{ 0.52, 0.24 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.52 },
+            .children = .{
+                // 3 modular gunmetal vertical uprights (front & back pairs)
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.034, 2.12, 0.034 }, .bevel = 0.004 } },
+                    .pos = .{ -0.46, 1.06, -0.17 },
+                    .repeat = .{ .count = 2, .step = .{ 0.92, 0, 0 } },
+                    .material = .gunmetal,
+                },
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.034, 2.12, 0.034 }, .bevel = 0.004 } },
+                    .pos = .{ -0.46, 1.06, 0.17 },
+                    .repeat = .{ .count = 2, .step = .{ 0.92, 0, 0 } },
+                    .material = .gunmetal,
+                },
+                // 5 warm walnut shelf boards (y = 0.18, 0.62, 1.06, 1.50, 1.94)
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.98, 0.030, 0.38 }, .bevel = 0.005 } },
+                    .pos = .{ 0.0, 0.18, 0.0 },
+                    .repeat = .{ .count = 5, .step = .{ 0.0, 0.44, 0.0 } },
+                    .material = .walnut,
+                },
+                // Warm under-shelf light bar under shelf 4
+                .{ .shape = .{ .box = .{ .dim = .{ 0.82, 0.010, 0.024 } } }, .pos = .{ 0.0, 1.48, 0.08 }, .material = .strip_warm },
+
+                // Shelf 1 (y = 0.195): 3 labeled industrial hardware storage bins
+                .{
+                    .use = .storage_bin,
+                    .pos = .{ -0.28, 0.26, 0.0 },
+                    .repeat = .{ .count = 3, .step = .{ 0.28, 0, 0 } },
+                },
+
+                // Shelf 2 (y = 0.635): Retro Magnetic Tape Reels + Color-Coded Data Cartridges!
+                .{ .use = .tape_cartridge, .pos = .{ -0.36, 0.722, 0.02 }, .repeat = .{ .count = 4, .step = .{ 0.032, 0, 0 } }, .material = .accent_orange },
+                .{ .use = .tape_cartridge, .pos = .{ -0.21, 0.722, 0.02 }, .repeat = .{ .count = 4, .step = .{ 0.032, 0, 0 } }, .material = .accent_teal },
+                .{ .use = .tape_cartridge, .pos = .{ -0.06, 0.722, 0.02 }, .repeat = .{ .count = 4, .step = .{ 0.032, 0, 0 } }, .material = .accent_ochre },
+                // Twin 10-inch mainframe magnetic tape reel cases
+                .{ .shape = .{ .cylinder = .{ .r = 0.125, .h = 0.028, .sides = 18 } }, .pos = .{ 0.24, 0.775, 0.02 }, .rot = .{ 0, 0, 82 }, .material = .retro_beige },
+                .{ .shape = .{ .cylinder = .{ .r = 0.045, .h = 0.032, .sides = 12 } }, .pos = .{ 0.24, 0.775, 0.02 }, .rot = .{ 0, 0, 82 }, .material = .accent_orange },
+                .{ .shape = .{ .cylinder = .{ .r = 0.125, .h = 0.028, .sides = 18 } }, .pos = .{ 0.28, 0.775, 0.02 }, .rot = .{ 0, 0, 82 }, .material = .retro_beige },
+
+                // Shelf 3 (y = 1.075): Live Bench Oscilloscope + Reference Manuals!
+                .{
+                    .name = "bench_oscilloscope",
+                    .pos = .{ 0.16, 1.195, 0.01 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.36, 0.21, 0.28 }, .bevel = 0.012 } }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.19, 0.16, 0.015 }, .bevel = 0.006 } }, .pos = .{ -0.065, 0.005, 0.138 }, .material = .crt_bezel_dark },
+                        // Control knobs on right half of scope
+                        .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 0.018, .sides = 10 } }, .pos = .{ 0.085, 0.045, 0.145 }, .rot = .{ 90, 0, 0 }, .material = .charcoal_abs },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 0.018, .sides = 10 } }, .pos = .{ 0.135, 0.045, 0.145 }, .rot = .{ 90, 0, 0 }, .material = .charcoal_abs },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 0.018, .sides = 10 } }, .pos = .{ 0.085, -0.015, 0.145 }, .rot = .{ 90, 0, 0 }, .material = .accent_teal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 0.018, .sides = 10 } }, .pos = .{ 0.135, -0.015, 0.145 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
+                        .{
+                            .name = "scope_screen",
+                            .role = .screen,
+                            .pos = .{ -0.065, 0.005, 0.146 },
+                            .screen = .{
+                                .size = .{ 0.168, 0.138 },
+                                .theme = .green,
+                                .mode = .oscilloscope,
+                                .title = "CH1 2.4V • LISSAJOUS",
+                            },
+                        },
+                    },
+                },
+                // Manuals leaning against brass bookend on left half of Shelf 3
+                .{ .use = .book_upright, .pos = .{ -0.38, 1.20, 0.0 }, .repeat = .{ .count = 3, .step = .{ 0.038, 0, 0 } }, .material = .accent_cobalt },
+                .{ .use = .book_upright, .pos = .{ -0.26, 1.20, 0.0 }, .repeat = .{ .count = 2, .step = .{ 0.038, 0, 0 } }, .material = .accent_orange },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 0.06, 0.14, 0.14 } } }, .pos = .{ -0.15, 1.16, 0.0 }, .rot = .{ 0, -90, 0 }, .material = .brass },
+
+                // Shelf 4 (y = 1.515): Hardcover Library + Brass Astrolabe
+                .{ .use = .book_upright, .pos = .{ -0.38, 1.64, 0.0 }, .repeat = .{ .count = 4, .step = .{ 0.038, 0, 0 } }, .material = .accent_olive },
+                .{ .use = .book_upright, .pos = .{ -0.22, 1.64, 0.0 }, .repeat = .{ .count = 3, .step = .{ 0.038, 0, 0 } }, .material = .accent_ochre },
+                .{ .use = .book_upright, .pos = .{ -0.09, 1.64, 0.0 }, .repeat = .{ .count = 3, .step = .{ 0.038, 0, 0 } }, .material = .terracotta },
+                // Horizontal stacked manuals
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.036, 0.17 }, .bevel = 0.004 } }, .pos = .{ 0.24, 1.548, 0.02 }, .rot = .{ 0, 8, 0 }, .material = .retro_beige },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.20, 0.032, 0.16 }, .bevel = 0.004 } }, .pos = .{ 0.24, 1.582, 0.02 }, .rot = .{ 0, -6, 0 }, .material = .accent_teal },
+
+                // Shelf 5 (y = 1.955): Top Plant + Framed Retro Mission Patch + Rotating Brass Gyro!
+                .{ .use = .potted_succulent, .pos = .{ -0.28, 1.955, 0.02 } },
+                .{
+                    .pos = .{ 0.22, 2.09, 0.0 },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.016, .sides = 14 } }, .pos = .{ 0, -0.125, 0 }, .material = .walnut },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.005, .h = 0.12, .sides = 8 } }, .pos = .{ 0, -0.065, 0 }, .material = .brass },
+                        .{ .shape = .{ .torus = .{ .major = 0.082, .minor = 0.006, .sides = 20, .tube_sides = 8 } }, .rot = .{ 18, "gyro_spin", 0 }, .material = .brass },
+                        .{ .shape = .{ .torus = .{ .major = 0.060, .minor = 0.005, .sides = 18, .tube_sides = 8 } }, .rot = .{ "gyro_spin * 1.4", -25, 35 }, .material = .titanium },
+                        .{ .shape = .{ .sphere = .{ .r = 0.022, .rings = 8, .sectors = 12 } }, .material = .accent_teal },
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 7. RIGHT MODULAR COMPUTE RACK & SHELVES + FLOOR BOT DOCK BAY ("ROVER-89")
+        // =====================================================================
+        .{
+            .name = "right_compute_and_shelves",
+            .role = .shelves,
+            .pos = .{ 1.72, 0.0, -0.58 },
+            .rot = .{ 0, -24.0, 0 },
+            .shadow = .{ .size = .{ 0.42, 0.24 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.52 },
+            .children = .{
+                // Vertical uprights
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.034, 2.04, 0.034 }, .bevel = 0.004 } }, .pos = .{ -0.36, 1.02, -0.18 }, .repeat = .{ .count = 2, .step = .{ 0.72, 0, 0 } }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.034, 2.04, 0.034 }, .bevel = 0.004 } }, .pos = .{ -0.36, 1.02, 0.18 }, .repeat = .{ .count = 2, .step = .{ 0.72, 0, 0 } }, .material = .gunmetal },
+
+                // Lower Half: 19-inch Retro Compute / Neural Blade Rack (6 blades with handles & blinking LEDs!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.68, 0.82, 0.38 }, .bevel = 0.012 } }, .pos = .{ 0.0, 0.44, 0.0 }, .material = .retro_putty },
+                .{
+                    .use = .server_blade,
+                    .pos = .{ 0.0, 0.16, 0.03 },
+                    .repeat = .{ .count = 6, .step = .{ 0.0, 0.105, 0.0 } },
+                },
+                // Patch cables looped between server blades
+                .{
+                    .shape = .{ .tube = .{
+                        .points = .{ .{ 0.12, 0.26, 0.20 }, .{ 0.15, 0.31, 0.25 }, .{ 0.12, 0.37, 0.20 } },
+                        .r = 0.0055,
+                        .sides = 6,
+                    } },
+                    .material = .accent_orange,
+                },
+                .{
+                    .shape = .{ .tube = .{
+                        .points = .{ .{ 0.06, 0.47, 0.20 }, .{ 0.09, 0.53, 0.25 }, .{ 0.06, 0.58, 0.20 } },
+                        .r = 0.0055,
+                        .sides = 6,
+                    } },
+                    .material = .accent_teal,
+                },
+
+                // Upper Half: 3 Walnut Shelves above the Compute Rack (y = 0.96, 1.42, 1.88)
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.78, 0.030, 0.38 }, .bevel = 0.005 } },
+                    .pos = .{ 0.0, 0.96, 0.0 },
+                    .repeat = .{ .count = 3, .step = .{ 0.0, 0.46, 0.0 } },
+                    .material = .walnut,
+                },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.64, 0.010, 0.024 } } }, .pos = .{ 0.0, 1.40, 0.08 }, .material = .strip_warm },
+
+                // Shelf items: Toolkit case, spare bot manipulators, books, & succulent
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.16, 0.20 }, .bevel = 0.010 } }, .pos = .{ -0.14, 1.055, 0.02 }, .material = .accent_orange },
+                .{ .shape = .{ .torus = .{ .major = 0.038, .minor = 0.006, .arc_deg = 180, .sides = 10, .tube_sides = 6 } }, .pos = .{ -0.14, 1.135, 0.02 }, .material = .charcoal_abs },
+                .{ .use = .storage_bin, .pos = .{ 0.18, 1.04, 0.0 } },
+                .{ .use = .book_upright, .pos = .{ -0.24, 1.545, 0.0 }, .repeat = .{ .count = 5, .step = .{ 0.038, 0, 0 } }, .material = .accent_teal },
+                .{ .use = .potted_succulent, .pos = .{ 0.18, 1.435, 0.02 } },
+            },
+        },
+
+        // =====================================================================
+        // 8. AUTONOMOUS FLOOR BOT DOCK BAY ("ROVER-89" + OPTICAL HANDSHAKE PORT)
+        // =====================================================================
+        .{
+            .name = "bot_dock_bay",
+            .role = .bot_station,
+            .pos = .{ 1.76, 0.0, 0.62 },
+            .rot = .{ 0, -78.0, 0 },
+            .children = .{
+                // Industrial Floor Inductive Charging Pad with Caution Trim & Pulsing Cyan Ring
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.86, 0.022, 0.86 }, .bevel = 0.006 } }, .pos = .{ 0, 0.011, 0 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.82, 0.024, 0.06 } } }, .pos = .{ 0, 0.012, 0.38 }, .material = .hazard_trim },
+                .{ .shape = .{ .cylinder = .{ .r = 0.32, .h = 0.028, .sides = 24 } }, .pos = .{ 0, 0.014, -0.02 }, .material = .charcoal_abs },
+                .{ .shape = .{ .torus = .{ .major = 0.30, .minor = 0.008, .sides = 24, .tube_sides = 8 } }, .pos = .{ 0, 0.028, -0.02 }, .rot = .{ 90, 0, 0 }, .material = .led_cyan_pulse },
+
+                // Rear Dock Stanchion + Optical IR Handshake Port at Bot-Eye Height + Plaque!
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 1.15, 0.10 }, .bevel = 0.012 } }, .pos = .{ 0, 0.575, -0.44 }, .material = .hull_cream },
+                .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.06, .sides = 14 } }, .pos = .{ 0, 0.62, -0.38 }, .rot = .{ 90, 0, 0 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.066, .sides = 12 } }, .pos = .{ 0, 0.62, -0.38 }, .rot = .{ 90, 0, 0 }, .material = .led_cyan_pulse },
+                .{
+                    .name = "bot_bay_sign",
+                    .pos = .{ 0, 0.98, -0.385 },
+                    .screen = .{
+                        .size = .{ 0.42, 0.085 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .font_scale = 0.76,
+                        .title = "BOT DOCK 01 • OPTICAL IO",
+                    },
+                },
+
+                // "ROVER-89" — Friendly Wheeled Utility Droid Docked & Charging!
+                .{
+                    .name = "rover_89_bot",
+                    .role = .bot_rover,
+                    .pos = .{ 0.0, 0.028, 0.02 },
+                    .shadow = .{ .size = .{ 0.24, 0.24 }, .offset = .{ 0, 0.002, 0 }, .opacity = 0.50, .corner = 0.90 },
+                    .children = .{
+                        // 4 chunky rubber wheels
+                        .{ .shape = .{ .cylinder = .{ .r = 0.068, .h = 0.045, .sides = 14 } }, .pos = .{ -0.18, 0.068, 0.11 }, .rot = .{ 0, 0, 90 }, .material = .charcoal_abs },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.068, .h = 0.045, .sides = 14 } }, .pos = .{ 0.18, 0.068, 0.11 }, .rot = .{ 0, 0, 90 }, .material = .charcoal_abs },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.068, .h = 0.045, .sides = 14 } }, .pos = .{ -0.18, 0.068, -0.11 }, .rot = .{ 0, 0, 90 }, .material = .charcoal_abs },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.068, .h = 0.045, .sides = 14 } }, .pos = .{ 0.18, 0.068, -0.11 }, .rot = .{ 0, 0, 90 }, .material = .charcoal_abs },
+                        // Cylindrical astromech-meets-1980s-office utility body
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.31, 0.08, 0.34 }, .bevel = 0.012 } }, .pos = .{ 0, 0.11, 0 }, .material = .titanium },
+                        .{ .shape = .{ .cylinder = .{ .r_bottom = 0.155, .r_top = 0.145, .h = 0.34, .sides = 18 } }, .pos = .{ 0, 0.31, 0 }, .material = .retro_beige },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.150, .h = 0.045, .sides = 18 } }, .pos = .{ 0, 0.34, 0 }, .material = .accent_teal },
+                        // Top dome head gently scanning the cabin
+                        .{
+                            .pos = .{ 0, 0.49, 0 },
+                            .rot = .{ 0, "18.0 * sin(t * 0.42 + 1.2)", 0 },
+                            .children = .{
+                                .{ .shape = .{ .sphere = .{ .radii = .{ 0.142, 0.115, 0.142 }, .rings = 8, .sectors = 16 } }, .material = .titanium },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.036, .h = 0.04, .sides = 12 } }, .pos = .{ 0, 0.032, 0.125 }, .rot = .{ 82, 0, 0 }, .material = .crt_bezel_dark },
+                                .{ .shape = .{ .sphere = .{ .r = 0.022, .rings = 6, .sectors = 10 } }, .pos = .{ 0, 0.034, 0.142 }, .material = .led_amber_pulse },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,696 @@
+.{
+    .space = 1,
+    .name = "Deck B // Sector Corridor",
+    .description = "Orbital Habitation Ring 'DEEP-89' Deck B main corridor outside Bay 04 — modular 2.4m structural rib bays, general bulkhead doors, deep-space observation bay, and sector telemetry.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.44, 1.56, 4.48 },
+        .target = .{ -0.25, 1.42, -1.50 },
+        .distance = 4.20,
+        .yaw = 23.0,
+        .pitch = -3.5,
+        .fov = 60.0,
+        .walk_speed = 2.5,
+        .bounds = .{ -1.05, 1.05, -6.20, 4.55 },
+    },
+
+    .spawns = .{
+        .from_office = .{
+            .mode = .walk,
+            .pos = .{ 0.44, 1.56, 4.48 },
+            .yaw = 23.0,
+            .pitch = -3.5,
+            .fov = 60.0,
+            .walk_speed = 2.5,
+            .bounds = .{ -1.05, 1.05, -6.20, 4.55 },
+            .entry_from = .{ -0.92, 1.54, 3.90 },
+            .entry_yaw = -58.0,
+            .entry_pitch = -3.0,
+        },
+        .from_bulkhead = .{
+            .mode = .walk,
+            .pos = .{ 0.0, 1.56, -5.55 },
+            .yaw = 180.0,
+            .pitch = -3.0,
+            .fov = 60.0,
+            .walk_speed = 2.5,
+            .bounds = .{ -1.05, 1.05, -6.20, 4.55 },
+            .entry_from = .{ 0.0, 1.54, -6.45 },
+            .entry_yaw = 180.0,
+            .entry_pitch = -2.5,
+        },
+    },
+
+    .computers = .{
+        .sector_directory = .{
+            .title = "DECK B // SECTOR DIRECTORY TERMINAL",
+            .subtitle = "HABITATION RING DEEP-89 • WAYFINDING & TECH HELP",
+            .theme = .cyan,
+            .usage_guide = "Use this corridor directory to orient yourself on Deck B. Walk with W/A/S/D, drag to look, and hover any door keypad or console + press Space or Click.",
+            .lines = .{
+                "BAY 04   : OFFICE WORKSTATION      [AFT PORT - OPEN]",
+                "B-NORTH  : PRESSURE BULKHEAD HUB   [FWD END  - OPEN]",
+                "C-FWD    : BRIDGE SPINE            [VIA B-NORTH PROTOCOL]",
+                "C-01     : MAIN COMMAND BRIDGE     [PRE-CHECK + CLEARANCE]",
+                "B-02     : YOUR CABIN              [OPEN]",
+                "B01 B03-B05 : CABINS & BAYS       [SEALED]",
+                "> HEAD FORWARD (-Z) TO B-NORTH -> SPINE -> C-01",
+            },
+            .actions = .{
+                .{
+                    .label = "Face North Pressure Bulkhead Door",
+                    .desc = "Turns your view down the corridor toward Sector B-North (route to Bridge Spine).",
+                    .look_at_control = .enter_north_bulkhead,
+                    .close_on_exec = true,
+                    .toast = "Facing Sector B-North Bulkhead at far end of corridor",
+                },
+                .{
+                    .label = "Face Bay 04 Office Door",
+                    .desc = "Turns your view toward the Bay 04 Workstation airlock.",
+                    .look_at_control = .enter_office_bay04,
+                    .close_on_exec = true,
+                    .toast = "Facing Bay 04 Office Workstation",
+                },
+                .{
+                    .label = "Face Door B-02 • My Cabin",
+                    .desc = "Turns your view toward your cabin door (port side, just forward of the observation window).",
+                    .look_at_control = .summon_cabin_b02,
+                    .close_on_exec = true,
+                    .toast = "Facing Door B-02 • Cabin",
+                },
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "enter_office_bay04",
+            .label = "Bay 04 • Office",
+            .prompt = "Enter Office",
+            .instructions = "Port Bay 04 airlock keypad: press Space or Click to enter your personal workstation.",
+            .pos = .{ -1.44, 1.34, 3.22 },
+            .normal = .{ 1.0, 0.0, 0.0 },
+            .max_distance = 6.5,
+            .target_scene = "spaceship.dfs",
+            .target_spawn = .from_corridor,
+            .cutscene_cam_pos = .{ 0.42, 1.48, 3.85 },
+            .cutscene_cam_target = .{ -1.62, 1.38, 3.90 },
+            .cutscene_fov = 46.0,
+            .cutscene_title = "BULKHEAD SEAL // BAY 04",
+            .cutscene_subtitle = "DECK B CORRIDOR  >>  OFFICE WORKSTATION",
+        },
+        .{
+            .name = "enter_north_bulkhead",
+            .label = "Sector B-North • Bulkhead",
+            .prompt = "Enter Bulkhead",
+            .instructions = "Forward corridor bulkhead: leads to Sector B-North and the sealed Bridge Spine gate.",
+            .pos = .{ 0.34, 1.34, -6.88 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 7.2,
+            .target_scene = "bulkhead.dfs",
+            .target_spawn = .from_corridor,
+            .cutscene_cam_pos = .{ 0.0, 1.48, -5.25 },
+            .cutscene_cam_target = .{ 0.0, 1.36, -7.05 },
+            .cutscene_fov = 46.0,
+            .cutscene_title = "PRESSURE LOCK // B-NORTH",
+            .cutscene_subtitle = "DECK B CORRIDOR  >>  NORTH BULKHEAD HUB",
+        },
+        .{
+            .name = "summon_cabin_b02",
+            .addon = .cabin_b02,
+            .label = "Door B-02 • My Cabin",
+            .prompt = "Open Cabin Door",
+            .hint = "Open cabin door",
+            .done_label = "DOOR B-02 • CABIN OPEN",
+            .done_prompt = "Walk Right In",
+            .done_badge = "OPEN",
+            .instructions = "Your cabin, just along from the office: press the door pad and it opens. The cabin loads while the door swings, then stays connected — walk in and out whenever you like.",
+            .pos = .{ -1.46, 1.34, -3.30 },
+            .normal = .{ 1.0, 0.0, 0.0 },
+            .max_distance = 7.0,
+        },
+        .{
+            .name = "use_sector_directory",
+            .computer = .sector_directory,
+            .label = "Sector Directory Terminal",
+            .prompt = "Open Directory",
+            .instructions = "Wall computer: check Deck B map, transit directions to Bridge Spine, and controls.",
+            .pos = .{ 1.50, 1.48, 3.90 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 5.8,
+        },
+    },
+
+    // Add-on link: MY CABIN (workspaces/cabin.dfs), summoned from the Door B-02 pad. Its load stage runs while the
+    // door swings open; afterwards it stays stitched to the corridor so you can walk in and out at will.
+    .addons = .{
+        .{
+            .name = "cabin_b02",
+            .label = "CABIN B-02",
+            .scene = "cabin.dfs",
+            .pos = .{ -1.72, 0.0, -3.35 },
+            .rot = .{ 0.0, 90.0, 0.0 },
+            .min_load = 1.4,
+            // Doorway lane from the corridor floor (bounds end at x = -1.05) through the door into the cabin.
+            .approach = .{ -2.30, -0.90, -3.75, -2.95 },
+        },
+    },
+
+    .glances = .{
+        .{ .name = "Corridor Perspective", .yaw = 0.0, .pitch = -3.0, .lean = 0.0 },
+        .{ .name = "Bay 04 Office Door", .yaw = 62.0, .pitch = 1.5, .lean = 0.0 },
+        .{ .name = "Space Observation Bay", .yaw = 32.0, .pitch = 2.0, .lean = 0.08 },
+        .{ .name = "Sector Directory", .yaw = -68.0, .pitch = -2.0, .lean = 0.06 },
+        .{ .name = "Aft Sector Hatch", .yaw = 180.0, .pitch = -2.0, .lean = 0.0 },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .pulse_fast = "0.5 + 0.5 * sin(t * tau * 2.5)",
+        // Engine-published add-on link state for CABIN B-02 (see `.addons`).
+        .cabin_b02_loading = 0.0,
+        .cabin_b02_ready = 0.0,
+        .cabin_b02_progress = 0.0,
+        .cabin_b02_doors = 0.0,
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.0015, 0.003, 0.009 },
+        .sky_horizon = .{ 0.006, 0.014, 0.032 },
+        .sky_bottom = .{ 0.002, 0.003, 0.007 },
+        .nebula_color = .{ 0.06, 0.24, 0.34 },
+        .nebula_accent = .{ 0.55, 0.22, 0.10 },
+        .planet_dir = .{ -0.78, 0.16, -0.60 },
+        .planet_color = .{ 0.84, 0.62, 0.40 },
+        .planet_radius = 0.115,
+        .star_density = 1.35,
+
+        .sun_dir = .{ -0.76, 0.44, -0.46 },
+        .sun_color = .{ 0.82, 0.90, 1.0 },
+        .sun_intensity = 0.50,
+
+        .hemi_sky = .{ 0.15, 0.19, 0.27 },
+        .hemi_ground = .{ 0.20, 0.14, 0.10 },
+        .ambient = 0.30,
+
+        .fog_color = .{ 0.022, 0.028, 0.042 },
+        .fog_density = 0.013,
+    },
+
+    .lights = .{
+        .{
+            .name = "bay04_threshold_warm",
+            .pos = .{ -0.88, 2.10, 3.85 },
+            .color = .{ 1.0, 0.74, 0.38 },
+            .intensity = 2.35,
+            .radius = 3.90,
+        },
+        .{
+            .name = "aft_ceiling_cove",
+            .pos = .{ 0.0, 2.66, 4.20 },
+            .color = .{ 0.96, 0.86, 0.74 },
+            .intensity = 1.55,
+            .radius = 4.60,
+        },
+        .{
+            .name = "viewport_alcove_wash",
+            .pos = .{ -0.55, 2.35, 1.45 },
+            .color = .{ 0.82, 0.90, 1.0 },
+            .intensity = 1.55,
+            .radius = 4.50,
+        },
+        .{
+            .name = "mid_corridor_cove",
+            .pos = .{ 0.0, 2.66, -0.95 },
+            .color = .{ 1.0, 0.84, 0.66 },
+            .intensity = 1.75,
+            .radius = 5.00,
+        },
+        .{
+            .name = "fwd_corridor_cove",
+            .pos = .{ 0.0, 2.66, -3.65 },
+            .color = .{ 0.96, 0.86, 0.74 },
+            .intensity = 1.75,
+            .radius = 5.00,
+        },
+        .{
+            .name = "north_bulkhead_wash",
+            .pos = .{ 0.0, 2.15, -6.20 },
+            .color = .{ 1.0, 0.72, 0.36 },
+            .intensity = 2.10,
+            .radius = 4.25,
+        },
+        .{
+            .name = "directory_console_glow",
+            .pos = .{ 1.22, 1.52, 3.90 },
+            .color = .{ 0.30, 0.86, 0.98 },
+            .intensity = "0.95 + 0.20 * pulse",
+            .radius = 2.75,
+        },
+        .{
+            .name = "sconce_mid_amber",
+            .pos = .{ 1.25, 1.88, 1.45 },
+            .color = .{ 1.0, 0.68, 0.32 },
+            .intensity = 1.45,
+            .radius = 3.40,
+        },
+    },
+
+    .materials = .{
+        .deck_floor = .{ .albedo = .{ 0.13, 0.145, 0.17 }, .roughness = 0.50, .metallic = 0.18, .pattern = .hull_panel, .pattern_scale = 1.15, .pattern_strength = 0.25 },
+        .walkway_runner = .{ .albedo = .{ 0.10, 0.115, 0.135 }, .roughness = 0.68, .metallic = 0.10, .pattern = .grid, .pattern_scale = 2.2, .pattern_strength = 0.26 },
+        .hull_wall = .{ .albedo = .{ 0.20, 0.225, 0.265 }, .roughness = 0.56, .metallic = 0.18, .pattern = .hull_panel, .pattern_scale = 0.85, .pattern_strength = 0.20 },
+        .hull_cream = .{ .albedo = .{ 0.72, 0.69, 0.63 }, .roughness = 0.50, .metallic = 0.06, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.12 },
+        .hull_slate = .{ .albedo = .{ 0.28, 0.32, 0.37 }, .roughness = 0.52, .metallic = 0.22, .pattern = .hull_panel, .pattern_scale = 1.0, .pattern_strength = 0.16 },
+        .hull_rib = .{ .albedo = .{ 0.14, 0.155, 0.185 }, .roughness = 0.40, .metallic = 0.52, .pattern = .brushed_metal, .pattern_scale = 2.0, .pattern_strength = 0.16 },
+        .titanium = .{ .albedo = .{ 0.56, 0.58, 0.62 }, .roughness = 0.28, .metallic = 0.78, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.20 },
+        .gunmetal = .{ .albedo = .{ 0.13, 0.14, 0.16 }, .roughness = 0.36, .metallic = 0.65, .pattern = .brushed_metal, .pattern_scale = 2.5, .pattern_strength = 0.15 },
+        .brass = .{ .albedo = .{ 0.84, 0.62, 0.28 }, .roughness = 0.24, .metallic = 0.86, .pattern = .brushed_metal, .pattern_scale = 4.0, .pattern_strength = 0.14 },
+        .walnut = .{ .albedo = .{ 0.40, 0.23, 0.125 }, .roughness = 0.38, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.4, .pattern_strength = 0.26 },
+        .cognac_leather = .{ .albedo = .{ 0.52, 0.26, 0.13 }, .roughness = 0.50, .pattern = .fabric, .pattern_scale = 4.0, .pattern_strength = 0.12, .sheen = 0.25 },
+        .acoustic_ochre = .{ .albedo = .{ 0.58, 0.42, 0.19 }, .roughness = 0.84, .pattern = .fabric, .pattern_scale = 3.2, .pattern_strength = 0.22, .sheen = 0.32 },
+        .retro_putty = .{ .albedo = .{ 0.64, 0.61, 0.55 }, .roughness = 0.46, .metallic = 0.04 },
+        .charcoal_abs = .{ .albedo = .{ 0.14, 0.145, 0.16 }, .roughness = 0.44, .metallic = 0.05 },
+        .crt_bezel_dark = .{ .albedo = .{ 0.06, 0.065, 0.075 }, .roughness = 0.24, .metallic = 0.08 },
+        .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32, .metallic = 0.04 },
+        .accent_ochre = .{ .albedo = .{ 0.88, 0.62, 0.18 }, .roughness = 0.34, .metallic = 0.05 },
+        .accent_teal = .{ .albedo = .{ 0.16, 0.52, 0.56 }, .roughness = 0.36, .metallic = 0.06 },
+        .terracotta = .{ .albedo = .{ 0.66, 0.32, 0.20 }, .roughness = 0.72, .metallic = 0.0 },
+        .plant_green = .{ .albedo = .{ 0.22, 0.52, 0.24 }, .roughness = 0.56, .pattern = .foliage, .pattern_scale = 2.0, .pattern_strength = 0.30, .sheen = 0.22 },
+        .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.48, .pattern = .hazard, .pattern_scale = 2.5, .pattern_strength = 0.45 },
+
+        .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.5, 1.85, 1.08 } },
+        .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.2, .emission = .{ 1.8, 0.95, 0.22 } },
+        .led_green = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = .{ 0.25, 1.85, 0.55 } },
+        .led_amber_pulse = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.2, 1.2, 0.22] * (0.45 + 0.55 * pulse)" },
+        .led_standby_red = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = .{ 1.45, 0.24, 0.14 } },
+        .strip_cyan = .{ .albedo = .{ 0.25, 0.88, 1.0 }, .roughness = 0.2, .emission = .{ 0.35, 1.55, 1.95 } },
+        .led_b02_idle = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = "[1.45, 0.24, 0.14] * (1.0 - clamp(cabin_b02_loading + cabin_b02_ready, 0.0, 1.0))" },
+        .led_b02_busy = .{ .albedo = .{ 0.2, 0.85, 1.0 }, .roughness = 0.2, .emission = "[0.30, 1.55, 1.95] * cabin_b02_loading * (0.45 + 0.55 * pulse_fast)" },
+        .led_b02_ready = .{ .albedo = .{ 0.2, 0.92, 0.46 }, .roughness = 0.2, .emission = "[0.25, 2.15, 0.68] * cabin_b02_ready" },
+    },
+
+    .prefabs = .{
+        // Structural octagonal/chamfered corridor arch rib (2.40m modular bay spacing)
+        .corridor_arch_rib = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.88, 0.18 }, .bevel = 0.02 } }, .pos = .{ -1.60, 1.44, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.88, 0.18 }, .bevel = 0.02 } }, .pos = .{ 1.60, 1.44, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.44, 0.14, 0.18 } } }, .pos = .{ -1.40, 2.68, 0.0 }, .rot = .{ 0, 0, 38 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.44, 0.14, 0.18 } } }, .pos = .{ 1.40, 2.68, 0.0 }, .rot = .{ 0, 0, -38 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.26, 0.12, 0.18 } } }, .pos = .{ -1.50, 0.12, 0.0 }, .rot = .{ 0, 0, -40 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.26, 0.12, 0.18 } } }, .pos = .{ 1.50, 0.12, 0.0 }, .rot = .{ 0, 0, 40 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.86, 0.12, 0.18 }, .bevel = 0.02 } }, .pos = .{ 0.0, 2.84, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.15, 0.024, 0.09 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.77, 0.0 }, .material = .strip_warm },
+            },
+        },
+
+        // General sealed corridor bulkhead door (reusable general door for future rooms!)
+        .general_corridor_door = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.18, 2.18, 0.08 }, .bevel = 0.02 } }, .pos = .{ 0.0, 1.09, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 2.04, 0.05 }, .bevel = 0.014 } }, .pos = .{ 0.0, 1.06, 0.025 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.86, 0.56, 0.055 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.52, 0.028 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.18, 0.04 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.56, 0.042 }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.012, 2.02, 0.058 } } }, .pos = .{ 0.0, 1.06, 0.026 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.13, 0.20, 0.04 }, .bevel = 0.006 } }, .pos = .{ 0.72, 1.24, 0.02 }, .material = .gunmetal },
+                .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.72, 1.29, 0.044 }, .material = .led_standby_red },
+            },
+        },
+
+        // Starboard non-door wall bay module (cream wainscoting + brass grab rail + warm sconce)
+        .starboard_rail_bay = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 2.06 }, .bevel = 0.008 } }, .pos = .{ 1.63, 0.50, 0.0 }, .material = .hull_cream },
+                .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 1.96, .sides = 10 } }, .pos = .{ 1.55, 0.96, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.28, 0.12 }, .bevel = 0.010 } }, .pos = .{ 1.62, 1.85, 0.0 }, .rot = .{ 0, 180, 0 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.04, 0.20, 0.08 }, .bevel = 0.006 } }, .pos = .{ 1.588, 1.85, 0.0 }, .material = .strip_amber },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =====================================================================
+        // 1. CORRIDOR HULL SHELL & 2.40m MODULAR STRUCTURAL RIB BAYS
+        //    Ribs at z = -6.95, -4.55, -2.15, +0.25, +2.65, +5.05
+        //    Clear Bays centered at z = -5.75, -3.35, -0.95, +1.45, +3.85
+        // =====================================================================
+        .{
+            .name = "corridor_shell",
+            .role = .architecture,
+            .children = .{
+                // Deck floor & gridded center walkway runner
+                .{ .shape = .{ .box = .{ .dim = .{ 3.44, 0.08, 12.50 } } }, .pos = .{ 0.0, -0.04, -0.95 }, .material = .deck_floor },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.48, 0.012, 11.80 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.006, -0.95 }, .material = .walkway_runner },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.018, 0.014, 11.60 } } }, .pos = .{ -1.48, 0.02, -0.95 }, .material = .strip_amber },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.018, 0.014, 11.60 } } }, .pos = .{ 1.48, 0.02, -0.95 }, .material = .strip_amber },
+
+                // Ceiling deck + overhead utility conduit runs
+                .{ .shape = .{ .box = .{ .dim = .{ 3.44, 0.08, 12.50 } } }, .pos = .{ 0.0, 2.92, -0.95 }, .material = .hull_wall },
+                .{ .shape = .{ .cylinder = .{ .r = 0.026, .h = 12.1, .sides = 10 } }, .pos = .{ -0.88, 2.74, -0.95 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
+                .{ .shape = .{ .cylinder = .{ .r = 0.022, .h = 12.1, .sides = 10 } }, .pos = .{ -0.78, 2.74, -0.95 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.026, .h = 12.1, .sides = 10 } }, .pos = .{ 0.88, 2.74, -0.95 }, .rot = .{ 90, 0, 0 }, .material = .accent_teal },
+
+                // 6 structural corridor ribs on exact 2.40m centers (never blocking any doorway or window!)
+                .{
+                    .use = .corridor_arch_rib,
+                    .pos = .{ 0.0, 0.0, -6.95 },
+                    .repeat = .{ .count = 6, .step = .{ 0.0, 0.0, 2.40 } },
+                },
+
+                // Starboard Wall (x = +1.68) + non-door rail bays at Bay 1 (-5.75) and Bay 4 (+1.45)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.92, 12.50 } } }, .pos = .{ 1.68, 1.46, -0.95 }, .material = .hull_wall },
+                .{ .use = .starboard_rail_bay, .pos = .{ 0.0, 0.0, -5.75 } },
+                .{ .use = .starboard_rail_bay, .pos = .{ 0.0, 0.0, 1.45 } },
+
+                // Port Wall (x = -1.68) with cutout in Bay 4 (z = +0.50 .. +2.40, y = 1.04 .. 2.34) for Space Window!
+                // Aft section (z = +2.40 .. +5.25 -> len 2.85, center +3.825)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.92, 2.85 } } }, .pos = .{ -1.68, 1.46, 3.825 }, .material = .hull_wall },
+                // Forward section (z = -7.20 .. +0.50) with the DOOR B-02 • CABIN opening (z = -4.01 .. -2.69, y = 0 .. 2.28):
+                // the cabin is an add-on link stitched in behind it (see `.addons`, section 2C).
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.92, 3.19 } } }, .pos = .{ -1.68, 1.46, -5.605 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.92, 3.19 } } }, .pos = .{ -1.68, 1.46, -1.095 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.64, 1.32 } } }, .pos = .{ -1.68, 2.60, -3.35 }, .material = .hull_wall },
+                // Below & above Bay 4 Space Window (z = +0.50 .. +2.40 -> len 1.90, center +1.45)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.04, 1.94 } } }, .pos = .{ -1.68, 0.52, 1.45 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.58, 1.94 } } }, .pos = .{ -1.68, 2.63, 1.45 }, .material = .hull_wall },
+
+                // Beveled Titanium Frame & Angled Mullion for Bay 4 Space Window
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.065, 2.02 }, .bevel = 0.015 } }, .pos = .{ -1.64, 1.04, 1.45 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.065, 2.02 }, .bevel = 0.015 } }, .pos = .{ -1.64, 2.34, 1.45 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 1.36, 0.065 }, .bevel = 0.015 } }, .pos = .{ -1.64, 1.69, 0.47 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 1.36, 0.065 }, .bevel = 0.015 } }, .pos = .{ -1.64, 1.69, 2.43 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.11, 1.30, 0.045 }, .bevel = 0.010 } }, .pos = .{ -1.64, 1.69, 1.45 }, .rot = .{ 6, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.015, .h = 1.84, .sides = 10 } }, .pos = .{ -1.52, 1.02, 1.45 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+
+                // Port Bay 3 (-0.95) warm acoustic wall panel & brass grab rail
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.92, 1.76 }, .bevel = 0.010 } }, .pos = .{ -1.63, 1.54, -0.95 }, .material = .acoustic_ochre },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 2.06 }, .bevel = 0.008 } }, .pos = .{ -1.63, 0.50, -0.95 }, .material = .hull_cream },
+                .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 1.90, .sides = 10 } }, .pos = .{ -1.55, 0.96, -0.95 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+
+                // Forward End Bulkhead (z = -7.12) + Aft End Bulkhead (z = +5.20)
+                .{ .shape = .{ .box = .{ .dim = .{ 3.44, 2.92, 0.08 } } }, .pos = .{ 0.0, 1.46, -7.12 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.44, 2.92, 0.08 } } }, .pos = .{ 0.0, 1.46, 5.20 }, .material = .hull_wall },
+            },
+        },
+
+        // =====================================================================
+        // 2. ACTIVE OFFICE DOOR (BAY 04 • WORKSTATION) — PORT BAY 5 (Z = +3.90)
+        // =====================================================================
+        .{
+            .name = "office_bay04_doorway",
+            .role = .portal_door,
+            .pos = .{ -1.62, 0.0, 3.90 },
+            .rot = .{ 0, 90, 0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.24, 0.014, 0.28 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.007, 0.18 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.18, 0.016, 0.045 } } }, .pos = .{ 0.0, 0.008, 0.29 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.18, 2.18, 0.08 }, .bevel = 0.02 } }, .pos = .{ 0.0, 1.09, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 2.04, 0.05 }, .bevel = 0.015 } }, .pos = .{ 0.0, 1.06, 0.028 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.84, 0.10, 0.056 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.08, 0.030 }, .material = .accent_ochre },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.22, 0.04 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.56, 0.044 }, .material = .crt_bezel_dark },
+                // Active Door Access Keypad on forward jamb (local +X = world -Z -> z = 3.18!)
+                .{
+                    .name = "bay04_corridor_keypad",
+                    .pos = .{ 0.72, 1.28, 0.03 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.24, 0.045 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.09, 0.016 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.045, 0.020 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.085, 0.042, 0.018 }, .bevel = 0.004 } }, .pos = .{ 0.0, -0.052, 0.022 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ -0.035, 0.045, 0.028 }, .material = .led_green },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.035, 0.045, 0.028 }, .material = .led_amber_pulse },
+                    },
+                    .glow = .{ .r = 0.19, .offset = .{ 0.0, 0.02, 0.06 }, .color = .{ 1.0, 0.68, 0.24 }, .intensity = "0.26 + 0.14 * pulse" },
+                },
+                .{
+                    .name = "bay04_plaque",
+                    .pos = .{ 0.0, 2.31, 0.04 },
+                    .screen = .{
+                        .size = .{ 0.82, 0.12 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .title = "BAY 04 • OFFICE WORKSTATION",
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 2B. ACTIVE NORTH BULKHEAD DOOR (SECTOR B-NORTH) — FWD END (Z = -7.05)
+        // =====================================================================
+        .{
+            .name = "north_bulkhead_doorway",
+            .role = .portal_door,
+            .pos = .{ 0.0, 0.0, -7.05 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.38, 0.014, 0.30 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.007, 0.18 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.32, 0.016, 0.048 } } }, .pos = .{ 0.0, 0.008, 0.30 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.30, 2.22, 0.09 }, .bevel = 0.022 } }, .pos = .{ 0.0, 1.11, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.06, 2.06, 0.052 }, .bevel = 0.015 } }, .pos = .{ 0.0, 1.07, 0.028 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.014, 2.04, 0.058 } } }, .pos = .{ 0.0, 1.07, 0.030 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.94, 0.10, 0.058 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.08, 0.032 }, .material = .accent_ochre },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.36, 0.22, 0.042 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.58, 0.044 }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.024, 0.038 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.18, 0.048 }, .material = .strip_amber },
+                // Active Door Access Keypad on starboard jamb (x = +0.80, z = -7.02)
+                .{
+                    .name = "north_bulkhead_keypad",
+                    .pos = .{ 0.80, 1.28, 0.03 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.24, 0.045 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.09, 0.016 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.045, 0.020 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.085, 0.042, 0.018 }, .bevel = 0.004 } }, .pos = .{ 0.0, -0.052, 0.022 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ -0.035, 0.045, 0.028 }, .material = .led_green },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.035, 0.045, 0.028 }, .material = .led_amber_pulse },
+                    },
+                    .glow = .{ .r = 0.19, .offset = .{ 0.0, 0.02, 0.06 }, .color = .{ 1.0, 0.68, 0.24 }, .intensity = "0.26 + 0.14 * pulse" },
+                },
+                .{
+                    .name = "north_bulkhead_plaque",
+                    .pos = .{ 0.0, 2.33, 0.04 },
+                    .screen = .{
+                        .size = .{ 0.86, 0.115 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .title = "SECTOR B-NORTH • BULKHEAD",
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 2C. DOOR B-02 • CABIN (PORT BAY 2, Z = -3.35) — the cabin (workspaces/cabin.dfs) is an add-on link:
+        //     press the door pad -> the cabin loads while the door swings open -> it stays stitched to the
+        //     corridor, so you can walk in and out at will. Bay-group local frame: +Z = into the corridor (+X).
+        // =====================================================================
+        .{
+            .name = "cabin_b02_bay",
+            .role = .doors,
+            .children = .{
+                // Door frame: jambs + header + floor sill with hazard apron
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.20, 2.34, 0.14 }, .bevel = 0.016 } }, .pos = .{ -1.64, 1.17, -4.08 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.20, 2.34, 0.14 }, .bevel = 0.016 } }, .pos = .{ -1.64, 1.17, -2.62 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.20, 0.16, 1.60 }, .bevel = 0.016 } }, .pos = .{ -1.64, 2.36, -3.35 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.014, 1.42 }, .bevel = 0.004 } }, .pos = .{ -1.47, 0.007, -3.35 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.048, 0.016, 1.36 } } }, .pos = .{ -1.35, 0.008, -3.35 }, .material = .hazard_trim },
+
+                // The door: one leaf sliding along the corridor face toward the cabin-side rib bay (driven by
+                // cabin_b02_doors). It slides in front of the wall, clear of the ribs and the cabin interior.
+                .{
+                    .name = "cabin_door",
+                    .pos = .{ -1.50, 0.0, "-3.35 - 1.20 * smoothstep(0.0, 1.0, cabin_b02_doors)" },
+                    .rot = .{ 0, 90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.34, 2.18, 0.05 }, .bevel = 0.018 } }, .pos = .{ 0.0, 1.09, 0.0 }, .material = .titanium },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.20, 2.04, 0.020 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.06, 0.030 }, .material = .hull_cream },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.12, 0.10, 0.026 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.08, 0.034 }, .material = .accent_ochre },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.22, 0.030 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.62, 0.040 }, .material = .crt_bezel_dark },
+                        .{ .pos = .{ 0.0, 1.62, 0.056 }, .screen = .{ .size = .{ 0.30, 0.17 }, .theme = .nixie, .mode = .label, .font_scale = 1.1, .title = "B-02" } },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.013, .h = 0.34, .sides = 10 } }, .pos = .{ 0.46, 0.96, 0.070 }, .material = .brass },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.10, 0.02 }, .bevel = 0.005 } }, .pos = .{ 0.46, 1.10, 0.044 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.10, 0.02 }, .bevel = 0.005 } }, .pos = .{ 0.46, 0.82, 0.044 }, .material = .gunmetal },
+                    },
+                },
+
+                // Load-stage progress bar on the header (fills while the cabin loads)
+                .{
+                    .name = "cabin_load_bar",
+                    .pos = .{ -1.538, 2.36, -3.35 },
+                    .rot = .{ 0, 90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.40, 0.052, 0.010 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.0, 0.004 }, .material = .crt_bezel_dark },
+                        .{
+                            .shape = .{ .bevel_box = .{ .dim = .{ 1.36, 0.026, 0.010 }, .bevel = 0.004 } },
+                            .pos = .{ "-0.68 * (1.0 - cabin_b02_progress)", 0.0, 0.010 },
+                            .scale = .{ "max(clamp(cabin_b02_loading + cabin_b02_ready, 0.0, 1.0) * cabin_b02_progress, 0.0004)", 1.0, 1.0 },
+                            .material = .strip_cyan,
+                        },
+                    },
+                },
+
+                // Door plaque (live: idle -> loading -> open)
+                .{
+                    .name = "cabin_b02_plaque",
+                    .pos = .{ -1.60, 2.62, -3.35 },
+                    .rot = .{ 0, 90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.17, 0.030 }, .bevel = 0.008 } }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ 0.0, 0.0, 0.019 },
+                            .screen = .{
+                                .size = .{ 0.84, 0.115 },
+                                .theme = .plaque,
+                                .mode = .label,
+                                .title = "DOOR B-02 • CABIN",
+                                .states = .{
+                                    .{ .when = "cabin_b02_loading", .theme = .amber, .title = "DOOR B-02 • LOADING" },
+                                    .{ .when = "cabin_b02_ready", .theme = .green, .title = "DOOR B-02 • CABIN OPEN" },
+                                },
+                            },
+                        },
+                    },
+                },
+
+                // Door pad on the left jamb wall (clear of the sliding leaf): red = idle, cyan pulse = loading, green = open
+                .{
+                    .name = "cabin_b02_keypad",
+                    .pos = .{ -1.62, 1.28, -2.40 },
+                    .rot = .{ 0, 90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.24, 0.045 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.09, 0.016 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.045, 0.020 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.085, 0.042, 0.018 }, .bevel = 0.004 } }, .pos = .{ 0.0, -0.052, 0.022 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ -0.045, 0.045, 0.028 }, .material = .led_b02_idle },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.0, 0.045, 0.028 }, .material = .led_b02_busy },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.045, 0.045, 0.028 }, .material = .led_b02_ready },
+                    },
+                    .glow = .{ .r = 0.19, .offset = .{ 0.0, 0.02, 0.06 }, .color = .{ 1.0, 0.68, 0.24 }, .intensity = "0.26 + 0.14 * pulse" },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 3. GENERAL CORRIDOR DOORS (Rooms to be built later in the journey!)
+        // =====================================================================
+        .{
+            .name = "general_doors",
+            .role = .doors,
+            .children = .{
+                // Port Bay 1: Door B-01 (z = -5.75)
+                .{
+                    .pos = .{ -1.62, 0.0, -5.75 },
+                    .rot = .{ 0, 90, 0 },
+                    .children = .{
+                        .{ .use = .general_corridor_door },
+                        .{
+                            .pos = .{ 0.0, 2.31, 0.04 },
+                            .screen = .{ .size = .{ 0.68, 0.11 }, .theme = .plaque, .mode = .label, .title = "DOOR B-01 • CABIN" },
+                        },
+                    },
+                },
+                // Starboard Bay 3: Door B-03 (z = -0.95)
+                .{
+                    .pos = .{ 1.62, 0.0, -0.95 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .use = .general_corridor_door },
+                        .{
+                            .pos = .{ 0.0, 2.31, 0.04 },
+                            .screen = .{ .size = .{ 0.68, 0.11 }, .theme = .plaque, .mode = .label, .title = "DOOR B-03 • BAY" },
+                        },
+                    },
+                },
+                // Starboard Bay 2: Door B-05 (z = -3.35)
+                .{
+                    .pos = .{ 1.62, 0.0, -3.35 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .use = .general_corridor_door },
+                        .{
+                            .pos = .{ 0.0, 2.31, 0.04 },
+                            .screen = .{ .size = .{ 0.68, 0.11 }, .theme = .plaque, .mode = .label, .title = "DOOR B-05 • BAY" },
+                        },
+                    },
+                },
+                // Aft End Sector Bulkhead Door (z = +5.13)
+                .{
+                    .pos = .{ 0.0, 0.0, 5.13 },
+                    .rot = .{ 0, 180, 0 },
+                    .children = .{
+                        .{ .use = .general_corridor_door },
+                        .{
+                            .pos = .{ 0.0, 2.31, 0.04 },
+                            .screen = .{ .size = .{ 0.84, 0.115 }, .theme = .plaque, .mode = .label, .title = "SECTOR B-SOUTH • BULKHEAD" },
+                        },
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 4. CORRIDOR OBSERVATION BENCH, PLANTER & SECTOR DIRECTORY
+        // =====================================================================
+        .{
+            .name = "corridor_furnishings",
+            .role = .props,
+            .children = .{
+                // Observation Bench centered under Bay 4 Space Window (z = +1.45)
+                .{
+                    .pos = .{ -1.26, 0.0, 1.45 },
+                    .shadow = .{ .size = .{ 0.28, 0.80 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.48 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.04, 1.46 }, .bevel = 0.008 } }, .pos = .{ 0, 0.40, 0 }, .material = .walnut },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.40, 0.075, 1.40 }, .bevel = 0.020 } }, .pos = .{ 0.01, 0.455, 0 }, .material = .cognac_leather },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.38, 0.30 }, .bevel = 0.008 } }, .pos = .{ 0, 0.19, -0.54 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.38, 0.30 }, .bevel = 0.008 } }, .pos = .{ 0, 0.19, 0.54 }, .material = .gunmetal },
+                    },
+                },
+
+                // Corridor Planter Box beside Observation Bench (z = +0.50)
+                .{
+                    .pos = .{ -1.28, 0.0, 0.52 },
+                    .shadow = .{ .size = .{ 0.20, 0.20 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.46 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.38, 0.30 }, .bevel = 0.012 } }, .pos = .{ 0, 0.19, 0 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.04, 0.24 }, .bevel = 0.004 } }, .pos = .{ 0, 0.37, 0 }, .material = .terracotta },
+                        .{ .shape = .{ .sphere = .{ .radii = .{ 0.105, 0.125, 0.105 }, .rings = 7, .sectors = 12 } }, .pos = .{ 0.0, 0.48, 0.0 }, .material = .plant_green },
+                        .{ .shape = .{ .sphere = .{ .radii = .{ 0.075, 0.095, 0.075 }, .rings = 6, .sectors = 10 } }, .pos = .{ 0.045, 0.52, 0.035 }, .material = .plant_green },
+                        .{ .shape = .{ .sphere = .{ .radii = .{ 0.070, 0.090, 0.075 }, .rings = 6, .sectors = 10 } }, .pos = .{ -0.045, 0.50, -0.035 }, .material = .plant_green },
+                    },
+                },
+
+                // Starboard Bay 5 Sector Directory & Telemetry Console (opposite Bay 04 at z = +3.90)
+                .{
+                    .name = "sector_directory_console",
+                    .pos = .{ 1.59, 1.48, 3.90 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.94, 0.62, 0.06 }, .bevel = 0.012 } }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.86, 0.52, 0.025 }, .bevel = 0.008 } }, .pos = .{ 0, 0.02, 0.028 }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ 0.0, 0.02, 0.042 },
+                            .screen = .{
+                                .size = .{ 0.80, 0.46 },
+                                .theme = .cyan,
+                                .mode = .terminal,
+                                .font_scale = 0.82,
+                                .title = "DECK B // SECTOR DIRECTORY [HAB DEEP-89]",
+                                .lines = .{
+                                    "BAY 04   : OFFICE WORKSTATION   [OPEN]",
+                                    "B-NORTH  : PRESSURE BULKHEAD    [OPEN]",
+                                    "B-SOUTH  : AFT SECTOR HATCH     [SEALED]",
+                                    "B-02     : MY CABIN              [OPEN]",
+                                    "B01 B03-B05 : CABIN/BAYS     [SEALED]",
+                                    "> HOVER DOOR PAD + PRESS SPACE FOR TRANSIT",
+                                },
+                            },
+                        },
+                    },
+                },
+                // Waist wainscoting below Starboard Bay 5 Directory
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 2.06 }, .bevel = 0.008 } }, .pos = .{ 1.63, 0.50, 3.90 }, .material = .hull_cream },
+            },
+        },
+    },
+}

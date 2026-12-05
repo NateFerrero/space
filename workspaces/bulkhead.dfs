@@ -1,0 +1,1098 @@
+.{
+    .space = 1,
+    .name = "Sector B-North // Pressure Bulkhead",
+    .description = "Orbital Habitation Ring 'DEEP-89' inter-sector pressure bulkhead hub — reinforced blast gate, octagonal ring ribs, pressure/hull telemetry consoles, deep-space hull slit, and Deck B corridor airlock.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.26, 1.58, 2.05 },
+        .target = .{ -0.25, 1.40, -1.20 },
+        .distance = 4.60,
+        .yaw = 14.0,
+        .pitch = -3.0,
+        .fov = 60.0,
+        .walk_speed = 2.5,
+        .bounds = .{ -1.85, 1.75, -2.45, 2.65 },
+    },
+
+    .spawns = .{
+        .from_corridor = .{
+            .mode = .walk,
+            .pos = .{ 0.26, 1.58, 2.05 },
+            .yaw = 14.0,
+            .pitch = -3.0,
+            .fov = 60.0,
+            .walk_speed = 2.5,
+            .bounds = .{ -1.85, 1.75, -2.45, 2.65 },
+            .entry_from = .{ 0.0, 1.56, 2.98 },
+            .entry_yaw = 4.0,
+            .entry_pitch = -2.5,
+        },
+        .from_bridge_spine = .{
+            .mode = .walk,
+            .pos = .{ -0.18, 1.58, -1.95 },
+            .yaw = 180.0,
+            .pitch = -3.0,
+            .fov = 60.0,
+            .walk_speed = 2.5,
+            .bounds = .{ -1.85, 1.75, -2.45, 2.65 },
+            .entry_from = .{ 0.0, 1.56, -2.92 },
+            .entry_yaw = 180.0,
+            .entry_pitch = -2.5,
+        },
+    },
+
+    .protocol = .{
+        .title = "SEAL PROTOCOL // SECTOR C-FWD",
+        .summary = "Forward Bridge Spine is sealed behind inter-sector locks. Complete 3 checks:",
+        .done_summary = "Blast gate unsealed! Hover the Forward Blast Gate + press Space or Click to enter Sector C-FWD Bridge Spine.",
+        .done_target_control = .enter_bridge_spine,
+        .steps = .{
+            .{
+                .title = "Equalize Spine Pressure",
+                .instruction = "Turn the orange N2/O2 valve wheel on the Port Manifold (left wall near viewport) — Hover + Space or Click.",
+                .done_when = .atmos_equalized,
+                .target_control = .use_atmos_manifold,
+            },
+            .{
+                .title = "Sync Hull Harmonics",
+                .instruction = "Open the Hull Harmonics Computer on the Starboard Rack (back-right wall) and run [1] Sync Spin Damper.",
+                .done_when = .harmonics_synced,
+                .target_control = .use_harmonics_computer,
+            },
+            .{
+                .title = "Release Hydraulic Blast Locks",
+                .instruction = "Open the Seal Matrix Computer (glowing cyan pedestal ahead-right) and run [2] Unseal Forward Blast Gate.",
+                .done_when = .spine_unlocked,
+                .target_control = .use_seal_computer,
+            },
+        },
+    },
+
+    .computers = .{
+        .seal_matrix = .{
+            .title = "BULKHEAD B-NORTH // SEAL MATRIX",
+            .subtitle = "INTER-SECTOR PRESSURE & HYDRAULIC LOCK CONTROLLER",
+            .theme = .cyan,
+            .usage_guide = "Controls the Forward Blast Gate to Sector C-FWD Bridge Spine. Equalize Port Manifold pressure (Step 1) and lock Starboard Hull Harmonics (Step 2) first, then run [2] to retract the hydraulic blast locks.",
+            .lines = .{
+                "DECK B CORRIDOR : 101.3 kPa  [OPEN]",
+                "SECTOR C SPINE  :  98.4 kPa  [dP +2.9 kPa - EQUALIZE REQ]",
+                "TAU-9 HARMONICS :  0.14 mm   [PHASE DRIFT - SYNC REQ]",
+                "BLAST GATE DOGS :  ENGAGED   [HYDRAULIC RAMS LOCKED]",
+                "> STEP 1: TURN PORT MANIFOLD WHEEL TO EQUALIZE",
+            },
+            .states = .{
+                .{
+                    .when = "atmos_equalized & !harmonics_synced",
+                    .lines = .{
+                        "DECK B CORRIDOR : 101.3 kPa  [OPEN]",
+                        "SECTOR C SPINE  : 101.3 kPa  [dP 0.00 kPa - NOMINAL]",
+                        "TAU-9 HARMONICS :  0.14 mm   [PHASE DRIFT - SYNC REQ]",
+                        "BLAST GATE DOGS :  ENGAGED   [AWAITING HARMONIC LOCK]",
+                        "> STEP 2: SYNC DAMPER AT STARBOARD HARMONICS RACK",
+                    },
+                },
+                .{
+                    .when = "atmos_equalized & harmonics_synced & !spine_unlocked",
+                    .lines = .{
+                        "DECK B CORRIDOR : 101.3 kPa  [OPEN]",
+                        "SECTOR C SPINE  : 101.3 kPa  [dP 0.00 kPa - NOMINAL]",
+                        "TAU-9 HARMONICS :  0.00 mm   [SPIN COUPLER LOCKED]",
+                        "BLAST GATE DOGS :  READY     [ALL INTERLOCKS GREEN]",
+                        "> READY: RUN [2] TO UNSEAL FORWARD BLAST GATE",
+                    },
+                },
+                .{
+                    .when = "spine_unlocked",
+                    .theme = .green,
+                    .lines = .{
+                        "DECK B CORRIDOR : 101.3 kPa  [OPEN]",
+                        "SECTOR C SPINE  : 101.3 kPa  [UNSEALED - TRANSIT CLEAR]",
+                        "TAU-9 HARMONICS :  0.00 mm   [SPIN COUPLER LOCKED]",
+                        "BLAST GATE DOGS :  RETRACTED [RAMS A/B DEPRESSURIZED]",
+                        "> CLEARANCE GRANTED • ENTER BRIDGE SPINE AHEAD",
+                    },
+                },
+            },
+            .actions = .{
+                .{
+                    .label = "Locate Next Required Tech Station",
+                    .desc = "Points your camera straight toward the next station in the unseal protocol.",
+                    .look_at_control = .next_protocol,
+                    .close_on_exec = true,
+                    .toast = "Facing next required protocol station",
+                },
+                .{
+                    .label = "Unseal Forward Blast Gate",
+                    .done_label = "Forward Blast Gate Unsealed",
+                    .desc = "Retracts the 3 titanium dogging bars and hydraulic rams to open Sector C-FWD.",
+                    .requires = "atmos_equalized & harmonics_synced",
+                    .blocked_msg = "Requires Port Manifold (Step 1) and Harmonics Rack (Step 2) first — run [1] to locate.",
+                    .set_var = .spine_unlocked,
+                    .look_at_control = .enter_bridge_spine,
+                    .close_on_exec = true,
+                    .toast = "Hydraulic blast locks retracted — Sector C-FWD Bridge Spine unsealed!",
+                },
+                .{
+                    .label = "Toggle Overhead Inspection Floods",
+                    .desc = "Boosts chamber ring-girder lighting for visual gasket & hull inspection.",
+                    .toggle_var = .bulkhead_flood,
+                    .toast = "Toggled bulkhead inspection floodlights",
+                },
+            },
+        },
+        .harmonics_rack = .{
+            .title = "RING TAU-9 // HULL HARMONICS CONSOLE",
+            .subtitle = "SPIN-GRAVITY COUPLER & FLEXURAL DAMPER RACK",
+            .theme = .green,
+            .usage_guide = "Deck B rotates at 0.89 G while the Forward Bridge Spine rides the axial hub bearing. Run [1] to phase-lock the magnetic damper so collar shear drops to 0.00 mm.",
+            .lines = .{
+                "RING SPIN RATE  : 2.84 RPM   [0.89 G STEADY]",
+                "COLLAR SHEAR    : 0.14 mm    [PHASE DRIFT]",
+                "SERVER BLADES   : 4/4 ONLINE [TELEMETRY NOMINAL]",
+                "> RUN [1] TO PHASE-LOCK SPIN COUPLER DAMPER",
+            },
+            .states = .{
+                .{
+                    .when = "harmonics_synced",
+                    .lines = .{
+                        "RING SPIN RATE  : 2.84 RPM   [0.89 G STEADY]",
+                        "COLLAR SHEAR    : 0.00 mm    [PHASE LOCKED]",
+                        "SERVER BLADES   : 4/4 ONLINE [COUPLER GREEN]",
+                        "> DAMPER SYNCED • PROCEED TO SEAL MATRIX COMPUTER",
+                    },
+                },
+            },
+            .actions = .{
+                .{
+                    .label = "Sync Spin Damper Phase",
+                    .done_label = "Spin Damper Phase-Locked (0.00 mm)",
+                    .desc = "Aligns active hub damper bearings to eliminate inter-sector collar shear.",
+                    .set_var = .harmonics_synced,
+                    .look_at_control = .next_protocol,
+                    .close_on_exec = true,
+                    .toast = "Hull harmonics synced (0.00 mm) — proceed to Seal Matrix Computer!",
+                },
+                .{
+                    .label = "Run Server Blade Diagnostic",
+                    .desc = "Checks packet health across all 4 modular rack blades in Bay B-South.",
+                    .toast = "Rack Blades 01-04 healthy • Ring telemetry nominal",
+                },
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "return_to_corridor",
+            .label = "Deck B • Corridor",
+            .prompt = "Return to Corridor",
+            .instructions = "South airlock hatch: press Space or Click to cycle back to Deck B Sector Corridor.",
+            .pos = .{ -0.34, 1.34, 3.38 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.2,
+            .target_scene = "corridor.dfs",
+            .target_spawn = .from_bulkhead,
+            .cutscene_cam_pos = .{ 0.0, 1.48, 1.70 },
+            .cutscene_cam_target = .{ 0.0, 1.36, 3.53 },
+            .cutscene_fov = 46.0,
+            .cutscene_title = "PRESSURE LOCK // B-NORTH",
+            .cutscene_subtitle = "NORTH BULKHEAD HUB  >>  DECK B CORRIDOR",
+        },
+        .{
+            .name = "enter_bridge_spine",
+            .label = "Sector C-FWD • Bridge Spine",
+            .prompt = "Enter Bridge Spine",
+            .locked_label = "Bridge Spine [SEALED]",
+            .locked_prompt = "View Seal Protocol",
+            .locked_computer = .seal_matrix,
+            .locked_hint = "Bridge Spine is sealed — complete the 3-step Seal Protocol to unlock",
+            .requires = "spine_unlocked",
+            .instructions = "Armored forward blast gate. Complete the 3-step Seal Protocol (Valve -> Harmonics -> Seal Computer) to enter.",
+            .pos = .{ 0.0, 1.42, -3.36 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 7.4,
+            .target_scene = "bridge_spine.dfs",
+            .target_spawn = .from_bulkhead,
+            .cutscene_cam_pos = .{ 0.0, 1.50, -1.55 },
+            .cutscene_cam_target = .{ 0.0, 1.38, -3.50 },
+            .cutscene_fov = 46.0,
+            .cutscene_title = "BLAST GATE // SECTOR C-FWD",
+            .cutscene_subtitle = "PRESSURE BULKHEAD  >>  BRIDGE SPINE",
+        },
+        .{
+            .name = "summon_lift_b_north",
+            .addon = .lift_b_north,
+            .label = "LIFT B-NORTH • Decks A-D",
+            .prompt = "Summon Lift",
+            .hint = "Summon lift",
+            .done_label = "LIFT B-NORTH • DOORS OPEN",
+            .done_prompt = "Step Inside",
+            .done_badge = "OPEN",
+            .instructions = "Call pad beside the starboard lift hatch: summon the inter-deck lift. The car loads while it travels to you and joins the bulkhead when its doors open.",
+            .pos = .{ 3.06, 1.34, -1.36 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 7.4,
+        },
+        .{
+            .name = "use_seal_computer",
+            .computer = .seal_matrix,
+            .label = "Seal Matrix Computer",
+            .prompt = "Open Seal Terminal",
+            .instructions = "Main bulkhead computer: inspect pressure/harmonic interlocks and unseal the Forward Blast Gate.",
+            .pos = .{ 1.86, 0.84, -1.04 },
+            .normal = .{ -0.56, 0.0, 0.83 },
+            .max_distance = 6.8,
+        },
+        .{
+            .name = "use_atmos_manifold",
+            .set_var = .atmos_equalized,
+            .label = "Atmos Manifold Valve",
+            .prompt = "Turn Equalizer Wheel",
+            .done_label = "Atmos Manifold • 101.3 kPa",
+            .done_prompt = "Pressure Equalized",
+            .instructions = "Manual N2/O2 equalizer wheel: press Space or Click to match Sector C Spine pressure (0.00 kPa dP).",
+            .toast = "Port Manifold valve opened — Spine pressure equalized to 101.3 kPa!",
+            .pos = .{ -2.76, 1.16, -2.42 },
+            .normal = .{ 0.96, 0.0, 0.28 },
+            .max_distance = 7.2,
+        },
+        .{
+            .name = "use_harmonics_computer",
+            .computer = .harmonics_rack,
+            .label = "Hull Harmonics Computer",
+            .prompt = "Open Scope Console",
+            .instructions = "Oscilloscope rack computer: press Space or Click to sync Ring Tau-9 spin-gravity dampers.",
+            .pos = .{ 2.86, 1.38, 2.10 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 6.8,
+        },
+    },
+
+    // Add-on link: LIFT B-NORTH (workspaces/lift_b_north.dfs) is summoned from the call pad beside the starboard
+    // lift hatch. Its load stage starts on the summon; the car is stitched into this scene (and the hatch doors
+    // open) once it "arrives". The lift's own add-on links serve Decks A-D (only this deck, B, is connected).
+    .addons = .{
+        .{
+            .name = "lift_b_north",
+            .label = "LIFT B-NORTH",
+            .scene = "lift_b_north.dfs",
+            .pos = .{ 3.24, 0.0, -2.10 },
+            .rot = .{ 0.0, -90.0, 0.0 },
+            .min_load = 2.6,
+            // Walkway from the hub floor to the car (hub bounds end at x = 1.75, the car starts at x = 3.54).
+            .approach = .{ 1.55, 3.60, -2.45, -1.75 },
+        },
+    },
+
+    .glances = .{
+        .{ .name = "Forward Blast Gate", .yaw = 4.0, .pitch = -2.5, .lean = 0.0 },
+        .{ .name = "Telemetry Console", .yaw = -32.0, .pitch = -6.0, .lean = 0.14 },
+        .{ .name = "Viewport Slit", .yaw = 52.0, .pitch = 2.5, .lean = 0.10 },
+        .{ .name = "Harmonics Rack", .yaw = -90.0, .pitch = -4.0, .lean = 0.10 },
+        .{ .name = "Corridor Door", .yaw = 165.0, .pitch = 2.0, .lean = 0.0 },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .slow_pulse = "0.5 + 0.5 * sin(t * tau / 8.0)",
+        .atmos_equalized = 0.0,
+        .harmonics_synced = 0.0,
+        .spine_unlocked = 0.0,
+        .bulkhead_flood = 0.0,
+        .pulse_fast = "0.5 + 0.5 * sin(t * tau * 2.5)",
+        // Engine-published add-on link state for LIFT B-NORTH (see `.addons`); declared so the scene
+        // also evaluates cleanly before the first publish.
+        .lift_b_north_loading = 0.0,
+        .lift_b_north_ready = 0.0,
+        .lift_b_north_progress = 0.0,
+        .lift_b_north_doors = 0.0,
+        .dogs_open = "smoothstep(0.0, 1.0, spine_unlocked)",
+        .wheel_deg = "270.0 * smoothstep(0.0, 1.0, atmos_equalized)",
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.0015, 0.003, 0.009 },
+        .sky_horizon = .{ 0.006, 0.015, 0.034 },
+        .sky_bottom = .{ 0.002, 0.003, 0.007 },
+        .nebula_color = .{ 0.06, 0.25, 0.36 },
+        .nebula_accent = .{ 0.58, 0.23, 0.11 },
+        .planet_dir = .{ -0.84, 0.17, -0.51 },
+        .planet_color = .{ 0.85, 0.63, 0.41 },
+        .planet_radius = 0.120,
+        .star_density = 1.40,
+
+        .sun_dir = .{ -0.80, 0.42, -0.43 },
+        .sun_color = .{ 0.82, 0.90, 1.0 },
+        .sun_intensity = 0.52,
+
+        .hemi_sky = .{ 0.15, 0.19, 0.28 },
+        .hemi_ground = .{ 0.21, 0.14, 0.10 },
+        .ambient = 0.30,
+
+        .fog_color = .{ 0.022, 0.028, 0.042 },
+        .fog_density = 0.011,
+    },
+
+    .lights = .{
+        .{
+            .name = "overhead_hub_warm",
+            .pos = .{ 0.0, 3.05, 0.0 },
+            .color = .{ 1.0, 0.86, 0.70 },
+            .intensity = "2.15 + 0.75 * bulkhead_flood",
+            .radius = 6.20,
+        },
+        .{
+            .name = "fwd_blast_amber",
+            .pos = .{ 0.0, 2.45, -2.75 },
+            .color = .{ 1.0, 0.68, 0.30 },
+            .intensity = "1.90 + 0.28 * pulse",
+            .radius = 4.60,
+        },
+        .{
+            .name = "south_return_warm",
+            .pos = .{ -0.20, 2.35, 2.75 },
+            .color = .{ 1.0, 0.76, 0.42 },
+            .intensity = 2.10,
+            .radius = 4.50,
+        },
+        .{
+            .name = "viewport_starlight",
+            .pos = .{ -2.35, 2.05, 0.0 },
+            .color = .{ 0.78, 0.89, 1.0 },
+            .intensity = 1.65,
+            .radius = 4.50,
+        },
+        .{
+            .name = "telemetry_desk_cyan",
+            .pos = .{ 1.85, 1.48, -1.15 },
+            .color = .{ 0.26, 0.88, 1.0 },
+            .intensity = "1.35 + 0.22 * pulse",
+            .radius = 3.50,
+        },
+        .{
+            .name = "port_lounge_amber",
+            .pos = .{ -2.45, 1.95, 2.10 },
+            .color = .{ 1.0, 0.70, 0.34 },
+            .intensity = 1.70,
+            .radius = 3.80,
+        },
+        .{
+            .name = "starboard_rack_glow",
+            .pos = .{ 2.55, 1.75, 2.05 },
+            .color = .{ 0.38, 0.92, 0.76 },
+            .intensity = 1.25,
+            .radius = 3.40,
+        },
+        .{
+            .name = "lift_bay_amber",
+            .pos = .{ 2.55, 2.30, -2.10 },
+            .color = .{ 1.0, 0.70, 0.34 },
+            .intensity = 1.35,
+            .radius = 3.20,
+        },
+        .{
+            .name = "manifold_gauge_warm",
+            .pos = .{ -2.45, 1.85, -2.10 },
+            .color = .{ 1.0, 0.74, 0.38 },
+            .intensity = 1.45,
+            .radius = 3.50,
+        },
+    },
+
+    .materials = .{
+        .deck_floor = .{ .albedo = .{ 0.125, 0.14, 0.165 }, .roughness = 0.50, .metallic = 0.20, .pattern = .hull_panel, .pattern_scale = 1.15, .pattern_strength = 0.25 },
+        .walkway_runner = .{ .albedo = .{ 0.095, 0.11, 0.13 }, .roughness = 0.68, .metallic = 0.10, .pattern = .grid, .pattern_scale = 2.2, .pattern_strength = 0.26 },
+        .hull_wall = .{ .albedo = .{ 0.195, 0.22, 0.26 }, .roughness = 0.56, .metallic = 0.20, .pattern = .hull_panel, .pattern_scale = 0.85, .pattern_strength = 0.20 },
+        .hull_cream = .{ .albedo = .{ 0.72, 0.69, 0.63 }, .roughness = 0.50, .metallic = 0.06, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.12 },
+        .hull_slate = .{ .albedo = .{ 0.27, 0.31, 0.36 }, .roughness = 0.50, .metallic = 0.24, .pattern = .hull_panel, .pattern_scale = 1.0, .pattern_strength = 0.18 },
+        .hull_rib = .{ .albedo = .{ 0.135, 0.15, 0.18 }, .roughness = 0.38, .metallic = 0.55, .pattern = .brushed_metal, .pattern_scale = 2.0, .pattern_strength = 0.18 },
+        .titanium = .{ .albedo = .{ 0.56, 0.58, 0.62 }, .roughness = 0.28, .metallic = 0.78, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.20 },
+        .gunmetal = .{ .albedo = .{ 0.125, 0.135, 0.155 }, .roughness = 0.36, .metallic = 0.66, .pattern = .brushed_metal, .pattern_scale = 2.5, .pattern_strength = 0.16 },
+        .brass = .{ .albedo = .{ 0.84, 0.62, 0.28 }, .roughness = 0.24, .metallic = 0.86, .pattern = .brushed_metal, .pattern_scale = 4.0, .pattern_strength = 0.14 },
+
+        .walnut = .{ .albedo = .{ 0.40, 0.23, 0.125 }, .roughness = 0.38, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.4, .pattern_strength = 0.26 },
+        .cognac_leather = .{ .albedo = .{ 0.52, 0.26, 0.13 }, .roughness = 0.50, .pattern = .fabric, .pattern_scale = 4.0, .pattern_strength = 0.12, .sheen = 0.25 },
+        .acoustic_ochre = .{ .albedo = .{ 0.58, 0.42, 0.19 }, .roughness = 0.84, .pattern = .fabric, .pattern_scale = 3.2, .pattern_strength = 0.22, .sheen = 0.32 },
+
+        .retro_beige = .{ .albedo = .{ 0.78, 0.74, 0.65 }, .roughness = 0.42, .metallic = 0.02 },
+        .retro_putty = .{ .albedo = .{ 0.64, 0.61, 0.55 }, .roughness = 0.46, .metallic = 0.04 },
+        .charcoal_abs = .{ .albedo = .{ 0.14, 0.145, 0.16 }, .roughness = 0.44, .metallic = 0.05 },
+        .crt_bezel_dark = .{ .albedo = .{ 0.06, 0.065, 0.075 }, .roughness = 0.24, .metallic = 0.08 },
+        .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32, .metallic = 0.04 },
+        .accent_ochre = .{ .albedo = .{ 0.88, 0.62, 0.18 }, .roughness = 0.34, .metallic = 0.05 },
+        .accent_teal = .{ .albedo = .{ 0.16, 0.52, 0.56 }, .roughness = 0.36, .metallic = 0.06 },
+        .terracotta = .{ .albedo = .{ 0.66, 0.32, 0.20 }, .roughness = 0.72, .metallic = 0.0 },
+        .plant_green = .{ .albedo = .{ 0.22, 0.52, 0.24 }, .roughness = 0.56, .pattern = .foliage, .pattern_scale = 2.0, .pattern_strength = 0.30, .sheen = 0.22 },
+        .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 2.6, .pattern_strength = 0.48 },
+
+        .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.5, 1.85, 1.08 } },
+        .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.2, .emission = .{ 1.9, 1.0, 0.24 } },
+        .strip_cyan = .{ .albedo = .{ 0.25, 0.88, 1.0 }, .roughness = 0.2, .emission = .{ 0.35, 1.55, 1.95 } },
+        .led_green = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = .{ 0.25, 1.85, 0.55 } },
+        .led_amber_pulse = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.2, 1.2, 0.22] * (0.45 + 0.55 * pulse)" },
+        .led_cyan_pulse = .{ .albedo = .{ 0.2, 0.85, 1.0 }, .roughness = 0.2, .emission = "[0.30, 1.55, 1.95] * (0.60 + 0.40 * slow_pulse)" },
+        .led_standby_red = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = .{ 1.45, 0.24, 0.14 } },
+        .led_call_idle = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = "[1.45, 0.24, 0.14] * (1.0 - clamp(lift_b_north_loading + lift_b_north_ready, 0.0, 1.0))" },
+        .led_call_busy = .{ .albedo = .{ 0.2, 0.85, 1.0 }, .roughness = 0.2, .emission = "[0.30, 1.55, 1.95] * lift_b_north_loading * (0.45 + 0.55 * pulse_fast)" },
+        .led_call_ready = .{ .albedo = .{ 0.2, 0.92, 0.46 }, .roughness = 0.2, .emission = "[0.25, 2.15, 0.68] * lift_b_north_ready" },
+        .led_gate_red = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = "[1.55, 0.24, 0.14] * (1.0 - dogs_open)" },
+        .led_gate_green = .{ .albedo = .{ 0.2, 0.92, 0.46 }, .roughness = 0.2, .emission = "[0.25, 2.15, 0.68] * dogs_open" },
+    },
+
+    .prefabs = .{
+        // Heavy octagonal ring-segment structural pressure rib (6.40m span x 3.36m tall)
+        .bulkhead_arch_rib = .{
+            .children = .{
+                // Port & Starboard main reinforced columns
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 3.32, 0.22 }, .bevel = 0.024 } }, .pos = .{ -3.08, 1.66, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 3.32, 0.22 }, .bevel = 0.024 } }, .pos = .{ 3.08, 1.66, 0.0 }, .material = .hull_rib },
+                // Upper 40° structural gusset haunches
+                .{ .shape = .{ .box = .{ .dim = .{ 0.72, 0.18, 0.22 } } }, .pos = .{ -2.78, 3.04, 0.0 }, .rot = .{ 0, 0, 38 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.72, 0.18, 0.22 } } }, .pos = .{ 2.78, 3.04, 0.0 }, .rot = .{ 0, 0, -38 }, .material = .hull_rib },
+                // Lower deck anchor gusset boots
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.16, 0.24 } } }, .pos = .{ -2.96, 0.14, 0.0 }, .rot = .{ 0, 0, -40 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.16, 0.24 } } }, .pos = .{ 2.96, 0.14, 0.0 }, .rot = .{ 0, 0, 40 }, .material = .hull_rib },
+                // Overhead transverse pressure box-girder + titanium splice plate
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.60, 0.18, 0.22 }, .bevel = 0.022 } }, .pos = .{ 0.0, 3.26, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.56, 0.20, 0.24 }, .bevel = 0.012 } }, .pos = .{ 0.0, 3.26, 0.0 }, .material = .titanium },
+                // Recessed warm overhead luminaire strip inside girder
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.85, 0.026, 0.10 }, .bevel = 0.006 } }, .pos = .{ 0.0, 3.16, 0.0 }, .material = .strip_warm },
+            },
+        },
+
+        // General sealed bulkhead hatch for onward branches (Cargo, Lift, etc.)
+        .general_bulkhead_door = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.42, 0.014, 0.28 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.007, 0.16 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.36, 0.016, 0.048 } } }, .pos = .{ 0.0, 0.008, 0.27 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.32, 2.22, 0.09 }, .bevel = 0.022 } }, .pos = .{ 0.0, 1.11, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.08, 2.06, 0.055 }, .bevel = 0.014 } }, .pos = .{ 0.0, 1.07, 0.028 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 0.56, 0.060 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.52, 0.030 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.19, 0.042 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.58, 0.046 }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.014, 2.04, 0.062 } } }, .pos = .{ 0.0, 1.07, 0.030 }, .material = .gunmetal },
+                // Standby locked jamb indicator
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.22, 0.042 }, .bevel = 0.006 } }, .pos = .{ 0.80, 1.26, 0.025 }, .material = .gunmetal },
+                .{ .shape = .{ .sphere = .{ .r = 0.011, .rings = 6, .sectors = 8 } }, .pos = .{ 0.80, 1.31, 0.050 }, .material = .led_standby_red },
+            },
+        },
+
+        // One sliding landing-door leaf of the LIFT B-NORTH bay (0.70 wide x 2.22 tall). Authored facing local +Z.
+        .lift_landing_leaf = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.70, 2.22, 0.05 }, .bevel = 0.014 } }, .pos = .{ 0.0, 1.11, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 2.06, 0.020 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.11, 0.030 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 0.60, 0.024 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.50, 0.034 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.58, 0.07, 0.026 } } }, .pos = .{ 0.0, 1.14, 0.036 }, .material = .hazard_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.30, 0.024, 0.028 } } }, .pos = .{ 0.0, 1.62, 0.038 }, .material = .strip_amber },
+            },
+        },
+
+        // Modular rack server blade with status LEDs
+        .server_blade = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.52, 0.058, 0.28 }, .bevel = 0.005 } }, .material = .charcoal_abs },
+                .{ .shape = .{ .torus = .{ .major = 0.020, .minor = 0.0045, .arc_deg = 180, .sides = 8, .tube_sides = 6 } }, .pos = .{ -0.21, 0.0, 0.14 }, .rot = .{ 0, 90, 90 }, .material = .titanium },
+                .{ .shape = .{ .torus = .{ .major = 0.020, .minor = 0.0045, .arc_deg = 180, .sides = 8, .tube_sides = 6 } }, .pos = .{ 0.21, 0.0, 0.14 }, .rot = .{ 0, 90, 90 }, .material = .titanium },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.014, 0.007, 0.006 } } }, .pos = .{ -0.14, 0.008, 0.142 }, .material = .led_green },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.014, 0.007, 0.006 } } }, .pos = .{ -0.11, 0.008, 0.142 }, .material = .led_amber_pulse },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.014, 0.007, 0.006 } } }, .pos = .{ -0.08, 0.008, 0.142 }, .material = .led_cyan_pulse },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =====================================================================
+        // 1. PRESSURE BULKHEAD CHAMBER HULL SHELL, RIBS & ARMORED HULL SLIT
+        //    Ribs at z = -3.15, -1.05, +1.05, +3.15 (three 2.10m structural bays)
+        // =====================================================================
+        .{
+            .name = "bulkhead_shell",
+            .role = .architecture,
+            .children = .{
+                // Heavy hull deck slab + intersecting gridded airlock transit runners
+                .{ .shape = .{ .box = .{ .dim = .{ 6.56, 0.08, 7.36 } } }, .pos = .{ 0.0, -0.04, 0.0 }, .material = .deck_floor },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.16, 0.012, 6.64 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.006, 0.0 }, .material = .walkway_runner },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.76, 0.008, 1.84 }, .bevel = 0.003 } }, .pos = .{ 0.0, 0.004, 0.0 }, .material = .walkway_runner },
+
+                // Recessed amber floor transit guide strips + central hub fiducial frame
+                .{ .shape = .{ .box = .{ .dim = .{ 0.022, 0.014, 6.10 } } }, .pos = .{ -1.14, 0.011, 0.0 }, .material = .strip_amber },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.022, 0.014, 6.10 } } }, .pos = .{ 1.14, 0.011, 0.0 }, .material = .strip_amber },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.015, 0.045 } } }, .pos = .{ -0.88, 0.009, -0.88 }, .material = .hazard_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.015, 0.045 } } }, .pos = .{ 0.88, 0.009, -0.88 }, .material = .hazard_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.015, 0.045 } } }, .pos = .{ -0.88, 0.009, 0.88 }, .material = .hazard_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.015, 0.045 } } }, .pos = .{ 0.88, 0.009, 0.88 }, .material = .hazard_trim },
+
+                // Ceiling deck + longitudinal spine girders + color-coded pressure/coolant conduits
+                .{ .shape = .{ .box = .{ .dim = .{ 6.56, 0.08, 7.36 } } }, .pos = .{ 0.0, 3.40, 0.0 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.18, 7.12 }, .bevel = 0.016 } }, .pos = .{ -1.42, 3.27, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.18, 7.12 }, .bevel = 0.016 } }, .pos = .{ 1.42, 3.27, 0.0 }, .material = .hull_rib },
+                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 7.05, .sides = 10 } }, .pos = .{ -1.72, 3.16, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
+                .{ .shape = .{ .cylinder = .{ .r = 0.024, .h = 7.05, .sides = 10 } }, .pos = .{ -1.60, 3.16, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 7.05, .sides = 10 } }, .pos = .{ 1.72, 3.16, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .accent_teal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.024, .h = 7.05, .sides = 10 } }, .pos = .{ 1.60, 3.16, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+
+                // 4 Heavy Octagonal Ring Ribs on 2.10m centers (z = -3.15, -1.05, +1.05, +3.15)
+                .{
+                    .use = .bulkhead_arch_rib,
+                    .pos = .{ 0.0, 0.0, -3.15 },
+                    .repeat = .{ .count = 4, .step = .{ 0.0, 0.0, 2.10 } },
+                },
+
+                // Starboard Outer Hull Wall (x = +3.20) with the LIFT B-NORTH landing opening
+                // (z = -2.76..-1.44, y = 0..2.28) — the lift car is an add-on link stitched in behind it.
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.36, 0.88 } } }, .pos = .{ 3.20, 1.68, -3.20 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.36, 5.08 } } }, .pos = .{ 3.20, 1.68, 1.10 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.08, 1.32 } } }, .pos = .{ 3.20, 2.82, -2.10 }, .material = .hull_wall },
+
+                // Port Outer Hull Wall (x = -3.20) with cutout in Center Bay (z = -0.92..+0.92, y = 1.12..2.28)
+                // for Armored Deep-Space Hull Observation Slit!
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.36, 2.72 } } }, .pos = .{ -3.20, 1.68, -2.28 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.36, 2.72 } } }, .pos = .{ -3.20, 1.68, 2.28 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.12, 1.88 } } }, .pos = .{ -3.20, 0.56, 0.0 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.08, 1.88 } } }, .pos = .{ -3.20, 2.82, 0.0 }, .material = .hull_wall },
+
+                // Double-Hull Beveled Titanium Observation Slit Frame & Angled Bridge Mullions
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.085, 1.96 }, .bevel = 0.018 } }, .pos = .{ -3.14, 1.12, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.085, 1.96 }, .bevel = 0.018 } }, .pos = .{ -3.14, 2.28, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 1.24, 0.085 }, .bevel = 0.018 } }, .pos = .{ -3.14, 1.70, -0.94 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 1.24, 0.085 }, .bevel = 0.018 } }, .pos = .{ -3.14, 1.70, 0.94 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 1.14, 0.050 }, .bevel = 0.012 } }, .pos = .{ -3.14, 1.70, -0.31 }, .rot = .{ 6, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 1.14, 0.050 }, .bevel = 0.012 } }, .pos = .{ -3.14, 1.70, 0.31 }, .rot = .{ -6, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 1.82, .sides = 10 } }, .pos = .{ -2.96, 1.06, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{
+                    .pos = .{ -3.02, 2.44, 0.0 },
+                    .rot = .{ 0, 90, 0 },
+                    .screen = .{ .size = .{ 0.78, 0.105 }, .theme = .plaque, .mode = .label, .title = "PORT HULL SLIT • RING TAU-9" },
+                },
+
+                // Forward Bulkhead Wall (z = -3.60) & South Return Bulkhead Wall (z = +3.60)
+                .{ .shape = .{ .box = .{ .dim = .{ 6.56, 3.36, 0.08 } } }, .pos = .{ 0.0, 1.68, -3.60 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.56, 3.36, 0.08 } } }, .pos = .{ 0.0, 1.68, 3.60 }, .material = .hull_wall },
+                // Cream lower wainscoting flanking the North & South blast gates
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.55, 0.92, 0.035 }, .bevel = 0.008 } }, .pos = .{ -2.18, 0.52, -3.54 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.55, 0.92, 0.035 }, .bevel = 0.008 } }, .pos = .{ 2.18, 0.52, -3.54 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.72, 0.92, 0.035 }, .bevel = 0.008 } }, .pos = .{ -2.10, 0.52, 3.54 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.72, 0.92, 0.035 }, .bevel = 0.008 } }, .pos = .{ 2.10, 0.52, 3.54 }, .material = .hull_cream },
+            },
+        },
+
+        // =====================================================================
+        // 2. MONUMENTAL FORWARD PRESSURE BLAST GATE (SECTOR C-FWD — SEALED)
+        // =====================================================================
+        .{
+            .name = "forward_blast_gate",
+            .role = .doors,
+            .pos = .{ 0.0, 0.0, -3.50 },
+            .children = .{
+                // Heavy armored threshold ramp & wide yellow-amber hazard apron
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.68, 0.022, 0.48 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.011, 0.24 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.56, 0.024, 0.095 } } }, .pos = .{ 0.0, 0.013, 0.44 }, .material = .hazard_trim },
+
+                // Massive chamfered blast-door outer collar & header lintel
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.26, 2.62, 0.20 }, .bevel = 0.028 } }, .pos = .{ -1.16, 1.31, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.26, 2.62, 0.20 }, .bevel = 0.028 } }, .pos = .{ 1.16, 1.31, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.64, 0.28, 0.22 }, .bevel = 0.028 } }, .pos = .{ 0.0, 2.56, 0.0 }, .material = .titanium },
+
+                // Twin heavy interlocking blast door leaves + center seam (parting slightly when unsealed!)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 2.38, 0.04 } } }, .pos = .{ 0.0, 1.22, -0.02 }, .material = .strip_cyan },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.01, 2.40, 0.10 }, .bevel = 0.020 } }, .pos = .{ "-0.515 - 0.065 * dogs_open", 1.22, 0.02 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.01, 2.40, 0.10 }, .bevel = 0.020 } }, .pos = .{ "0.515 + 0.065 * dogs_open", 1.22, 0.02 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.84, 0.64, 0.04 }, .bevel = 0.010 } }, .pos = .{ "-0.52 - 0.065 * dogs_open", 0.58, 0.065 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.84, 0.64, 0.04 }, .bevel = 0.010 } }, .pos = .{ "0.52 + 0.065 * dogs_open", 0.58, 0.065 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.96, 0.09, 0.045 } } }, .pos = .{ "-0.50 - 0.065 * dogs_open", 1.14, 0.068 }, .material = .hazard_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.96, 0.09, 0.045 } } }, .pos = .{ "0.50 + 0.065 * dogs_open", 1.14, 0.068 }, .material = .hazard_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.024, 2.40, 0.115 } } }, .pos = .{ 0.0, 1.22, 0.025 }, .scale = .{ "1.0 - 0.95 * dogs_open", 1.0, 1.0 }, .material = .gunmetal },
+
+                // Dual armored inspection slits on blast leaves
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.18, 0.045 }, .bevel = 0.008 } }, .pos = .{ "-0.52 - 0.065 * dogs_open", 1.72, 0.068 }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.18, 0.045 }, .bevel = 0.008 } }, .pos = .{ "0.52 + 0.065 * dogs_open", 1.72, 0.068 }, .material = .crt_bezel_dark },
+
+                // 3 Mechanical Interlocking Pressure Dogging Bars across the center seam (unlatch & slide open!)
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.075, 0.055 }, .bevel = 0.010 } },
+                    .pos = .{ "0.38 * dogs_open", 0.62, 0.082 },
+                    .rot = .{ 0, 0, "-16.0 * dogs_open" },
+                    .repeat = .{ .count = 3, .step = .{ 0.0, 0.68, 0.0 } },
+                    .material = .titanium,
+                },
+
+                // Left & Right Hydraulic Blast-Lock Rams (brass piston rods retract into orange cylinders!)
+                .{ .shape = .{ .cylinder = .{ .r = 0.065, .h = 0.34, .sides = 12 } }, .pos = .{ -1.62, 1.36, 0.06 }, .rot = .{ 0, 0, 90 }, .material = .accent_orange },
+                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.30, .sides = 10 } }, .pos = .{ "-1.36 - 0.22 * dogs_open", 1.36, 0.06 }, .rot = .{ 0, 0, 90 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.26, 0.16 }, .bevel = 0.012 } }, .pos = .{ -1.82, 1.36, 0.04 }, .material = .gunmetal },
+
+                .{ .shape = .{ .cylinder = .{ .r = 0.065, .h = 0.34, .sides = 12 } }, .pos = .{ 1.62, 1.36, 0.06 }, .rot = .{ 0, 0, 90 }, .material = .accent_orange },
+                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.30, .sides = 10 } }, .pos = .{ "1.36 + 0.22 * dogs_open", 1.36, 0.06 }, .rot = .{ 0, 0, 90 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.26, 0.16 }, .bevel = 0.012 } }, .pos = .{ 1.82, 1.36, 0.04 }, .material = .gunmetal },
+
+                // Status box on right blast jamb (switches from red locked to green ready!) + overhead amber bar
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.28, 0.05 }, .bevel = 0.008 } }, .pos = .{ 1.48, 0.96, 0.04 }, .material = .gunmetal },
+                .{ .shape = .{ .sphere = .{ .r = 0.013, .rings = 6, .sectors = 8 } }, .pos = .{ 1.44, 1.02, 0.070 }, .material = .led_gate_red },
+                .{ .shape = .{ .sphere = .{ .r = 0.013, .rings = 6, .sectors = 8 } }, .pos = .{ 1.52, 1.02, 0.070 }, .material = .led_gate_green },
+                .{ .shape = .{ .sphere = .{ .r = 0.011, .rings = 6, .sectors = 8 } }, .pos = .{ 1.48, 0.92, 0.070 }, .material = .led_amber_pulse },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.032, 0.05 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.66, 0.11 }, .material = .strip_amber },
+
+                // Overhead blast gate sector plaque (live-updates when unsealed!)
+                .{
+                    .pos = .{ 0.0, 2.84, 0.05 },
+                    .screen = .{
+                        .size = .{ 1.24, 0.135 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .title = "SECTOR C-FWD • BRIDGE SPINE [SEALED]",
+                        .states = .{
+                            .{
+                                .when = "spine_unlocked",
+                                .theme = .green,
+                                .title = "SECTOR C-FWD • BRIDGE SPINE [OPEN]",
+                            },
+                        },
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 3. ACTIVE RETURN DOORWAY TO DECK B CORRIDOR (SOUTH WALL, Z = +3.53)
+        // =====================================================================
+        .{
+            .name = "south_corridor_doorway",
+            .role = .portal_door,
+            .pos = .{ 0.0, 0.0, 3.53 },
+            .rot = .{ 0, 180, 0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.42, 0.014, 0.32 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.007, 0.18 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.36, 0.016, 0.050 } } }, .pos = .{ 0.0, 0.008, 0.31 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.32, 2.22, 0.09 }, .bevel = 0.022 } }, .pos = .{ 0.0, 1.11, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.06, 2.06, 0.052 }, .bevel = 0.015 } }, .pos = .{ 0.0, 1.07, 0.028 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.014, 2.04, 0.058 } } }, .pos = .{ 0.0, 1.07, 0.030 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.94, 0.10, 0.058 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.08, 0.032 }, .material = .accent_ochre },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.36, 0.22, 0.042 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.58, 0.044 }, .material = .crt_bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.024, 0.038 }, .bevel = 0.006 } }, .pos = .{ 0.0, 2.18, 0.048 }, .material = .strip_amber },
+
+                // Active Door Access Keypad on right jamb when facing South (local +X = world -X = -0.80)
+                .{
+                    .name = "corridor_return_keypad",
+                    .pos = .{ 0.80, 1.28, 0.03 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.24, 0.045 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.09, 0.016 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.045, 0.020 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.085, 0.042, 0.018 }, .bevel = 0.004 } }, .pos = .{ 0.0, -0.052, 0.022 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ -0.035, 0.045, 0.028 }, .material = .led_green },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.035, 0.045, 0.028 }, .material = .led_amber_pulse },
+                    },
+                    .glow = .{ .r = 0.19, .offset = .{ 0.0, 0.02, 0.06 }, .color = .{ 1.0, 0.68, 0.24 }, .intensity = "0.26 + 0.14 * pulse" },
+                },
+
+                .{
+                    .name = "corridor_return_plaque",
+                    .pos = .{ 0.0, 2.34, 0.04 },
+                    .screen = .{
+                        .size = .{ 0.88, 0.115 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .title = "DECK B • SECTOR CORRIDOR",
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 4. GENERAL SEALED BRANCH HATCHES (CARGO AIRLOCK; the lift has its own bay, section 4B)
+        // =====================================================================
+        .{
+            .name = "sealed_branch_hatches",
+            .role = .doors,
+            .children = .{
+                // Starboard Center Bay (z = 0.0): Cargo & Hangar Airlock
+                .{
+                    .pos = .{ 3.13, 0.0, 0.0 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .use = .general_bulkhead_door },
+                        .{
+                            .pos = .{ 0.0, 2.34, 0.04 },
+                            .screen = .{ .size = .{ 0.82, 0.115 }, .theme = .plaque, .mode = .label, .title = "CARGO BAY 02 • AIRLOCK" },
+                        },
+                    },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 4B. LIFT B-NORTH BAY (STARBOARD NORTH, z = -2.10) — the car itself is an add-on link
+        //     (`.addons` / workspaces/lift_b_north.dfs): summoned from the call pad, loaded while it
+        //     "travels", stitched in behind the landing doors the moment they open.
+        //     Local frame of the bay groups: origin on the hub wall, +Z = into the room (-X world).
+        // =====================================================================
+        .{
+            .name = "lift_b_north_bay",
+            .role = .doors,
+            .children = .{
+                // Landing door frame: jambs + header + floor sill
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.34, 0.16 }, .bevel = 0.016 } }, .pos = .{ 3.17, 1.17, -2.84 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.34, 0.16 }, .bevel = 0.016 } }, .pos = .{ 3.17, 1.17, -1.36 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.16, 1.64 }, .bevel = 0.016 } }, .pos = .{ 3.17, 2.36, -2.10 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.014, 1.44 }, .bevel = 0.004 } }, .pos = .{ 3.00, 0.007, -2.10 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.048, 0.016, 1.38 } } }, .pos = .{ 2.88, 0.008, -2.10 }, .material = .hazard_trim },
+
+                // Landing doors: two leaves sliding apart on lift_b_north_doors (0 closed .. 1 open)
+                .{
+                    .name = "lift_landing_doors",
+                    .pos = .{ 3.075, 0.0, -2.10 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .use = .lift_landing_leaf, .pos = .{ "-(0.34 + 0.62 * lift_b_north_doors)", 0.0, 0.0 } },
+                        .{ .use = .lift_landing_leaf, .pos = .{ "0.34 + 0.62 * lift_b_north_doors", 0.0, 0.0 } },
+                    },
+                },
+
+                // Load-stage progress bar on the header (fills while the car is en route)
+                .{
+                    .name = "lift_load_bar",
+                    .pos = .{ 3.098, 2.36, -2.10 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.40, 0.052, 0.010 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.0, 0.004 }, .material = .crt_bezel_dark },
+                        .{
+                            .shape = .{ .bevel_box = .{ .dim = .{ 1.36, 0.026, 0.010 }, .bevel = 0.004 } },
+                            .pos = .{ "-0.68 * (1.0 - lift_b_north_progress)", 0.0, 0.010 },
+                            .scale = .{ "max(clamp(lift_b_north_loading + lift_b_north_ready, 0.0, 1.0) * lift_b_north_progress, 0.0004)", 1.0, 1.0 },
+                            .material = .strip_cyan,
+                        },
+                    },
+                },
+
+                // Bay plaque above the header (live: sealed -> en route -> doors open)
+                .{
+                    .name = "lift_b_north_plaque",
+                    .pos = .{ 3.13, 2.62, -2.10 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 0.17, 0.030 }, .bevel = 0.008 } }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ 0.0, 0.0, 0.019 },
+                            .screen = .{
+                                .size = .{ 0.88, 0.12 },
+                                .theme = .plaque,
+                                .mode = .label,
+                                .title = "LIFT B-NORTH • DECKS A-D",
+                                .states = .{
+                                    .{ .when = "lift_b_north_loading", .theme = .amber, .title = "LIFT B-NORTH • EN ROUTE" },
+                                    .{ .when = "lift_b_north_ready", .theme = .green, .title = "LIFT B-NORTH • DOORS OPEN" },
+                                },
+                            },
+                        },
+                    },
+                },
+
+                // Call pad on the right jamb: red = idle, cyan pulse = en route, green = doors open
+                .{
+                    .name = "lift_call_pad",
+                    .pos = .{ 3.075, 1.28, -1.36 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.26, 0.040 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.030, .h = 0.020, .sides = 16 } }, .pos = .{ 0.0, -0.050, 0.028 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ -0.034, 0.085, 0.024 }, .material = .led_call_idle },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.0, 0.085, 0.024 }, .material = .led_call_busy },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.034, 0.085, 0.024 }, .material = .led_call_ready },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.088, 0.034, 0.012 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.040, 0.022 }, .material = .crt_bezel_dark },
+                    },
+                    .glow = .{ .r = 0.16, .offset = .{ 0.0, 0.02, 0.06 }, .color = .{ 1.0, 0.68, 0.24 }, .intensity = "0.20 + 0.10 * pulse" },
+                },
+            },
+        },
+
+        // =====================================================================
+        // 5. PRESSURE TELEMETRY CONSOLE, HARMONICS RACK, MANIFOLD & LOUNGE BAY
+        // =====================================================================
+        .{
+            .name = "bulkhead_systems_and_props",
+            .role = .computing,
+            .children = .{
+                // A) Angled Cassette-Futuristic Bulkhead Pressure & Hull Telemetry Pedestal
+                .{
+                    .name = "pressure_telemetry_console",
+                    .pos = .{ 2.12, 0.0, -1.22 },
+                    .rot = .{ 0, -34, 0 },
+                    .shadow = .{ .size = .{ 0.56, 0.34 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.52 },
+                    .children = .{
+                        // Heavy gunmetal pedestal base + walnut side trim cheeks
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.04, 0.78, 0.54 }, .bevel = 0.016 } }, .pos = .{ 0.0, 0.39, -0.02 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 0.82, 0.60 }, .bevel = 0.010 } }, .pos = .{ -0.53, 0.42, 0.0 }, .material = .walnut },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 0.82, 0.60 }, .bevel = 0.010 } }, .pos = .{ 0.53, 0.42, 0.0 }, .material = .walnut },
+                        .{ .shape = .{ .box = .{ .dim = .{ 1.02, 0.022, 0.045 } } }, .pos = .{ 0.0, 0.015, 0.26 }, .material = .hazard_trim },
+
+                        // Sloped retro-putty control keyboard deck + brass operator grab bar
+                        .{ .shape = .{ .wedge = .{ .dim = .{ 1.02, 0.14, 0.34 } } }, .pos = .{ 0.0, 0.84, 0.11 }, .material = .retro_putty },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 0.98, .sides = 10 } }, .pos = .{ 0.0, 0.78, 0.31 }, .rot = .{ 0, 0, 90 }, .material = .brass },
+
+                        // Tactile mechanical switch banks, emergency seal button & 3 ROM cartridges
+                        .{
+                            .shape = .{ .bevel_box = .{ .dim = .{ 0.036, 0.020, 0.036 }, .bevel = 0.004 } },
+                            .pos = .{ -0.38, 0.845, 0.16 },
+                            .rot = .{ 22, 0, 0 },
+                            .repeat = .{ .count = 6, .step = .{ 0.052, 0.0, 0.0 } },
+                            .material = .retro_beige,
+                        },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.085, 0.028, 0.055 }, .bevel = 0.006 } }, .pos = .{ 0.02, 0.85, 0.16 }, .rot = .{ 22, 0, 0 }, .material = .accent_orange },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.070, 0.045, 0.028 }, .bevel = 0.004 } }, .pos = .{ 0.20, 0.86, 0.14 }, .rot = .{ 22, 0, 0 }, .material = .accent_teal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.070, 0.045, 0.028 }, .bevel = 0.004 } }, .pos = .{ 0.29, 0.86, 0.14 }, .rot = .{ 22, 0, 0 }, .material = .accent_ochre },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.070, 0.045, 0.028 }, .bevel = 0.004 } }, .pos = .{ 0.38, 0.86, 0.14 }, .rot = .{ 22, 0, 0 }, .material = .accent_orange },
+
+                        // Dual upper angled CRT/LCD display turret
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.04, 0.44, 0.22 }, .bevel = 0.016 } }, .pos = .{ 0.0, 1.10, -0.10 }, .rot = .{ -12, 0, 0 }, .material = .retro_beige },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.54, 0.36, 0.025 }, .bevel = 0.008 } }, .pos = .{ -0.21, 1.105, 0.006 }, .rot = .{ -12, 0, 0 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 0.36, 0.025 }, .bevel = 0.008 } }, .pos = .{ 0.28, 1.105, 0.006 }, .rot = .{ -12, 0, 0 }, .material = .crt_bezel_dark },
+
+                        // Left Console Screen: Inter-Sector Pressure & Seal Matrix (Cyan)
+                        .{
+                            .name = "bulkhead_main_terminal",
+                            .role = .screen,
+                            .pos = .{ -0.21, 1.108, 0.020 },
+                            .rot = .{ -12, 0, 0 },
+                            .screen = .{
+                                .size = .{ 0.50, 0.32 },
+                                .theme = .cyan,
+                                .mode = .terminal,
+                                .font_scale = 0.82,
+                                .title = "BULKHEAD B-NORTH // SEAL MATRIX",
+                                .lines = .{
+                                    "DECK B CORRIDOR : 101.3 kPa  [OPEN]",
+                                    "SECTOR C SPINE  :  98.4 kPa  [SEALED]",
+                                    "ATMOS MANIFOLD  : LOCKED     [STEP 1]",
+                                    "TAU-9 HARMONICS : 0.14 mm    [STEP 2]",
+                                    "BLAST GATE DOGS : ENGAGED    [STEP 3]",
+                                    "> OPEN TERMINAL [SPACE] FOR PROTOCOL",
+                                },
+                                .states = .{
+                                    .{
+                                        .when = "atmos_equalized & !harmonics_synced",
+                                        .lines = .{
+                                            "DECK B CORRIDOR : 101.3 kPa  [OPEN]",
+                                            "SECTOR C SPINE  : 101.3 kPa  [EQUALIZED]",
+                                            "ATMOS MANIFOLD  : 0.00 dP    [DONE]",
+                                            "TAU-9 HARMONICS : 0.14 mm    [NEXT]",
+                                            "BLAST GATE DOGS : ENGAGED    [WAIT]",
+                                            "> STEP 2: SYNC HARMONICS RACK",
+                                        },
+                                    },
+                                    .{
+                                        .when = "atmos_equalized & harmonics_synced & !spine_unlocked",
+                                        .lines = .{
+                                            "DECK B CORRIDOR : 101.3 kPa  [OPEN]",
+                                            "SECTOR C SPINE  : 101.3 kPa  [EQUALIZED]",
+                                            "ATMOS MANIFOLD  : 0.00 dP    [DONE]",
+                                            "TAU-9 HARMONICS : 0.00 mm    [LOCKED]",
+                                            "BLAST GATE DOGS : READY      [GREEN]",
+                                            "> OPEN TERMINAL -> [2] UNSEAL GATE",
+                                        },
+                                    },
+                                    .{
+                                        .when = "spine_unlocked",
+                                        .theme = .green,
+                                        .title = "BULKHEAD B-NORTH // CLEARANCE GREEN",
+                                        .lines = .{
+                                            "DECK B CORRIDOR : 101.3 kPa  [OPEN]",
+                                            "SECTOR C SPINE  : 101.3 kPa  [OPEN]",
+                                            "ATMOS MANIFOLD  : 0.00 dP    [NOMINAL]",
+                                            "TAU-9 HARMONICS : 0.00 mm    [LOCKED]",
+                                            "BLAST GATE DOGS : RETRACTED  [CLEAR]",
+                                            "> BRIDGE SPINE TRANSIT AUTHORIZED",
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                        // Right Console Screen: Live Telemetry Bars (Amber -> Green when unsealed)
+                        .{
+                            .name = "bulkhead_seal_telemetry",
+                            .role = .screen,
+                            .pos = .{ 0.28, 1.108, 0.020 },
+                            .rot = .{ -12, 0, 0 },
+                            .screen = .{
+                                .size = .{ 0.34, 0.32 },
+                                .theme = .amber,
+                                .mode = .telemetry,
+                                .font_scale = 0.84,
+                                .title = "GASKET // HYDRAULICS",
+                                .lines = .{
+                                    "RAM A  18.4 MPa",
+                                    "RAM B  18.4 MPa",
+                                    "SEALS  LOCKED",
+                                },
+                                .states = .{
+                                    .{
+                                        .when = "spine_unlocked",
+                                        .theme = .green,
+                                        .title = "RAMS // RETRACTED",
+                                        .lines = .{
+                                            "RAM A   0.4 MPa",
+                                            "RAM B   0.4 MPa",
+                                            "SEALS  UNLATCHED",
+                                        },
+                                    },
+                                },
+                            },
+                        },
+
+                        // Top glowing cyan status beacon mast on left corner of turret
+                        .{ .shape = .{ .cylinder = .{ .r = 0.022, .h = 0.12, .sides = 10 } }, .pos = .{ -0.44, 1.37, -0.14 }, .material = .titanium },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.070, .sides = 12 } }, .pos = .{ -0.44, 1.45, -0.14 }, .material = .led_cyan_pulse },
+                    },
+                    .glow = .{ .r = 0.24, .offset = .{ -0.44, 1.46, -0.14 }, .color = .{ 0.25, 0.88, 1.0 }, .intensity = "0.28 + 0.14 * slow_pulse" },
+                },
+
+                // B) Starboard South Bay (x = +3.08, z = +2.10): Hull Harmonics Scope & Server Rack
+                .{
+                    .name = "starboard_harmonics_rack",
+                    .pos = .{ 3.04, 0.0, 2.10 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        // Recessed dark rack cabinet + titanium frame
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.18, 2.24, 0.28 }, .bevel = 0.018 } }, .pos = .{ 0.0, 1.12, 0.0 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.04, 2.10, 0.04 }, .bevel = 0.010 } }, .pos = .{ 0.0, 1.12, 0.125 }, .material = .hull_slate },
+                        // 4 Modular Server Blades in lower rack bay
+                        .{
+                            .use = .server_blade,
+                            .pos = .{ 0.0, 0.46, 0.04 },
+                            .repeat = .{ .count = 4, .step = .{ 0.0, 0.095, 0.0 } },
+                        },
+                        // Hull Harmonics Oscilloscope CRT
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.84, 0.48, 0.05 }, .bevel = 0.010 } }, .pos = .{ 0.0, 1.36, 0.14 }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ 0.0, 1.36, 0.168 },
+                            .screen = .{
+                                .size = .{ 0.78, 0.42 },
+                                .theme = .amber,
+                                .mode = .oscilloscope,
+                                .font_scale = 0.84,
+                                .title = "RING TAU-9 // HARMONICS DRIFT [0.14 mm]",
+                                .lines = .{ "SPIN COUPLER : PHASE DRIFT", "OPEN CONSOLE TO SYNC" },
+                                .states = .{
+                                    .{
+                                        .when = "harmonics_synced",
+                                        .theme = .green,
+                                        .title = "RING TAU-9 // HULL HARMONICS [0.00 mm]",
+                                        .lines = .{ "SPIN GRAV : 0.89 G LOCKED", "SHEAR     : NOMINAL" },
+                                    },
+                                },
+                            },
+                        },
+                        // Nixie Sector Clock above scope
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.56, 0.16, 0.045 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.84, 0.14 }, .material = .walnut },
+                        .{
+                            .pos = .{ 0.0, 1.84, 0.165 },
+                            .screen = .{
+                                .size = .{ 0.50, 0.12 },
+                                .theme = .nixie,
+                                .mode = .clock,
+                                .font_scale = 0.82,
+                                .title = "18:05 • LOCK B-N",
+                            },
+                        },
+                    },
+                },
+
+                // C) Port North Bay (x = -2.92, z = -2.10): High-Pressure Atmosphere Manifold & Valve Wheel
+                .{
+                    .name = "port_pressure_manifold",
+                    .pos = .{ -2.96, 0.0, -2.10 },
+                    .rot = .{ 0, 90, 0 },
+                    .shadow = .{ .size = .{ 0.62, 0.22 }, .offset = .{ 0, 0.003, 0.04 }, .opacity = 0.46 },
+                    .children = .{
+                        // Backing plate & lower cradle
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.36, 2.16, 0.06 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.12, -0.14 }, .material = .hull_cream },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.34, 0.18, 0.34 }, .bevel = 0.012 } }, .pos = .{ 0.0, 0.09, 0.02 }, .material = .gunmetal },
+                        // Twin vertical pressure accumulator tanks (N2 & O2)
+                        .{ .shape = .{ .cylinder = .{ .r = 0.135, .h = 1.48, .sides = 14 } }, .pos = .{ -0.38, 0.94, 0.02 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.135, .rings = 7, .sectors = 12 } }, .pos = .{ -0.38, 1.68, 0.02 }, .material = .accent_orange },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.135, .h = 1.48, .sides = 14 } }, .pos = .{ 0.02, 0.94, 0.02 }, .material = .accent_teal },
+                        .{ .shape = .{ .sphere = .{ .r = 0.135, .rings = 7, .sectors = 12 } }, .pos = .{ 0.02, 1.68, 0.02 }, .material = .accent_teal },
+                        // Gunmetal tank clamp straps + brass crossover pipe
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.78, 0.06, 0.32 }, .bevel = 0.008 } }, .pos = .{ -0.18, 0.72, 0.02 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.78, 0.06, 0.32 }, .bevel = 0.008 } }, .pos = .{ -0.18, 1.32, 0.02 }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.022, .h = 0.92, .sides = 10 } }, .pos = .{ 0.02, 1.92, 0.02 }, .rot = .{ 0, 0, 90 }, .material = .brass },
+
+                        // Tactile Manual Pressure Equalizer Handwheel (spins 270 deg on use!) + Gauge Readout
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 0.88, 0.18 }, .bevel = 0.012 } }, .pos = .{ 0.44, 1.18, -0.02 }, .material = .retro_putty },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.024, .h = 0.14, .sides = 10 } }, .pos = .{ 0.44, 1.02, 0.11 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        .{
+                            .name = "manifold_valve_wheel",
+                            .pos = .{ 0.44, 1.02, 0.17 },
+                            .rot = .{ 0, 0, "wheel_deg" },
+                            .children = .{
+                                .{ .shape = .{ .torus = .{ .major = 0.125, .minor = 0.018, .sides = 16, .tube_sides = 8 } }, .material = .accent_orange },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.24, .sides = 8 } }, .material = .brass },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.24, .sides = 8 } }, .rot = .{ 0, 0, 90 }, .material = .brass },
+                            },
+                        },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.24, 0.03 }, .bevel = 0.006 } }, .pos = .{ 0.44, 1.42, 0.08 }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ 0.44, 1.42, 0.098 },
+                            .screen = .{
+                                .size = .{ 0.28, 0.20 },
+                                .theme = .amber,
+                                .mode = .radar,
+                                .font_scale = 0.88,
+                                .title = "ATMOS // dP +2.9",
+                                .lines = .{ "98.4 kPa", "TURN WHEEL" },
+                                .states = .{
+                                    .{
+                                        .when = "atmos_equalized",
+                                        .theme = .green,
+                                        .title = "ATMOS // LOCKED",
+                                        .lines = .{ "101.3 kPa", "dP 0.00 OK" },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+
+                // D) Port South Bay (x = -2.68, z = +2.10): Cozy Crew Standby Bench, Sconce & Planter
+                .{
+                    .name = "port_standby_alcove",
+                    .pos = .{ 0.0, 0.0, 2.10 },
+                    .children = .{
+                        // Warm ochre acoustic wall panel + cream wainscoting + amber sconce
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.88, 1.62 }, .bevel = 0.010 } }, .pos = .{ -3.14, 1.54, 0.0 }, .material = .acoustic_ochre },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.030, 0.92, 1.76 }, .bevel = 0.008 } }, .pos = .{ -3.15, 0.50, 0.0 }, .material = .hull_cream },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.015, .h = 1.68, .sides = 10 } }, .pos = .{ -3.06, 0.98, 0.0 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.28, 0.14 }, .bevel = 0.010 } }, .pos = .{ -3.13, 2.22, 0.0 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.045, 0.20, 0.09 }, .bevel = 0.006 } }, .pos = .{ -3.095, 2.22, 0.0 }, .material = .strip_amber },
+
+                        // Walnut & cognac-leather crew transit bench
+                        .{
+                            .pos = .{ -2.72, 0.0, 0.12 },
+                            .shadow = .{ .size = .{ 0.26, 0.68 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.48 },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.042, 1.24 }, .bevel = 0.008 } }, .pos = .{ 0, 0.40, 0 }, .material = .walnut },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.40, 0.075, 1.18 }, .bevel = 0.020 } }, .pos = .{ 0.01, 0.455, 0 }, .material = .cognac_leather },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.38, 0.28 }, .bevel = 0.008 } }, .pos = .{ 0, 0.19, -0.44 }, .material = .gunmetal },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.38, 0.28 }, .bevel = 0.008 } }, .pos = .{ 0, 0.19, 0.44 }, .material = .gunmetal },
+                            },
+                        },
+
+                        // Putty & terracotta planter beside bench (signature DEEP-89 greenery)
+                        .{
+                            .pos = .{ -2.74, 0.0, -0.72 },
+                            .shadow = .{ .size = .{ 0.20, 0.20 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.46 },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.38, 0.30 }, .bevel = 0.012 } }, .pos = .{ 0, 0.19, 0 }, .material = .retro_putty },
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.04, 0.24 }, .bevel = 0.004 } }, .pos = .{ 0, 0.37, 0 }, .material = .terracotta },
+                                .{ .shape = .{ .sphere = .{ .radii = .{ 0.105, 0.125, 0.105 }, .rings = 7, .sectors = 12 } }, .pos = .{ 0.0, 0.48, 0.0 }, .material = .plant_green },
+                                .{ .shape = .{ .sphere = .{ .radii = .{ 0.075, 0.095, 0.075 }, .rings = 6, .sectors = 10 } }, .pos = .{ 0.045, 0.52, 0.035 }, .material = .plant_green },
+                                .{ .shape = .{ .sphere = .{ .radii = .{ 0.070, 0.090, 0.075 }, .rings = 6, .sectors = 10 } }, .pos = .{ -0.045, 0.50, -0.035 }, .material = .plant_green },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

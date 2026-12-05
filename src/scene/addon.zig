@@ -31,7 +31,7 @@ pub const Phase = enum { read, parse, compile, travel };
 /// Seconds a rejection / "you are here" acknowledgement stays lit.
 const FLASH_SEC: f32 = 2.2;
 /// Walkable rectangles a single link can contribute from its linked scene.
-const MAX_SCENE_WALK: usize = 6;
+const MAX_SCENE_WALK: usize = 8;
 /// Doors must be at least this open before a stitched scene's floor becomes walkable.
 const DOORS_WALKABLE: f32 = 0.82;
 
@@ -47,6 +47,8 @@ pub const Link = struct {
     world: m.Mat4,
     resident: bool,
     min_load_sec: f32,
+    /// State var that closes the approach lane while >= 0.5 (empty = never).
+    closed_var: []u8,
     /// Walkable floor opened by this link, in the primary frame (approach lane + linked scene bounds).
     approach: ?model.WalkRect = null,
     /// Linked scene's own walkable floor (`camera.bounds` + `.walkable`) in the primary frame.
@@ -75,6 +77,7 @@ pub const Link = struct {
         gpa.free(self.name);
         gpa.free(self.label);
         gpa.free(self.path);
+        gpa.free(self.closed_var);
         self.* = undefined;
     }
 };
@@ -140,6 +143,7 @@ pub fn assemble(
 
     var mats: std.ArrayList(model.Material) = .empty;
     var vars: std.ArrayList(model.VarDef) = .empty;
+    var sims: std.ArrayList(model.SimVar) = .empty;
     var lights: std.ArrayList(model.PointLight) = .empty;
     var controls: std.ArrayList(model.ControlDef) = .empty;
     var computers: std.ArrayList(model.ComputerDef) = .empty;
@@ -153,6 +157,7 @@ pub fn assemble(
 
     try mats.appendSlice(a, base_scene.materials);
     try vars.appendSlice(a, base_scene.vars);
+    try sims.appendSlice(a, base_scene.sims);
     try lights.appendSlice(a, base_scene.lights);
     try controls.appendSlice(a, base_scene.controls);
     try computers.appendSlice(a, base_scene.computers);
@@ -216,6 +221,7 @@ pub fn assemble(
             }
             if (!dup) try vars.append(a, vd);
         }
+        try sims.appendSlice(a, part.scene.sims);
         for (part.scene.lights) |lt| {
             var nl = lt;
             switch (lt.pos) {
@@ -224,7 +230,11 @@ pub fn assemble(
             }
             try lights.append(a, nl);
         }
-        for (part.scene.controls) |ct| try controls.append(a, transformControl(part.world, ct));
+        for (part.scene.controls) |ct| {
+            var placed = transformControl(part.world, ct);
+            if (placed.scope.len == 0) placed.scope = try a.dupe(u8, part.name);
+            try controls.append(a, placed);
+        }
         try computers.appendSlice(a, part.scene.computers);
     }
 
@@ -254,9 +264,13 @@ pub fn assemble(
             .controls = controls.items,
             .computers = computers.items,
             .protocol = base_scene.protocol,
+            .walkable = base_scene.walkable,
             .addons = base_scene.addons,
+            .remotes = base_scene.remotes,
+            .tile_grid = base_scene.tile_grid,
             .glances = base_scene.glances,
             .vars = vars.items,
+            .sims = sims.items,
             .environment = base_scene.environment,
             .materials = mats.items,
             .lights = lights.items,
@@ -302,6 +316,8 @@ pub const LinkSet = struct {
     links: std.ArrayList(Link) = .empty,
     composite: ?Composite = null,
     seq: u32 = 0,
+    /// Set when a ready link was dropped; `step` rebuilds once base scene is known.
+    dirty: bool = false,
 
     pub fn init(gpa: Allocator) LinkSet {
         return .{ .gpa = gpa };
@@ -352,6 +368,8 @@ pub const LinkSet = struct {
         state: *state_mod.StateStore,
     ) void {
         self.dropAll();
+        // Runtime-only state (link flags, session-only toggles like a locked door) belongs to the old scene.
+        state.dropEphemeral();
         self.register(io, scene, scene_path, null, m.Mat4.identity, state);
     }
 
@@ -366,6 +384,20 @@ pub const LinkSet = struct {
     ) void {
         for (scene.addons) |al| {
             if (self.find(al.name) != null) continue;
+            self.registerOne(io, al, scene_path, parent, parent_world, state) catch {};
+            if (al.auto) _ = self.summon(al.name, state);
+        }
+        // Distant remotes register as non-walkable links (no approach) and are auto-summoned by App.
+        for (scene.remotes) |rem| {
+            if (self.find(rem.name) != null) continue;
+            const al = model.AddonLink{
+                .name = rem.name,
+                .label = if (rem.label.len > 0) rem.label else rem.name,
+                .scene = rem.scene,
+                .pos = rem.pos,
+                .rot = rem.rot,
+                .min_load_sec = rem.min_load_sec,
+            };
             self.registerOne(io, al, scene_path, parent, parent_world, state) catch {};
         }
     }
@@ -390,6 +422,8 @@ pub const LinkSet = struct {
         errdefer self.gpa.free(name);
         const label = try self.gpa.dupe(u8, al.label);
         errdefer self.gpa.free(label);
+        const closed_var = try self.gpa.dupe(u8, al.closed_var);
+        errdefer self.gpa.free(closed_var);
 
         var link = Link{
             .name = name,
@@ -401,6 +435,7 @@ pub const LinkSet = struct {
             .world = world,
             .resident = al.resident,
             .min_load_sec = al.min_load_sec,
+            .closed_var = closed_var,
             .offline = !al.resident and !fileExists(io, path),
         };
         // `.approach` is authored in the declaring scene's frame.
@@ -408,6 +443,41 @@ pub const LinkSet = struct {
         if (al.resident) link.stage = .ready;
         try self.links.append(self.gpa, link);
         self.publish(state, self.links.items.len - 1);
+    }
+
+    /// Register an add-on declared at runtime (city tiles, etc.).
+    pub fn registerExternal(
+        self: *LinkSet,
+        io: Io,
+        al: model.AddonLink,
+        scene_path: ?[]const u8,
+        state: *state_mod.StateStore,
+    ) !void {
+        if (self.find(al.name) != null) return;
+        try self.registerOne(io, al, scene_path, null, m.Mat4.identity, state);
+    }
+
+    /// Unload a previously ready/loading link and rebuild the composite if needed.
+    pub fn dropLink(self: *LinkSet, name: []const u8, state: *state_mod.StateStore) void {
+        const i = self.find(name) orelse return;
+        const l = &self.links.items[i];
+        const was_ready = l.stage == .ready and !l.resident;
+        if (l.compiled) |*c| c.deinit();
+        l.compiled = null;
+        if (l.scene) |*s| s.deinit();
+        l.scene = null;
+        if (l.source) |s| self.gpa.free(s);
+        l.source = null;
+        l.stage = .idle;
+        l.phase = .read;
+        l.progress = 0;
+        l.scene_walk_n = 0;
+        l.approach = null;
+        self.publish(state, i);
+        if (was_ready) {
+            self.dirty = true;
+            self.seq += 1;
+        }
     }
 
     /// Start the load stage for `name` (or acknowledge / reject it).
@@ -484,7 +554,8 @@ pub const LinkSet = struct {
             if (changed) self.publish(state, i);
         }
 
-        if (any_ready) {
+        if (any_ready or self.dirty) {
+            self.dirty = false;
             if (self.rebuild(base_scene, base_comp)) {
                 res.stitched = true;
                 for (self.links.items) |*l| {
@@ -606,15 +677,54 @@ pub const LinkSet = struct {
     }
 
     fn registerNested(self: *LinkSet, io: Io, seq_before: u32, state: *state_mod.StateStore) void {
-        var i: usize = 0;
-        // `register` appends to `links`, so never hold element pointers across it.
-        while (i < self.links.items.len) : (i += 1) {
-            const l = &self.links.items[i];
+        // Snapshot borrowable slices BEFORE any append: `register`/`registerOne` may grow
+        // `links` and move Link values (invalidating pointers into them). Addon/remote
+        // slices live in the scene arena and stay valid across that move.
+        const Job = struct {
+            parent: usize,
+            world: m.Mat4,
+            path: []u8,
+            addons: []const model.AddonLink,
+            remotes: []const model.RemoteDef,
+        };
+        var jobs: std.ArrayList(Job) = .empty;
+        defer {
+            for (jobs.items) |j| self.gpa.free(j.path);
+            jobs.deinit(self.gpa);
+        }
+        for (self.links.items, 0..) |*l, i| {
             if (l.stage != .ready or l.resident or l.scene == null or l.stitch_seq <= seq_before) continue;
-            const sc_ptr: *const model.Scene = &l.scene.?;
+            const sc = &l.scene.?;
             const path = self.gpa.dupe(u8, l.path) catch continue;
-            defer self.gpa.free(path);
-            self.register(io, sc_ptr, path, i, l.world, state);
+            jobs.append(self.gpa, .{
+                .parent = i,
+                .world = l.world,
+                .path = path,
+                .addons = sc.addons,
+                .remotes = sc.remotes,
+            }) catch {
+                self.gpa.free(path);
+                continue;
+            };
+        }
+        for (jobs.items) |j| {
+            for (j.addons) |al| {
+                if (self.find(al.name) != null) continue;
+                self.registerOne(io, al, j.path, j.parent, j.world, state) catch {};
+                if (al.auto) _ = self.summon(al.name, state);
+            }
+            for (j.remotes) |rem| {
+                if (self.find(rem.name) != null) continue;
+                const al = model.AddonLink{
+                    .name = rem.name,
+                    .label = if (rem.label.len > 0) rem.label else rem.name,
+                    .scene = rem.scene,
+                    .pos = rem.pos,
+                    .rot = rem.rot,
+                    .min_load_sec = rem.min_load_sec,
+                };
+                self.registerOne(io, al, j.path, j.parent, j.world, state) catch {};
+            }
         }
     }
 
@@ -632,6 +742,12 @@ pub const LinkSet = struct {
                 return ctx.links.items[a].stitch_seq < ctx.links.items[b].stitch_seq;
             }
         }.lessThan);
+
+        if (order.items.len == 0) {
+            if (self.composite) |*old| old.deinit();
+            self.composite = null;
+            return true;
+        }
 
         var parts = self.gpa.alloc(Part, order.items.len) catch return false;
         defer self.gpa.free(parts);
@@ -661,6 +777,32 @@ pub const LinkSet = struct {
         return true;
     }
 
+    /// Innermost stitched interior containing this floor point, or the host (`""`).
+    /// The skiff cockpit is only the active scope while boarded — you enter it by sitting, not by standing in the hull.
+    pub fn scopeAt(self: *const LinkSet, x: f32, z: f32, boarded: bool) []const u8 {
+        // Only scenes that actually mount a cockpit treat "boarded" as that cabin.
+        // Open space keeps the host scope so hailing and landing stay reachable.
+        if (boarded and self.find("skiff_cockpit") != null) return "skiff_cockpit";
+        var best_name: []const u8 = "";
+        var best_area: f32 = 1e18;
+        for (self.links.items) |*l| {
+            if (l.stage != .ready or l.resident) continue;
+            if (std.mem.eql(u8, l.name, "skiff_cockpit")) continue;
+            var area: f32 = 0;
+            var inside = false;
+            for (l.scene_walk[0..l.scene_walk_n]) |r| {
+                if (x < r.min_x or x > r.max_x or z < r.min_z or z > r.max_z) continue;
+                inside = true;
+                area = @max(area, @abs(r.max_x - r.min_x) * @abs(r.max_z - r.min_z));
+            }
+            if (inside and area < best_area and area > 0.05) {
+                best_area = area;
+                best_name = l.name;
+            }
+        }
+        return best_name;
+    }
+
     /// Walkable rectangles opened by stitched links whose doors are open (primary frame).
     pub fn walkRects(self: *const LinkSet, state: *const state_mod.StateStore, out: []cam_mod.WalkBounds) usize {
         var n: usize = 0;
@@ -669,7 +811,10 @@ pub const LinkSet = struct {
             var key_buf: [128]u8 = undefined;
             const key = std.fmt.bufPrint(&key_buf, "{s}_doors", .{l.name}) catch continue;
             if ((state.lookupSmooth(key) orelse 0.0) < DOORS_WALKABLE) continue;
-            if (l.approach) |r| n = pushRect(out, n, r);
+            const lane_closed = l.closed_var.len > 0 and state.get(l.closed_var) >= 0.5;
+            if (l.approach) |r| {
+                if (!lane_closed) n = pushRect(out, n, r);
+            }
             for (l.scene_walk[0..l.scene_walk_n]) |r| n = pushRect(out, n, r);
         }
         return n;
@@ -768,6 +913,7 @@ const test_car_src: [:0]const u8 =
     \\        .glow = .{ .albedo = .{ 1, 1, 1 }, .emission = .{ 1, 1, 1 } },
     \\    },
     \\    .vars = .{ .pulse = 0.25, .car_doors = 1.0 },
+    \\    .sims = .{ .{ .name = "car_level", .active_when = "pulse", .rate = 0.1, .max = 1.0 } },
     \\    .lights = .{ .{ .name = "car_light", .pos = .{ 0, 2, -1 } } },
     \\    .controls = .{ .{ .name = "deck_btn", .label = "Deck", .addon = .deck_a, .pos = .{ 0, 1, -1 }, .normal = .{ 0, 0, 1 } } },
     \\    .nodes = .{
@@ -861,6 +1007,10 @@ test "assemble stitches a mounted add-on: rebased ids, merged materials, transfo
     try std.testing.expectEqual(@as(usize, 2), comp.scene.vars.len);
     try std.testing.expectEqualStrings("pulse", comp.scene.vars[0].name);
     try std.testing.expectEqualStrings("car_doors", comp.scene.vars[1].name);
+
+    // Runtime sims ride along with the part scene.
+    try std.testing.expectEqual(@as(usize, 1), comp.scene.sims.len);
+    try std.testing.expectEqualStrings("car_level", comp.scene.sims[0].name);
 
     // The composite evaluates like any scene.
     var frame = eval.FrameState.init(gpa);

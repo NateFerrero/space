@@ -115,6 +115,15 @@ pub fn projectControl(
     };
 }
 
+/// When set, only controls whose `.scope` equals this string are drawn or triggered.
+/// `null` disables the filter (tools and tests). `""` is the host scene.
+pub var active_scope: ?[]const u8 = null;
+
+fn inActiveScope(ctrl: *const model.ControlDef) bool {
+    const scope = active_scope orelse return true;
+    return std.mem.eql(u8, ctrl.scope, scope);
+}
+
 pub fn findHoveredControl(
     controls: []const model.ControlDef,
     cam: CameraBasis,
@@ -127,7 +136,7 @@ pub fn findHoveredControl(
     var best_idx: ?usize = null;
     var best_dist: f32 = 1e9;
     for (controls, 0..) |*ctrl, idx| {
-        if (!isControlInteractive(ctrl)) continue;
+        if (!isControlInteractive(ctrl) or !inActiveScope(ctrl)) continue;
         if (projectControl(ctrl, idx, cam, logical_w, logical_h, theme_scale, probe_x, probe_y)) |pc| {
             if (pc.hovered and pc.distance < best_dist) {
                 best_dist = pc.distance;
@@ -176,7 +185,7 @@ pub fn drawFloatingControlsEx(
     const pulse = 0.5 + 0.5 * @sin(anim_time * 3.4);
 
     for (controls, 0..) |*ctrl, idx| {
-        if (!isControlInteractive(ctrl)) continue;
+        if (!isControlInteractive(ctrl) or !inActiveScope(ctrl)) continue;
         const pc = projectControl(
             ctrl,
             idx,
@@ -198,7 +207,8 @@ pub fn drawFloatingControlsEx(
         const sv = summonView(ctrl, state_opt);
         const is_done = if (state_opt) |st|
             ((ctrl.kind == .action and ctrl.set_var.len > 0 and ctrl.toggle_var.len == 0 and st.get(ctrl.set_var) >= 0.5) or
-                (ctrl.kind == .summon and sv.ready and !sv.rejected))
+                (ctrl.kind == .summon and sv.ready and !sv.rejected and
+                    (ctrl.set_var.len == 0 or st.getOrDefault(ctrl.set_var, 0.0) == ctrl.set_value)))
         else
             false;
 
@@ -462,6 +472,7 @@ pub const StepOutcome = enum {
 
 pub const SceneTransition = struct {
     pub const OUT_DURATION: f32 = 0.62;
+    pub const PLASMA_OUT_DURATION: f32 = 1.35;
     pub const LOAD_DURATION: f32 = 0.42;
     pub const IN_DURATION: f32 = 0.54;
 
@@ -478,6 +489,8 @@ pub const SceneTransition = struct {
 
     depart_start_pose: Pose,
     depart_door_pose: Pose,
+    /// Optional mid waypoint for plasma-skin pierce (skiff entry corridor).
+    pierce_mid_pose: ?Pose = null,
     arrival_start_pose: Pose = .{},
     arrival_end_pose: Pose = .{},
 
@@ -485,6 +498,10 @@ pub const SceneTransition = struct {
     scene_swapped: bool = false,
     cache_hit: bool = false,
     cached_count: usize = 0,
+
+    fn outDuration(self: *const SceneTransition) f32 {
+        return if (self.pierce_mid_pose != null) PLASMA_OUT_DURATION else OUT_DURATION;
+    }
 
     pub fn start(
         gpa: Allocator,
@@ -510,7 +527,10 @@ pub const SceneTransition = struct {
         const sub = try gpa.dupe(u8, sub_src);
         errdefer gpa.free(sub);
 
-        const door_pose = if (ctrl.has_cutscene_cam)
+        // Hangar egress keeps the eye in the cockpit; the next scene continues the flight.
+        const door_pose = if (std.mem.indexOf(u8, ttl_src, "HANGAR EGRESS") != null)
+            current_pose
+        else if (ctrl.has_cutscene_cam)
             Pose.fromLookAt(ctrl.cutscene_cam_pos, ctrl.cutscene_cam_target, ctrl.cutscene_fov_deg)
         else blk: {
             const n = if (ctrl.normal.lenSq() > 0.01)
@@ -521,6 +541,15 @@ pub const SceneTransition = struct {
             break :blk Pose.fromLookAt(eye, ctrl.pos, ctrl.cutscene_fov_deg);
         };
 
+        // Plasma-skin pierce: hold a mid waypoint that punches through the shield with a FOV kick.
+        const pierce_mid: ?Pose = if (std.mem.indexOf(u8, ttl_src, "PLASMA") != null) blk: {
+            const mid_eye = current_pose.pos.lerp(door_pose.pos, 0.58);
+            const mid_tgt = current_pose.target.lerp(door_pose.target, 0.72);
+            var mid = Pose.fromLookAt(mid_eye, mid_tgt, @min(door_pose.fov_deg, 34.0));
+            mid.fov_deg = 32.0;
+            break :blk mid;
+        } else null;
+
         return .{
             .gpa = gpa,
             .target_path = tp,
@@ -530,6 +559,7 @@ pub const SceneTransition = struct {
             .target_basename = std.fs.path.basename(tp),
             .depart_start_pose = current_pose,
             .depart_door_pose = door_pose,
+            .pierce_mid_pose = pierce_mid,
         };
     }
 
@@ -592,13 +622,30 @@ pub const SceneTransition = struct {
 
         switch (self.phase) {
             .cutscene_out => {
-                const u = m.clamp(self.phase_time / OUT_DURATION, 0.0, 1.0);
-                const cam_t = m.smoothstep(0.0, 0.78, u);
-                camera.cur_pose = Pose.lerp(self.depart_start_pose, self.depart_door_pose, cam_t);
-                camera.goal_pose = camera.cur_pose;
-                out_scene_brightness.* = m.lerp(1.0, 0.06, m.smoothstep(0.32, 1.0, u));
+                const dur = self.outDuration();
+                const u = m.clamp(self.phase_time / dur, 0.0, 1.0);
+                if (self.pierce_mid_pose) |mid| {
+                    // Approach → skin contact → punch through corridor
+                    if (u < 0.42) {
+                        const t = m.smoothstep(0.0, 1.0, u / 0.42);
+                        camera.cur_pose = Pose.lerp(self.depart_start_pose, mid, t);
+                    } else {
+                        const t = m.smoothstep(0.0, 1.0, (u - 0.42) / 0.58);
+                        camera.cur_pose = Pose.lerp(mid, self.depart_door_pose, t);
+                    }
+                    camera.goal_pose = camera.cur_pose;
+                    // Cyan plasma flash at the pierce, then dive to black
+                    const flash = m.smoothstep(0.36, 0.48, u) * (1.0 - m.smoothstep(0.52, 0.72, u));
+                    const dim = m.lerp(1.0, 0.05, m.smoothstep(0.55, 1.0, u));
+                    out_scene_brightness.* = dim + flash * 1.55;
+                } else {
+                    const cam_t = m.smoothstep(0.0, 0.78, u);
+                    camera.cur_pose = Pose.lerp(self.depart_start_pose, self.depart_door_pose, cam_t);
+                    camera.goal_pose = camera.cur_pose;
+                    out_scene_brightness.* = m.lerp(1.0, 0.06, m.smoothstep(0.32, 1.0, u));
+                }
 
-                if (self.phase_time >= OUT_DURATION) {
+                if (self.phase_time >= dur) {
                     self.phase = .loading;
                     self.phase_time = 0.0;
                     self.loading_frame_rendered = false;
@@ -644,7 +691,7 @@ pub const SceneTransition = struct {
 
     pub fn overallProgress(self: *const SceneTransition) f32 {
         return switch (self.phase) {
-            .cutscene_out => 0.36 * m.clamp(self.phase_time / OUT_DURATION, 0.0, 1.0),
+            .cutscene_out => 0.36 * m.clamp(self.phase_time / self.outDuration(), 0.0, 1.0),
             .loading => 0.36 + 0.34 * m.clamp(self.phase_time / LOAD_DURATION, 0.0, 1.0),
             .cutscene_in => 0.70 + 0.30 * m.clamp(self.phase_time / IN_DURATION, 0.0, 1.0),
         };
@@ -654,15 +701,27 @@ pub const SceneTransition = struct {
         const vw = ui.viewport_w;
         const vh = ui.viewport_h;
 
+        const out_u = self.phase_time / self.outDuration();
         const veil_alpha: f32 = switch (self.phase) {
-            .cutscene_out => m.smoothstep(0.38, 1.0, self.phase_time / OUT_DURATION) * 0.94,
+            .cutscene_out => blk: {
+                if (self.pierce_mid_pose != null) {
+                    // Thin cyan wash at the pierce, then opaque veil
+                    const pierce = m.smoothstep(0.40, 0.55, out_u) * (1.0 - m.smoothstep(0.58, 0.78, out_u));
+                    break :blk m.smoothstep(0.55, 1.0, out_u) * 0.94 + pierce * 0.22;
+                }
+                break :blk m.smoothstep(0.38, 1.0, out_u) * 0.94;
+            },
             .loading => 0.94,
             .cutscene_in => (1.0 - m.smoothstep(0.0, 0.52, self.phase_time / IN_DURATION)) * 0.94,
         };
         if (veil_alpha > 0.01) {
+            const veil_col = if (self.pierce_mid_pose != null and self.phase == .cutscene_out and out_u < 0.72)
+                m.Vec4.init(0.08, 0.32, 0.48, veil_alpha)
+            else
+                m.Vec4.init(0.035, 0.042, 0.058, veil_alpha);
             ui.dl.roundedRect(
                 .{ .x = 0, .y = 0, .w = vw, .h = vh },
-                m.Vec4.init(0.035, 0.042, 0.058, veil_alpha),
+                veil_col,
                 0,
                 m.Vec4{},
                 0,
@@ -672,7 +731,7 @@ pub const SceneTransition = struct {
 
         // Cinematic widescreen letterbox bars (slide in on pause/cutscene, retract on arrival)
         const bar_factor: f32 = switch (self.phase) {
-            .cutscene_out => m.smoothstep(0.0, 0.45, self.phase_time / OUT_DURATION),
+            .cutscene_out => m.smoothstep(0.0, 0.45, out_u),
             .loading => 1.0,
             .cutscene_in => 1.0 - m.smoothstep(0.42, 1.0, self.phase_time / IN_DURATION),
         };
@@ -690,7 +749,7 @@ pub const SceneTransition = struct {
             if (bar_factor > 0.65) {
                 const txt_a = m.smoothstep(0.65, 1.0, bar_factor);
                 const top_tag = switch (self.phase) {
-                    .cutscene_out => "PAUSED // BULKHEAD CUTSCENE",
+                    .cutscene_out => if (self.pierce_mid_pose != null) "PLASMA SKIN // PIERCING" else "PAUSED // BULKHEAD CUTSCENE",
                     .loading => "PAUSED // LOADING WORKSPACE",
                     .cutscene_in => "TRANSIT COMPLETE // ENTERING",
                 };
@@ -702,7 +761,7 @@ pub const SceneTransition = struct {
 
         // Fixed Transition Schematic & Loading Card
         const card_alpha: f32 = switch (self.phase) {
-            .cutscene_out => m.smoothstep(0.18, 0.72, self.phase_time / OUT_DURATION),
+            .cutscene_out => m.smoothstep(0.18, 0.72, out_u),
             .loading => 1.0,
             .cutscene_in => 1.0 - m.smoothstep(0.05, 0.62, self.phase_time / IN_DURATION),
         };

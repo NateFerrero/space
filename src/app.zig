@@ -27,8 +27,35 @@ const tablet_mod = @import("tablet/tablet.zig");
 const Tablet = tablet_mod.Tablet;
 const protocol_mod = @import("protocol.zig");
 const addon_mod = @import("scene/addon.zig");
+const remote_mod = @import("scene/remote.zig");
+const tiles_mod = @import("scene/tiles.zig");
+const vehicle_mod = @import("vehicle.zig");
+const bank_mod = @import("bank.zig");
+const avatar_mod = @import("avatar.zig");
 const cam_mod = @import("camera.zig");
 const save_mod = @import("save.zig");
+
+fn transformDir(mat: m.Mat4, v: m.Vec3) m.Vec3 {
+    const r = mat.mulVec4(m.Vec4.fromVec3(v, 0));
+    return m.Vec3.init(r.x, r.y, r.z);
+}
+
+fn transformQuad(q: eval.WorldQuad, mount: m.Mat4) eval.WorldQuad {
+    var out = q;
+    const c = mount.transformPoint(m.Vec3.init(q.center_kind.x, q.center_kind.y, q.center_kind.z));
+    out.center_kind.x = c.x;
+    out.center_kind.y = c.y;
+    out.center_kind.z = c.z;
+    const u = transformDir(mount, m.Vec3.init(q.axis_u.x, q.axis_u.y, q.axis_u.z));
+    const v = transformDir(mount, m.Vec3.init(q.axis_v.x, q.axis_v.y, q.axis_v.z));
+    out.axis_u.x = u.x;
+    out.axis_u.y = u.y;
+    out.axis_u.z = u.z;
+    out.axis_v.x = v.x;
+    out.axis_v.y = v.y;
+    out.axis_v.z = v.z;
+    return out;
+}
 
 const fallback_dfs: [:0]const u8 =
     \\.{
@@ -72,6 +99,23 @@ pub const App = struct {
     scene_cache: SceneCache,
     /// Add-on links of the active scene (lift car, deck lobbies, ...): summoned, loaded, stitched on demand.
     links: addon_mod.LinkSet,
+    tiles: tiles_mod.TileStreamer,
+    settings: avatar_mod.Settings = .{},
+    settings_page: bool = false,
+    avatar_ready: bool = false,
+    cockpit_ready: bool = false,
+    /// Compiled skiff cabin, drawn around the pilot once they fly clear of the berth.
+    pit_scene: ?model.Scene = null,
+    pit_compiled: ?eval.CompiledWorkspace = null,
+    pit_frame: eval.FrameState = undefined,
+    pit_ready: bool = false,
+    /// True once the exterior is open and the pilot is flying the skiff.
+    egress_flight: bool = false,
+    /// Edge-detect boarding so we snap into / out of the cockpit seat once.
+    prev_boarded: bool = false,
+    bank_session: bank_mod.Session = .{},
+    /// Accumulated in-game hours for Quincy's 10.7h orbit.
+    world_time_h: f32 = 0.0,
     current_source_hash: u64 = 0,
     transition: ?SceneTransition = null,
     hovered_control_idx: ?usize = null,
@@ -130,6 +174,8 @@ pub const App = struct {
     key_up: bool = false,
     key_down: bool = false,
     key_shift: bool = false,
+    key_space: bool = false,
+    jump_pressed: bool = false,
 
     pub fn init(gpa: Allocator, io: Io, initial_scene_opt: ?[]const u8) !App {
         return initWithSave(gpa, io, initial_scene_opt, null);
@@ -146,9 +192,11 @@ pub const App = struct {
             .ui = UiCtx.init(gpa),
             .tablet = tab,
             .frame_state = eval.FrameState.init(gpa),
+            .pit_frame = eval.FrameState.init(gpa),
             .state = protocol_mod.StateStore.init(gpa),
             .scene_cache = SceneCache.init(gpa, 1, 8 * 1024 * 1024),
             .links = addon_mod.LinkSet.init(gpa),
+            .tiles = tiles_mod.TileStreamer.init(gpa),
         };
         errdefer app.deinit();
 
@@ -162,6 +210,9 @@ pub const App = struct {
                 break :blk false;
             };
         }
+        vehicle_mod.seedEconomy(&app.state);
+        bank_mod.seedDefaults(&app.state);
+        app.loadSettingsFromState();
         app.scanWorkspaces();
         return app;
     }
@@ -190,6 +241,9 @@ pub const App = struct {
         self.links.deinit();
         if (self.compiled) |*c| c.deinit();
         if (self.scene) |*s| s.deinit();
+        if (self.pit_compiled) |*c| c.deinit();
+        if (self.pit_scene) |*s| s.deinit();
+        self.pit_frame.deinit();
         self.frame_state.deinit();
         self.state.deinit();
         for (self.discovered_workspaces.items) |p| self.gpa.free(p);
@@ -275,6 +329,25 @@ pub const App = struct {
                 std.debug.print("space: failed to initialize sokol_gfx 3D renderer\n", .{});
                 return;
             }
+            if (avatar_mod.buildMesh(self.gpa)) |mesh| {
+                defer {
+                    self.gpa.free(mesh.verts);
+                    self.gpa.free(mesh.indices);
+                }
+                self.avatar_ready = self.renderer.uploadAvatarMesh(mesh.verts, mesh.indices);
+            } else |_| {
+                self.avatar_ready = false;
+            }
+            if (avatar_mod.buildCockpit(self.gpa)) |mesh| {
+                defer {
+                    self.gpa.free(mesh.verts);
+                    self.gpa.free(mesh.indices);
+                }
+                self.cockpit_ready = self.renderer.uploadCockpitMesh(mesh.verts, mesh.indices);
+            } else |_| {
+                self.cockpit_ready = false;
+            }
+            self.loadPitCabin();
         }
         self.ui.theme = Theme.fromHostStyle(self.host_style, 1.0);
 
@@ -505,11 +578,317 @@ pub const App = struct {
 
         // Add-on links belong to the scene that declared them: forget the old ones, register the new ones.
         self.links.reset(self.io, &self.scene.?, self.current_path, &self.state);
+        self.tiles.reset();
+        vehicle_mod.seedEconomy(&self.state);
+        bank_mod.seedDefaults(&self.state);
+        // Auto-summon distant remotes + space med LOD declared as remotes/addons with auto intent.
+        for (self.scene.?.remotes) |rem| {
+            if (rem.auto) _ = self.links.summon(rem.name, &self.state);
+        }
+        // Auto-summon quincy med LOD when entering open space.
+        if (self.scene.?.findAddon("quincy_med") != null) {
+            _ = self.links.summon("quincy_med", &self.state);
+        }
         self.applyWalkBounds();
 
         self.clearError();
         self.updateWindowTitle();
         return true;
+    }
+
+    fn loadSettingsFromState(self: *App) void {
+        const view = self.state.getOrDefault("settings_third_person", 0.0);
+        self.settings.view = if (view >= 0.5) .third_person else .first_person;
+        self.settings.mouse_sens = m.clamp(self.state.getOrDefault("settings_mouse_sens", 1.0), 0.25, 3.0);
+        self.settings.invert_y = self.state.getOrDefault("settings_invert_y", 0.0) >= 0.5;
+        self.settings.fov_deg = m.clamp(self.state.getOrDefault("settings_fov", 58.0), 40.0, 85.0);
+    }
+
+    fn persistSettings(self: *App) void {
+        self.state.setEx("settings_third_person", if (self.settings.view == .third_person) 1.0 else 0.0, true) catch {};
+        self.state.setEx("settings_mouse_sens", self.settings.mouse_sens, true) catch {};
+        self.state.setEx("settings_invert_y", if (self.settings.invert_y) 1.0 else 0.0, true) catch {};
+        self.state.setEx("settings_fov", self.settings.fov_deg, true) catch {};
+    }
+
+    fn processFuelCommerce(self: *App) void {
+        if (self.state.get("fuel_buy_25") >= 0.5) {
+            self.state.setEx("fuel_buy_25", 0.0, true) catch {};
+            if (vehicle_mod.buyFuelPack(&self.state, 0.25, 35.0)) {
+                bank_mod.appendTxn(&self.state, .fuel_25, -35.0);
+                self.persistSave();
+                self.showToast("Purchased 25% fuel (−35 cr)");
+            } else {
+                self.showToast("Not enough credits for 25% pack");
+            }
+        }
+        if (self.state.get("fuel_buy_50") >= 0.5) {
+            self.state.setEx("fuel_buy_50", 0.0, true) catch {};
+            if (vehicle_mod.buyFuelPack(&self.state, 0.50, 60.0)) {
+                bank_mod.appendTxn(&self.state, .fuel_50, -60.0);
+                self.persistSave();
+                self.showToast("Purchased 50% fuel (−60 cr)");
+            } else {
+                self.showToast("Not enough credits for 50% pack");
+            }
+        }
+        if (self.state.get("fuel_tow") >= 0.5) {
+            self.state.setEx("fuel_tow", 0.0, true) catch {};
+            if (vehicle_mod.offerTow(&self.state)) {
+                bank_mod.appendTxn(&self.state, .tow, -80.0);
+                self.persistSave();
+                self.showToast("Emergency tow armed — 15% fuel, fly home");
+            } else {
+                self.showToast("Tow unavailable (already used or fuel remaining)");
+            }
+        }
+    }
+
+    fn forceFirstPerson(self: *const App) bool {
+        return self.inSkiff();
+    }
+
+    /// Aboard the skiff: first person only, cockpit welded to the hull.
+    fn inSkiff(self: *const App) bool {
+        return self.camera.cockpit_locked or self.camera.active_mode == .vehicle or self.state.getOrDefault(vehicle_mod.BOARDED_VAR, 0.0) >= 0.5;
+    }
+
+    fn loadPitCabin(self: *App) void {
+        const path = "workspaces/skiff_cockpit.dfs";
+        const src = Io.Dir.cwd().readFileAllocOptions(
+            self.io,
+            path,
+            self.gpa,
+            .limited(2 * 1024 * 1024),
+            .of(u8),
+            0,
+        ) catch |err| {
+            std.debug.print("space: skiff cockpit not loaded ({s})\n", .{@errorName(err)});
+            return;
+        };
+        defer self.gpa.free(src);
+        var parsed = dfs_parser.parseScene(self.gpa, src, path) catch |err| {
+            std.debug.print("space: skiff cockpit parse failed ({s})\n", .{@errorName(err)});
+            return;
+        };
+        switch (parsed) {
+            .err => |*diag| {
+                std.debug.print("space: skiff cockpit: {s}\n", .{diag.owned_msg});
+                diag.deinit();
+                return;
+            },
+            .ok => |scene| {
+                self.pit_scene = scene;
+            },
+        }
+        const sc = if (self.pit_scene) |*s| s else return;
+        var comp = eval.compileWorkspace(self.gpa, sc) catch |err| {
+            std.debug.print("space: skiff cockpit compile failed ({s})\n", .{@errorName(err)});
+            sc.deinit();
+            self.pit_scene = null;
+            return;
+        };
+        if (!self.renderer.uploadPitMesh(comp.vertices, comp.indices)) {
+            comp.deinit();
+            if (self.pit_scene) |*s| s.deinit();
+            self.pit_scene = null;
+            return;
+        }
+        self.pit_compiled = comp;
+        self.pit_ready = true;
+    }
+
+    /// The cabin mesh that flies with the pilot. On from the moment they sit, so the ship cannot be left behind.
+    fn flightCabinActive(self: *const App) bool {
+        return self.pit_ready and self.inSkiff();
+    }
+
+    fn landingBeacon(self: *const App) m.Vec3 {
+        const path = self.current_path orelse "";
+        if (std.mem.indexOf(u8, path, "quincy") != null) return m.Vec3.init(0, 10, 140);
+        if (std.mem.indexOf(u8, path, "tau9") != null) {
+            if (self.camera.hull_fwd.z > 0.25) return m.Vec3.init(0, 12, 140);
+            return m.Vec3.init(0, 8, -360);
+        }
+        return m.Vec3.init(0, 3, -36);
+    }
+
+    fn publishSkiffInstruments(self: *App) void {
+        if (!self.inSkiff()) return;
+        const att = self.camera.attitude();
+        const speed = self.camera.airspeed;
+        self.state.setRuntime("skiff_speed", speed, true) catch {};
+        self.state.setRuntime("skiff_speed_norm", m.clamp(speed / 48.0, 0.0, 1.0), true) catch {};
+        self.state.setRuntime("skiff_throttle", self.camera.throttle, true) catch {};
+        self.state.setRuntime("skiff_pitch_deg", att.pitch_deg, true) catch {};
+        self.state.setRuntime("skiff_roll_deg", att.roll_deg, true) catch {};
+        self.state.setRuntime("skiff_yaw_deg", att.yaw_deg, true) catch {};
+
+        const ship = if (self.camera.active_mode == .vehicle) self.camera.fly_ctrl.pos else self.camera.cur_pose.pos;
+        const to = self.landingBeacon().sub(ship);
+        var fwd = m.Vec3.init(self.camera.hull_fwd.x, 0, self.camera.hull_fwd.z);
+        var right = m.Vec3.init(self.camera.hull_right.x, 0, self.camera.hull_right.z);
+        if (fwd.lenSq() < 1e-6) fwd = m.Vec3.init(0, 0, -1);
+        if (right.lenSq() < 1e-6) right = m.Vec3.init(1, 0, 0);
+        fwd = fwd.normalize();
+        right = right.normalize();
+        const ahead = to.x * fwd.x + to.z * fwd.z;
+        const side = to.x * right.x + to.z * right.z;
+        const len = @max(@sqrt(ahead * ahead + side * side), 0.001);
+        self.state.setRuntime("skiff_beacon_x", m.clamp(side / len, -1.0, 1.0), true) catch {};
+        self.state.setRuntime("skiff_beacon_y", m.clamp(ahead / len, -1.0, 1.0), true) catch {};
+    }
+
+    fn renderCameraBasis(self: *const App) cam_mod.CameraBasis {
+        if (self.camera.active_mode == .vehicle) return self.camera.vehicleBasis();
+        const eyes = avatar_mod.renderEye(self.settings, self.camera.cur_pose, self.forceFirstPerson());
+        var pose = self.camera.cur_pose;
+        pose.pos = eyes.eye;
+        pose.target = eyes.target;
+        return cam_mod.poseToBasisFar(pose, self.camera.home.far);
+    }
+
+    /// Cockpit eye for the boarded skiff in the current (possibly stitched) scene.
+    fn skiffCockpitSeat(self: *const App) ?struct { eye: m.Vec3, yaw: f32, pitch: f32 } {
+        const sc = self.activeScene() orelse return null;
+
+        if (sc.findControlIdx("board_skiff")) |idx| {
+            const hatch = sc.controls[idx];
+            var n = hatch.normal;
+            if (n.lenSq() < 0.01) n = m.Vec3.init(0, 0, 1);
+            n = n.normalize();
+            // Sit just inside the hatch, looking toward the hangar mouth (opposite hatch normal).
+            // Hatch sits off the centerline. n×up points back toward the canopy center.
+            const right = n.cross(m.Vec3.up);
+            const eye = hatch.pos.sub(n.scale(0.55)).add(right.scale(0.55)).add(m.Vec3.init(0, -0.07, 0));
+            const look = n.scale(-1.0);
+            const yaw = std.math.radiansToDegrees(std.math.atan2(-look.x, -look.z));
+            return .{ .eye = eye, .yaw = yaw, .pitch = -8.0 };
+        }
+        if (sc.findControlIdx("board_skiff_quincy")) |idx| {
+            const hatch = sc.controls[idx].pos;
+            // Parked skiff faces +Z (outbound); seat under canopy slightly aft of hatch.
+            return .{
+                .eye = m.Vec3.init(hatch.x, 1.22, hatch.z - 0.35),
+                .yaw = 180.0,
+                .pitch = -6.0,
+            };
+        }
+        if (self.current_path) |path| {
+            if (std.mem.indexOf(u8, path, "skiff.dfs") != null) {
+                return .{ .eye = m.Vec3.init(0.0, 1.18, 0.35), .yaw = 0.0, .pitch = -6.0 };
+            }
+        }
+        return null;
+    }
+
+    fn inCargoAirlock(self: *const App) bool {
+        const sc = self.activeScene() orelse return false;
+        return sc.findControlIdx("board_skiff") != null;
+    }
+
+    fn stepAirlock(self: *App, dt: f32) void {
+        if (!self.inCargoAirlock()) return;
+        const sealed = self.state.getOrDefault("station_sealed", 0.0) >= 0.5;
+        const exterior = self.state.getOrDefault("hangar_doors_open", 0.0) >= 0.5;
+        const pressure = self.state.getOrDefault("bay_pressure", 1.0);
+        const next = vehicle_mod.stepBayPressure(pressure, sealed, exterior, dt);
+        self.state.setRuntime("bay_pressure", next, true) catch {};
+        self.state.setRuntime("bay_clear", if (vehicle_mod.bayIsClear(next)) 1.0 else 0.0, true) catch {};
+    }
+
+    /// Asymmetric airlock rules the protocol toggle cannot express.
+    fn airlockBlocks(self: *App, ctrl_idx: usize) bool {
+        const sc = self.activeScene() orelse return false;
+        if (ctrl_idx >= sc.controls.len) return false;
+        const name = sc.controls[ctrl_idx].name;
+        const boarded = self.state.getOrDefault(vehicle_mod.BOARDED_VAR, 0.0) >= 0.5;
+        const sealed = self.state.getOrDefault("station_sealed", 0.0) >= 0.5;
+        const exterior = self.state.getOrDefault("hangar_doors_open", 0.0) >= 0.5;
+        const pressure = self.state.getOrDefault("bay_pressure", 1.0);
+
+        const leaving = std.mem.eql(u8, name, "board_skiff") or std.mem.eql(u8, name, "disembark_skiff") or std.mem.eql(u8, name, "board_skiff_quincy");
+        if (leaving and boarded) {
+            if (!vehicle_mod.mayDisembark(pressure, sealed, exterior)) {
+                self.showToast("Cannot disembark — bay is sealed or depressurized");
+                return true;
+            }
+        }
+        if (std.mem.eql(u8, name, "seal_station") and exterior) {
+            self.showToast("Close the exterior doors before touching the station bulkhead");
+            return true;
+        }
+        if (std.mem.eql(u8, name, "open_hangar") and !exterior) {
+            if (!boarded or !sealed or !vehicle_mod.bayIsClear(pressure)) {
+                self.showToast("Seal the station and wait for the bay to depressurize");
+                return true;
+            }
+        }
+        return false;
+    }
+
+    fn syncSkiffSeating(self: *App) void {
+        const boarded = self.state.getOrDefault(vehicle_mod.BOARDED_VAR, 0.0) >= 0.5;
+        defer self.prev_boarded = boarded;
+
+        const sealed = self.state.getOrDefault("station_sealed", 0.0) >= 0.5;
+        const exterior = self.state.getOrDefault("hangar_doors_open", 0.0) >= 0.5;
+        const clear = vehicle_mod.bayIsClear(self.state.getOrDefault("bay_pressure", 1.0));
+        const egress = self.inCargoAirlock() and boarded and sealed and exterior and clear;
+
+        if (egress and self.transition == null) {
+            if (self.camera.active_mode != .vehicle) {
+                if (!self.camera.cockpit_locked) {
+                    if (self.skiffCockpitSeat()) |seat| {
+                        self.camera.enterCockpit(seat.eye, seat.yaw, seat.pitch);
+                    }
+                }
+                self.camera.setMode(.vehicle);
+                if (!self.egress_flight) {
+                    self.egress_flight = true;
+                    self.showToast("Exterior open — fly out. You stay in the cockpit.");
+                }
+            }
+            return;
+        }
+        if (!egress) self.egress_flight = false;
+
+        if (self.camera.active_mode == .vehicle) {
+            if (self.inCargoAirlock() and boarded) {
+                if (self.skiffCockpitSeat()) |seat| {
+                    self.camera.enterCockpit(seat.eye, seat.yaw, seat.pitch);
+                }
+            } else if (self.camera.cockpit_locked) {
+                self.camera.cockpit_locked = false;
+            }
+            return;
+        }
+
+        if (boarded and !self.camera.cockpit_locked) {
+            if (self.skiffCockpitSeat()) |seat| {
+                self.camera.enterCockpit(seat.eye, seat.yaw, seat.pitch);
+                if (!self.prev_boarded) {
+                    self.showToast("Seated — seal the station doors, then wait for vacuum");
+                }
+            }
+        } else if (!boarded and self.camera.cockpit_locked) {
+            self.camera.exitCockpit();
+            self.showToast("Disembarked — free to walk");
+        }
+    }
+
+    /// Crossing the hangar mouth loads Tau-9. The pilot keeps flying from there.
+    fn maybeLeaveBay(self: *App) void {
+        if (self.transition != null or self.camera.active_mode != .vehicle) return;
+        if (!self.egress_flight) return;
+        const sc = self.activeScene() orelse return;
+        const launch = sc.findControlIdx("launch_to_space") orelse return;
+        const hatch_i = sc.findControlIdx("board_skiff") orelse return;
+        var n = sc.controls[hatch_i].normal;
+        if (n.lenSq() < 0.01) n = m.Vec3.init(0, 0, 1);
+        n = n.normalize();
+        const along = self.camera.cur_pose.pos.sub(sc.controls[hatch_i].pos).dot(n.scale(-1.0));
+        if (along > 8.5) self.beginControlTransition(launch);
     }
 
     fn clearMovementInputs(self: *App) void {
@@ -524,6 +903,8 @@ pub const App = struct {
         self.key_right = false;
         self.key_up = false;
         self.key_down = false;
+        self.key_space = false;
+        self.jump_pressed = false;
         self.pending_look_dx = 0;
         self.pending_look_dy = 0;
         self.pending_pan_dx = 0;
@@ -542,14 +923,21 @@ pub const App = struct {
         return self.tablet.loaded and self.tablet.expanded;
     }
 
+    fn refreshControlScope(self: *const App) void {
+        const p = self.camera.cur_pose.pos;
+        const boarded = self.state.getOrDefault(vehicle_mod.BOARDED_VAR, 0.0) >= 0.5;
+        transition_mod.active_scope = self.links.scopeAt(p.x, p.z, boarded);
+    }
+
     fn currentHoveredControl(self: *const App) ?usize {
         if (self.transition != null or self.overlay_open or self.show_help_modal or self.active_computer_idx != null or self.isTabletFullView() or (!self.pointer_locked and self.tablet.isControllingOs())) return null;
+        self.refreshControlScope();
         const sc = self.activeScene() orelse return null;
         if (sc.controls.len == 0) return null;
         const p = self.probeCoords();
         return transition_mod.findHoveredControl(
             sc.controls,
-            self.camera.basis(),
+            self.renderCameraBasis(),
             self.logical_w,
             self.logical_h,
             self.ui.theme.scale,
@@ -581,6 +969,7 @@ pub const App = struct {
     fn triggerControlIndex(self: *App, ctrl_idx: usize) void {
         if (self.transition != null) return;
         const sc = self.activeScene() orelse return;
+        if (self.airlockBlocks(ctrl_idx)) return;
         const eff = protocol_mod.activateControl(sc, ctrl_idx, &self.state) catch return;
         switch (eff) {
             .none => {},
@@ -593,6 +982,10 @@ pub const App = struct {
             .activated_tech => |at| {
                 if (at.state_changed) {
                     audio.beep(if (at.toggled_on) 920.0 else 640.0, 24, 2);
+                    const ctrl = sc.controls[ctrl_idx];
+                    if (std.mem.eql(u8, ctrl.name, "fuel_hose")) {
+                        bank_mod.appendTxn(&self.state, .fuel_hose, 0.0);
+                    }
                     self.persistSave();
                 }
                 if (at.toast.len > 0) self.showToast(at.toast);
@@ -636,7 +1029,12 @@ pub const App = struct {
                 self.showToastFmt("{s} summoned — loading…", .{label});
             },
             .loading => self.showToastFmt("{s} is already on its way", .{label}),
-            .ready => self.showToastFmt("{s} is connected — doors open", .{label}),
+            .ready => {
+                if (sc.controls[ctrl_idx].set_var.len > 0) {
+                    audio.beep(640.0, 40, 2);
+                    self.showToastFmt("{s} • door open", .{label});
+                } else self.showToastFmt("{s} is connected — doors open", .{label});
+            },
             .resident => {
                 audio.beep(880.0, 90, 1);
                 self.showToastFmt("{s} • you are here", .{label});
@@ -661,6 +1059,9 @@ pub const App = struct {
             self.showToastFmt("{s} failed to load", .{lbl});
         }
         if (res.stitched) {
+            if (self.activeScene()) |asc| {
+                protocol_mod.seedSceneDefaults(asc, &self.state) catch {};
+            }
             if (self.activeCompiled()) |ac| {
                 var ok = true;
                 if (self.host_handle) |hh| ok = host.df_host_make_current(hh);
@@ -742,6 +1143,7 @@ pub const App = struct {
 
     fn setOverlayOpen(self: *App, open: bool) void {
         self.overlay_open = open;
+        if (!open) self.settings_page = false;
         host.df_host_set_menu_active(self.host_handle, open);
         if (open) {
             if (self.pointer_locked) {
@@ -752,6 +1154,7 @@ pub const App = struct {
     }
 
     fn triggerGlanceIndex(self: *App, idx: usize) void {
+        if (self.inSkiff()) return;
         if (self.scene) |*sc| {
             if (idx < sc.glances.len) {
                 const g = sc.glances[idx];
@@ -911,7 +1314,7 @@ pub const App = struct {
                     switch (key) {
                         .escape => self.active_computer_idx = null,
                         .k1, .k2, .k3, .k4, .k5, .k6, .k7, .k8, .k9 => {
-                            const ai: usize = @intCast(@intFromEnum(key) - @intFromEnum(host.Key.k1));
+                            const ai: usize = @intCast(@backingInt(key) - @backingInt(host.Key.k1));
                             self.triggerComputerAction(comp_idx, ai);
                         },
                         .enter, .space => {
@@ -942,8 +1345,11 @@ pub const App = struct {
                             _ = host.df_host_set_pointer_lock(self.host_handle, false);
                         } else if (self.show_help_modal) {
                             self.show_help_modal = false;
+                        } else if (self.overlay_open) {
+                            self.setOverlayOpen(false);
                         } else {
-                            self.setOverlayOpen(!self.overlay_open);
+                            self.paused = !self.paused;
+                            self.showToast(if (self.paused) "Paused" else "Resumed");
                         }
                     },
                     .f1, .slash => self.show_help_modal = !self.show_help_modal,
@@ -963,24 +1369,36 @@ pub const App = struct {
                         if (self.currentHoveredControl()) |cidx| {
                             self.triggerControlIndex(cidx);
                         } else {
-                            self.paused = !self.paused;
-                            self.showToast(if (self.paused) "Paused" else "Resumed");
+                            self.key_space = true;
+                            self.jump_pressed = true;
                         }
                     },
                     .tab => {
-                        if (self.pointer_locked) _ = host.df_host_set_pointer_lock(self.host_handle, false);
-                        self.camera.cycleMode();
-                        self.showToastFmt("Camera: {s}", .{self.camera.modeName()});
+                        if (self.inSkiff()) {
+                            self.showToast("In the skiff — first person only. Disembark to change camera");
+                        } else {
+                            if (self.pointer_locked) _ = host.df_host_set_pointer_lock(self.host_handle, false);
+                            self.camera.cycleMode();
+                            self.showToastFmt("Camera: {s}", .{self.camera.modeName()});
+                        }
                     },
                     .f => {
-                        const grounded = self.camera.primaryGroundedMode();
-                        self.camera.setMode(if (self.camera.active_mode == .fly) grounded else .fly);
-                        self.showToastFmt("Camera: {s}", .{self.camera.modeName()});
+                        if (self.inSkiff()) {
+                            self.showToast("In the skiff — look around; the cockpit stays with the ship");
+                        } else {
+                            const grounded = self.camera.primaryGroundedMode();
+                            self.camera.setMode(if (self.camera.active_mode == .fly) grounded else .fly);
+                            self.showToastFmt("Camera: {s}", .{self.camera.modeName()});
+                        }
                     },
                     .o, .k6 => {
-                        const grounded = self.camera.primaryGroundedMode();
-                        self.camera.setMode(if (self.camera.active_mode == .orbit) grounded else .orbit);
-                        self.showToastFmt("Camera: {s}", .{self.camera.modeName()});
+                        if (self.inSkiff()) {
+                            self.showToast("In the skiff — first person only");
+                        } else {
+                            const grounded = self.camera.primaryGroundedMode();
+                            self.camera.setMode(if (self.camera.active_mode == .orbit) grounded else .orbit);
+                            self.showToastFmt("Camera: {s}", .{self.camera.modeName()});
+                        }
                     },
                     .l => {
                         const want = !self.pointer_locked;
@@ -993,8 +1411,15 @@ pub const App = struct {
                         }
                     },
                     .r, .home => {
-                        self.camera.resetHome();
-                        self.showToast("Returned to Home Anchor");
+                        if (self.camera.cockpit_locked) {
+                            if (self.skiffCockpitSeat()) |seat| {
+                                self.camera.enterCockpit(seat.eye, seat.yaw, seat.pitch);
+                            }
+                            self.showToast("Reset skiff seat view");
+                        } else {
+                            self.camera.resetHome();
+                            self.showToast("Returned to Home Anchor");
+                        }
                     },
                     .k1 => self.triggerGlanceIndex(0),
                     .k2 => self.triggerGlanceIndex(1),
@@ -1028,6 +1453,7 @@ pub const App = struct {
                     .right => self.key_right = false,
                     .up => self.key_up = false,
                     .down => self.key_down = false,
+                    .space => self.key_space = false,
                     else => {},
                 }
             },
@@ -1067,7 +1493,17 @@ pub const App = struct {
         self.state.step(dt);
         if (self.transition == null) self.stepLinks(dt);
         if (!self.paused) {
+            if (self.activeScene()) |active_sc| protocol_mod.stepSimulations(active_sc, &self.state, dt) catch {};
             self.scene_time += dt;
+            // In-game hours: 1 real second ≈ 0.05 in-game hours (~3 min/orbit wall-clock for 10.7h).
+            self.world_time_h += dt * (0.05);
+            if (self.activeScene()) |asc| {
+                remote_mod.publishOrbit(&self.state, self.world_time_h, asc.remotes, asc.environment.planet_dir);
+                if (asc.tile_grid) |grid| {
+                    self.tiles.update(self.io, &self.links, &self.state, grid, self.current_path, self.camera.cur_pose.pos);
+                }
+            }
+            self.processFuelCommerce();
         }
         if (self.toast_ttl > 0) {
             self.toast_ttl = @max(0, self.toast_ttl - dt);
@@ -1118,6 +1554,9 @@ pub const App = struct {
             self.pending_zoom = 0;
         } else {
             self.render_cfg.scene_brightness = 1.0;
+            self.stepAirlock(dt);
+            self.syncSkiffSeating();
+            self.maybeLeaveBay();
 
             if (gp.connected and (gp.buttons_pressed & host.GamepadBtn.a) != 0) {
                 if (self.currentHoveredControl()) |cidx| {
@@ -1142,18 +1581,33 @@ pub const App = struct {
                     if (@abs(gp.ry) > 0.14) look_dy += gp.ry * 520.0 * dt;
                 }
 
-                self.camera.update(&CameraInput{
+                const flying = self.camera.active_mode == .fly or self.camera.active_mode == .vehicle;
+                const walking = self.camera.active_mode == .walk or self.camera.active_mode == .seated;
+                var cin = CameraInput{
                     .move_fwd = m.clamp(move_fwd, -1, 1),
                     .move_right = m.clamp(move_right, -1, 1),
                     .move_up = m.clamp(move_up, -1, 1),
-                    .boost = self.key_shift,
+                    .boost = self.key_shift or (flying and self.key_space),
+                    .jump = walking and self.jump_pressed,
                     .look_dx = look_dx,
                     .look_dy = look_dy,
                     .pan_dx = self.pending_pan_dx,
                     .pan_dy = self.pending_pan_dy,
                     .zoom_delta = self.pending_zoom,
                     .viewport_h = self.logical_h,
-                }, dt);
+                    .fly_speed = if (self.camera.active_mode == .vehicle) 22.0 else 2.6,
+                };
+                self.jump_pressed = false;
+                self.settings.applyToInput(&cin);
+                if (self.camera.active_mode == .vehicle) {
+                    // Stick (pitch / roll) is free. Throttle is what burns fuel and makes speed.
+                    const fuel = vehicle_mod.burnFuel(&self.state, self.camera.throttle * (if (cin.boost) @as(f32, 1.15) else 0.7), dt);
+                    if (fuel <= 0.001) {
+                        cin.fly_speed = 0;
+                        cin.boost = false;
+                    }
+                }
+                self.camera.update(&cin, dt);
             }
 
             self.pending_look_dx = 0;
@@ -1166,7 +1620,11 @@ pub const App = struct {
         const gms: f32 = @floatCast(self.renderer.lastGpuMs());
         self.perf.push(raw_frame_ms, gms);
 
-        const cam_basis = self.camera.basis();
+        self.publishSkiffInstruments();
+        // World copy of the cabin collapses while the flying shell is drawn, so the two don't stack.
+        const follower = self.flightCabinActive();
+        self.state.setRuntime("skiff_cabin_hide", if (follower) 0.0 else 1.0, true) catch {};
+        const cam_basis = self.renderCameraBasis();
         if (self.activeScene()) |asc| {
             if (self.activeCompiled()) |acomp| {
                 const atlas_ptr: ?*const FontAtlas = if (self.font_atlas) |*fa| fa else null;
@@ -1176,6 +1634,9 @@ pub const App = struct {
 
         self.buildUi();
         self.tablet.step(dt);
+        if (self.tablet.syncBank(&self.state, &self.bank_session)) {
+            self.persistSave();
+        }
         self.renderer.setUiImage(
             @intCast(tablet_mod.eink.WIDTH),
             @intCast(tablet_mod.eink.HEIGHT),
@@ -1184,6 +1645,60 @@ pub const App = struct {
 
         const default_env = model.Environment{};
         const env_ptr = if (self.activeScene()) |sc| &sc.environment else &default_env;
+
+        const embarked = self.forceFirstPerson();
+        self.render_cfg.avatar = if (self.avatar_ready and avatar_mod.shouldDrawAvatar(self.settings, embarked))
+            .{
+                .world = avatar_mod.worldMatrix(self.camera.cur_pose),
+                .mats = avatar_mod.suitMaterials(),
+            }
+        else
+            null;
+        const pit_anchor = if (self.camera.cockpit_locked)
+            self.camera.seated_ctrl.seat_anchor
+        else
+            self.camera.fly_ctrl.pos;
+        self.render_cfg.pit_nodes = &.{};
+        self.render_cfg.pit_mats = &.{};
+        if (follower) {
+            if (self.pit_scene) |*psc| {
+                if (self.pit_compiled) |*pcomp| {
+                    self.state.setRuntime("skiff_cabin_hide", 1.0, true) catch {};
+                    const atlas_ptr: ?*const FontAtlas = if (self.font_atlas) |*fa| fa else null;
+                    self.pit_frame.evaluateWithState(psc, pcomp, atlas_ptr, cam_basis, self.scene_time, &self.state) catch {};
+                    const eye = if (self.camera.active_mode == .vehicle)
+                        self.camera.fly_ctrl.pos
+                    else if (self.camera.cockpit_locked)
+                        self.camera.seated_ctrl.seat_anchor
+                    else
+                        self.camera.cur_pose.pos;
+                    const mount = avatar_mod.cockpitMount(
+                        eye,
+                        self.camera.hull_right,
+                        self.camera.hull_up,
+                        self.camera.hull_fwd,
+                    );
+                    for (self.pit_frame.node_gpus.items) |*node| {
+                        const local = m.Mat4{ .cols = .{ node.col0, node.col1, node.col2, node.col3 } };
+                        node.* = eval.NodeGpu.fromMat4(mount.mul(local));
+                    }
+                    for (self.pit_frame.world_quads.items) |quad| {
+                        if (self.frame_state.world_quads.items.len >= 16000) break;
+                        self.frame_state.world_quads.append(self.gpa, transformQuad(quad, mount)) catch break;
+                    }
+                    self.render_cfg.pit_nodes = self.pit_frame.node_gpus.items;
+                    self.render_cfg.pit_mats = self.pit_frame.mat_gpus.items;
+                }
+            }
+        }
+        // The stitched cabin (or the flying copy) is the cockpit. The box frame is only a fallback.
+        self.render_cfg.cockpit = if (self.cockpit_ready and embarked and !self.pit_ready)
+            .{
+                .world = avatar_mod.cockpitMatrix(pit_anchor, self.camera.hull_right, self.camera.hull_up, self.camera.hull_fwd),
+                .mats = avatar_mod.cockpitMaterials(),
+            }
+        else
+            null;
 
         self.renderer.render(
             info.gl_fbo,
@@ -1219,6 +1734,7 @@ pub const App = struct {
 
         // Floating 3D Door / Computer / Tech Controls (when not in transition or modal overlay)
         if (self.transition == null and !self.overlay_open and !self.show_help_modal and self.active_computer_idx == null and !self.isTabletFullView()) {
+            self.refreshControlScope();
             if (self.activeScene()) |sc| {
                 if (sc.controls.len > 0) {
                     const p = self.probeCoords();
@@ -1279,7 +1795,7 @@ pub const App = struct {
             }
         }
 
-        // Left Workspace Drawer (Esc / menu button)
+        // Left Workspace Drawer (Esc / menu button) — or Settings page
         if (self.overlay_open and self.transition == null) {
             const sw = self.ui.theme.px(320);
             const sh = @max(self.logical_h - margin * 2 - self.ui.theme.px(58), self.ui.theme.px(260));
@@ -1290,47 +1806,117 @@ pub const App = struct {
             const x = sheet.x + self.ui.theme.px(14);
             const w = sheet.w - self.ui.theme.px(28);
 
-            self.ui.dl.text(atlas, x, y, self.ui.theme.px(12.5), "WORKSPACES", self.ui.theme.accent);
-            y += self.ui.theme.px(24);
+            if (self.settings_page) {
+                self.ui.dl.text(atlas, x, y, self.ui.theme.px(12.5), "SETTINGS", self.ui.theme.accent);
+                y += self.ui.theme.px(28);
+                self.ui.dl.text(atlas, x, y, self.ui.theme.px(11), "CAMERA VIEW", self.ui.theme.text_muted);
+                y += self.ui.theme.px(18);
+                const vw = (w - self.ui.theme.px(8)) * 0.5;
+                if (self.ui.button(atlas, "view_1st", .{ .x = x, .y = y, .w = vw, .h = self.ui.theme.px(30) }, "First Person", self.settings.view == .first_person)) {
+                    self.settings.view = .first_person;
+                    self.persistSettings();
+                }
+                if (self.ui.button(atlas, "view_3rd", .{ .x = x + vw + self.ui.theme.px(8), .y = y, .w = vw, .h = self.ui.theme.px(30) }, "Third Person", self.settings.view == .third_person and !self.inSkiff())) {
+                    if (self.inSkiff()) {
+                        self.showToast("The skiff is first person only");
+                    } else self.settings.view = .third_person;
+                    self.persistSettings();
+                }
+                y += self.ui.theme.px(42);
+                self.ui.dl.text(atlas, x, y, self.ui.theme.px(11), "MOUSE SENSITIVITY", self.ui.theme.text_muted);
+                y += self.ui.theme.px(18);
+                const sw3 = (w - self.ui.theme.px(16)) / 3.0;
+                if (self.ui.button(atlas, "sens_lo", .{ .x = x, .y = y, .w = sw3, .h = self.ui.theme.px(28) }, "0.7x", self.settings.mouse_sens < 0.85)) {
+                    self.settings.mouse_sens = 0.7;
+                    self.persistSettings();
+                }
+                if (self.ui.button(atlas, "sens_mid", .{ .x = x + sw3 + self.ui.theme.px(8), .y = y, .w = sw3, .h = self.ui.theme.px(28) }, "1.0x", self.settings.mouse_sens >= 0.85 and self.settings.mouse_sens < 1.4)) {
+                    self.settings.mouse_sens = 1.0;
+                    self.persistSettings();
+                }
+                if (self.ui.button(atlas, "sens_hi", .{ .x = x + (sw3 + self.ui.theme.px(8)) * 2, .y = y, .w = sw3, .h = self.ui.theme.px(28) }, "1.6x", self.settings.mouse_sens >= 1.4)) {
+                    self.settings.mouse_sens = 1.6;
+                    self.persistSettings();
+                }
+                y += self.ui.theme.px(40);
+                if (self.ui.button(atlas, "invert_y", .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(30) }, if (self.settings.invert_y) "Invert Y • ON" else "Invert Y • OFF", self.settings.invert_y)) {
+                    self.settings.invert_y = !self.settings.invert_y;
+                    self.persistSettings();
+                }
+                y += self.ui.theme.px(42);
+                self.ui.dl.text(atlas, x, y, self.ui.theme.px(11), "DISPLAY", self.ui.theme.text_muted);
+                y += self.ui.theme.px(18);
+                const is_fs = host.df_host_is_fullscreen(self.host_handle);
+                if (self.ui.button(atlas, "toggle_fullscreen", .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(30) }, if (is_fs) "Fullscreen • ON (F11)" else "Fullscreen • OFF (F11)", is_fs)) {
+                    host.df_host_toggle_fullscreen(self.host_handle);
+                }
+                y = sheet.y + sheet.h - self.ui.theme.px(50);
+                if (self.ui.button(atlas, "settings_back", .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(32) }, "← Back to Workspaces", false)) {
+                    self.settings_page = false;
+                }
+            } else {
+                self.ui.dl.text(atlas, x, y, self.ui.theme.px(12.5), "WORKSPACES", self.ui.theme.accent);
+                y += self.ui.theme.px(24);
 
-            if (self.ui.button(atlas, "open_file", .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(32) }, "Open Workspace File… (Ctrl+O)", false)) {
-                host.df_host_open_file_dialog(self.host_handle);
-            }
-            y += self.ui.theme.px(42);
-
-            for (self.discovered_workspaces.items, 0..) |wp, idx| {
-                if (y + self.ui.theme.px(36) > sheet.y + sheet.h - self.ui.theme.px(80)) break;
-                const active = if (self.current_path) |cp| std.mem.endsWith(u8, cp, std.fs.path.basename(wp)) else false;
-                var id_buf: [32]u8 = undefined;
-                const id_s = std.fmt.bufPrint(&id_buf, "ws_{d}", .{idx}) catch "ws";
-                if (self.ui.button(atlas, id_s, .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(32) }, std.fs.path.basename(wp), active)) {
-                    self.requestSceneFileEx(wp, false);
-                    self.setOverlayOpen(false);
+                if (self.ui.button(atlas, "open_file", .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(32) }, "Open Workspace File… (Ctrl+O)", false)) {
+                    host.df_host_open_file_dialog(self.host_handle);
                 }
                 y += self.ui.theme.px(38);
-            }
+                if (self.ui.button(atlas, "open_settings", .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(30) }, "Settings…", false)) {
+                    self.settings_page = true;
+                }
+                y += self.ui.theme.px(36);
 
-            y = sheet.y + sheet.h - self.ui.theme.px(116);
-            const tab_drawer_lbl = if (self.tablet.loaded) "Dismiss Floating Tablet (T)" else "Load Floating Tablet (T)";
-            if (self.ui.button(atlas, "drawer_tablet", .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(30) }, tab_drawer_lbl, self.tablet.loaded)) {
-                _ = self.tablet.toggleLoaded();
-                self.setOverlayOpen(false);
-            }
+                for (self.discovered_workspaces.items, 0..) |wp, idx| {
+                    if (y + self.ui.theme.px(36) > sheet.y + sheet.h - self.ui.theme.px(120)) break;
+                    const active = if (self.current_path) |cp| std.mem.endsWith(u8, cp, std.fs.path.basename(wp)) else false;
+                    var id_buf: [32]u8 = undefined;
+                    const id_s = std.fmt.bufPrint(&id_buf, "ws_{d}", .{idx}) catch "ws";
+                    if (self.ui.button(atlas, id_s, .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(32) }, std.fs.path.basename(wp), active)) {
+                        self.requestSceneFileEx(wp, false);
+                        self.setOverlayOpen(false);
+                    }
+                    y += self.ui.theme.px(38);
+                }
 
-            y = sheet.y + sheet.h - self.ui.theme.px(74);
-            self.ui.dl.text(atlas, x, y, self.ui.theme.px(11), "CAMERA MODE", self.ui.theme.text_muted);
-            y += self.ui.theme.px(18);
-            const bw = (w - self.ui.theme.px(12)) / 3.0;
-            const grounded = self.camera.primaryGroundedMode();
-            if (self.ui.button(atlas, "cm_seat", .{ .x = x, .y = y, .w = bw, .h = self.ui.theme.px(30) }, grounded.label(), self.camera.active_mode.isGrounded())) {
-                self.camera.setMode(grounded);
+                y = sheet.y + sheet.h - self.ui.theme.px(116);
+                const tab_drawer_lbl = if (self.tablet.loaded) "Dismiss Floating Tablet (T)" else "Load Floating Tablet (T)";
+                if (self.ui.button(atlas, "drawer_tablet", .{ .x = x, .y = y, .w = w, .h = self.ui.theme.px(30) }, tab_drawer_lbl, self.tablet.loaded)) {
+                    _ = self.tablet.toggleLoaded();
+                    self.setOverlayOpen(false);
+                }
+
+                y = sheet.y + sheet.h - self.ui.theme.px(74);
+                self.ui.dl.text(atlas, x, y, self.ui.theme.px(11), "CAMERA MODE", self.ui.theme.text_muted);
+                y += self.ui.theme.px(18);
+                if (self.inSkiff()) {
+                    self.ui.dl.text(atlas, x, y, self.ui.theme.px(12), "Skiff cockpit — first person", self.ui.theme.accent);
+                } else {
+                    const bw = (w - self.ui.theme.px(12)) / 3.0;
+                    const grounded = self.camera.primaryGroundedMode();
+                    if (self.ui.button(atlas, "cm_seat", .{ .x = x, .y = y, .w = bw, .h = self.ui.theme.px(30) }, grounded.label(), self.camera.active_mode.isGrounded())) {
+                        self.camera.setMode(grounded);
+                    }
+                    if (self.ui.button(atlas, "cm_fly", .{ .x = x + bw + self.ui.theme.px(6), .y = y, .w = bw, .h = self.ui.theme.px(30) }, "Roam", self.camera.active_mode == .fly)) {
+                        self.camera.setMode(.fly);
+                    }
+                    if (self.ui.button(atlas, "cm_orb", .{ .x = x + (bw + self.ui.theme.px(6)) * 2, .y = y, .w = bw, .h = self.ui.theme.px(30) }, "Orbit", self.camera.active_mode == .orbit)) {
+                        self.camera.setMode(.orbit);
+                    }
+                }
             }
-            if (self.ui.button(atlas, "cm_fly", .{ .x = x + bw + self.ui.theme.px(6), .y = y, .w = bw, .h = self.ui.theme.px(30) }, "Roam", self.camera.active_mode == .fly)) {
-                self.camera.setMode(.fly);
-            }
-            if (self.ui.button(atlas, "cm_orb", .{ .x = x + (bw + self.ui.theme.px(6)) * 2, .y = y, .w = bw, .h = self.ui.theme.px(30) }, "Orbit", self.camera.active_mode == .orbit)) {
-                self.camera.setMode(.orbit);
-            }
+        }
+
+        // Fuel / credits HUD while boarded or in vehicle / space
+        if (self.transition == null and (self.camera.active_mode == .vehicle or self.state.get(vehicle_mod.BOARDED_VAR) >= 0.5)) {
+            const fuel = self.state.getOrDefault(vehicle_mod.FUEL_VAR, vehicle_mod.START_FUEL);
+            const credits = self.state.getOrDefault(vehicle_mod.CREDITS_VAR, vehicle_mod.START_CREDITS);
+            var fuel_buf: [64]u8 = undefined;
+            const fuel_s = std.fmt.bufPrint(&fuel_buf, "FUEL {d:.0}%   CR {d:.0}", .{ fuel * 100.0, credits }) catch "FUEL";
+            const hud = Rect{ .x = self.logical_w - margin - self.ui.theme.px(200), .y = margin, .w = self.ui.theme.px(190), .h = self.ui.theme.px(34) };
+            self.ui.panel(hud, self.ui.theme.px(8), true);
+            const col = if (fuel < vehicle_mod.LOW_FUEL) self.ui.theme.danger else self.ui.theme.text;
+            self.ui.dl.text(atlas, hud.x + self.ui.theme.px(10), hud.y + self.ui.theme.px(9), self.ui.theme.px(12), fuel_s, col);
         }
 
         // Performance HUD (F3)
@@ -1507,7 +2093,7 @@ pub const App = struct {
         // Help Modal (F1 / ?)
         if (self.show_help_modal and self.transition == null and self.active_computer_idx == null) {
             const mw = self.ui.theme.px(476);
-            const mh = self.ui.theme.px(340);
+            const mh = self.ui.theme.px(368);
             const mr = Rect{ .x = (self.logical_w - mw) * 0.5, .y = (self.logical_h - mh) * 0.5, .w = mw, .h = mh };
             self.ui.panel(mr, self.ui.theme.px(14), false);
 
@@ -1524,9 +2110,11 @@ pub const App = struct {
                 .{ "Scroll Wheel", "Lean in to read screens / Zoom" },
                 .{ "1 – 5", "Quick-glance room stations & doors" },
                 .{ "6 / O  •  Tab / F", "Orbit camera  •  Cycle Walk / Roam / Orbit" },
-                .{ "W A S D + Q E", "Walk floor / Scoot in chair (Shift boost)" },
+                .{ "W A S D + Q E", "Walk floor / Scoot in chair (Shift sprint)" },
+                .{ "Space", "Jump (walk)  •  Boost (fly / skiff)" },
+                .{ "In the skiff", "W/S pitch, A/D roll, E/Q throttle. Mouse looks. The nose is the flight path." },
                 .{ "L  •  R / Home", "Pointer lock  •  Return to anchor" },
-                .{ "Space  •  F3  •  Esc", "Pause  •  Perf HUD  •  Workspaces Drawer" },
+                .{ "Esc  •  F3", "Pause / Resume  •  Perf HUD" },
             };
             for (help_rows) |row| {
                 self.ui.dl.text(atlas, hx, hy, self.ui.theme.px(11.2), row[0], self.ui.theme.text);

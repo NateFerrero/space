@@ -1,0 +1,26 @@
+.{
+    .space = 1,
+    .name = "Quincy Tile 0,-1 // Shield South",
+    .description = "Southern plasma-shield emitter ring of Quincy's Trading Post.",
+    .time = .{ .duration = 32.0, .loop = true },
+    .camera = .{ .mode = .walk, .seat_eye = .{ 0, 1.58, 0 }, .far = 400, .bounds = .{ -38, 38, -38, 38 }, .walk_speed = 2.8 },
+    .vars = .{ .pulse = "0.5 + 0.5 * sin(t * tau * 0.8)" },
+    .environment = .{ .planet_dir = .{ 0.1, -0.65, -0.75 }, .planet_radius = 0.28, .planet_color = .{ 0.86, 0.65, 0.42 }, .sun_intensity = 0.9, .ambient = 0.35, .fog_density = 0.003 },
+    .lights = .{ .{ .name = "fill", .pos = .{ 0, 10, 0 }, .color = .{ 0.4, 0.85, 1.0 }, .intensity = "1.8 + 0.4 * pulse", .radius = 45 } },
+    .materials = .{
+        .deck = .{ .albedo = .{ 0.2, 0.22, 0.26 }, .roughness = 0.5, .metallic = 0.35 },
+        .emitter = .{ .albedo = .{ 0.3, 0.35, 0.4 }, .roughness = 0.3, .metallic = 0.7 },
+        .plasma = .{ .albedo = .{ 0.35, 0.85, 1.0 }, .roughness = 0.05, .emission = "[0.2, 0.7, 1.1] * (0.45 + 0.55 * pulse)", .transmission = 0.97, .ior = 1.05 },
+    },
+    .nodes = .{
+        .{
+            .name = "shield_emit",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 78, 0.35, 78 } } }, .pos = .{ 0, -0.15, 0 }, .material = .deck },
+                .{ .shape = .{ .torus = .{ .major = 18, .minor = 0.8, .sides = 24, .tube_sides = 8 } }, .pos = .{ 0, 4, 0 }, .material = .plasma },
+                .{ .shape = .{ .cylinder = .{ .r = 2.5, .h = 6, .sides = 12 } }, .pos = .{ 0, 3, 0 }, .material = .emitter },
+                .{ .shape = .{ .box = .{ .dim = .{ 20, 1.5, 3 } } }, .pos = .{ 0, 1, -22 }, .material = .emitter },
+            },
+        },
+    },
+}

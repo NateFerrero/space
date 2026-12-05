@@ -7,6 +7,8 @@ pub const CameraMode = enum {
     walk,
     orbit,
     fly,
+    /// Piloted skiff / vehicle — thrust burns fuel; not free-roam.
+    vehicle,
 
     pub fn label(self: CameraMode) []const u8 {
         return switch (self) {
@@ -14,6 +16,7 @@ pub const CameraMode = enum {
             .walk => "Walk",
             .orbit => "Orbit",
             .fly => "Free Roam",
+            .vehicle => "Skiff",
         };
     }
 
@@ -39,6 +42,8 @@ pub const CameraSpec = struct {
     pitch_deg: f32 = -8.0,
     fov_deg: f32 = 58.0,
     walk_speed: f32 = 1.35,
+    /// Perspective far clip (metres). Space / city scenes use much larger values.
+    far: f32 = 160.0,
     has_bounds: bool = false,
     bounds_min_x: f32 = -1.75,
     bounds_max_x: f32 = 1.75,
@@ -53,10 +58,12 @@ pub const CameraBasis = struct {
     fwd: m.Vec3,
     fov_deg: f32,
     fov_tan: f32,
+    near: f32 = 0.06,
+    far: f32 = 160.0,
 
     pub fn viewProj(self: CameraBasis, aspect: f32) m.Mat4 {
-        const view = m.Mat4.lookAt(self.pos, self.pos.add(self.fwd), m.Vec3.up);
-        const proj = m.Mat4.perspective(self.fov_deg, aspect, 0.06, 160.0);
+        const view = m.Mat4.lookAt(self.pos, self.pos.add(self.fwd), self.up);
+        const proj = m.Mat4.perspective(self.fov_deg, aspect, self.near, self.far);
         return proj.mul(view);
     }
 };
@@ -123,6 +130,8 @@ pub const CameraInput = struct {
     move_right: f32 = 0,
     move_up: f32 = 0,
     boost: bool = false,
+    /// One-shot jump request (walk mode).
+    jump: bool = false,
 
     look_dx: f32 = 0,
     look_dy: f32 = 0,
@@ -149,6 +158,10 @@ pub fn lookForward(yaw: f32, pitch: f32) m.Vec3 {
 }
 
 pub fn poseToBasis(p: Pose) CameraBasis {
+    return poseToBasisFar(p, 160.0);
+}
+
+pub fn poseToBasisFar(p: Pose, far: f32) CameraBasis {
     const delta = p.target.sub(p.pos);
     const fwd = if (delta.lenSq() > 1e-6) delta.normalize() else lookForward(p.yaw, p.pitch);
     const world_up = if (@abs(fwd.y) > 0.995) m.Vec3.init(0, 0, if (fwd.y > 0) 1.0 else -1.0) else m.Vec3.up;
@@ -162,11 +175,13 @@ pub fn poseToBasis(p: Pose) CameraBasis {
         .fwd = fwd,
         .fov_deg = p.fov_deg,
         .fov_tan = fov_tan,
+        .near = if (far > 1000.0) 0.5 else 0.06,
+        .far = @max(far, 1.0),
     };
 }
 
-/// Maximum number of extra walkable rectangles (opened up by stitched add-on links).
-pub const MAX_EXTRA_BOUNDS: usize = 12;
+/// Maximum number of extra walkable rectangles (opened up by stitched add-on links & city tiles).
+pub const MAX_EXTRA_BOUNDS: usize = 32;
 
 pub const WalkBounds = struct {
     min_x: f32,
@@ -191,6 +206,8 @@ pub const SeatedController = struct {
     lean: f32 = 0.0, // -0.25 (lean back) .. +0.62 (lean in close to inspect screens)
     base_fov_deg: f32 = 58.0,
     walk_speed: f32 = 1.35,
+    /// Vertical hop velocity while walking (m/s).
+    vel_y: f32 = 0.0,
     has_bounds: bool = false,
     bounds_min_x: f32 = -1.75,
     bounds_max_x: f32 = 1.75,
@@ -278,14 +295,26 @@ pub const SeatedController = struct {
                 .add(m.Vec3.up.scale(input.move_up * spd * 0.55));
         }
 
+        // Space jump (walk / scoot) — short hop with gravity
+        const grounded = self.scoot_offset.y <= 0.02 and self.vel_y <= 0.05;
+        if (input.jump and grounded and self.walk_speed > 0.05) {
+            self.vel_y = 3.35;
+        }
+        self.vel_y -= 14.0 * dt;
+        self.scoot_offset.y += self.vel_y * dt;
+        if (self.scoot_offset.y < 0.0) {
+            self.scoot_offset.y = 0.0;
+            self.vel_y = 0.0;
+        }
+
         if (self.has_bounds) {
             const c = self.clampWalkable(self.seat_anchor.x + self.scoot_offset.x, self.seat_anchor.z + self.scoot_offset.z);
             self.scoot_offset.x = c[0] - self.seat_anchor.x;
             self.scoot_offset.z = c[1] - self.seat_anchor.z;
-            self.scoot_offset.y = m.clamp(self.scoot_offset.y, -0.40, 0.45);
+            self.scoot_offset.y = m.clamp(self.scoot_offset.y, 0.0, 0.95);
         } else {
             self.scoot_offset.x = m.clamp(self.scoot_offset.x, -1.75, 1.75);
-            self.scoot_offset.y = m.clamp(self.scoot_offset.y, -0.55, 0.65);
+            self.scoot_offset.y = m.clamp(self.scoot_offset.y, 0.0, 0.95);
             self.scoot_offset.z = m.clamp(self.scoot_offset.z, -0.65, 1.65);
         }
 
@@ -401,11 +430,28 @@ pub const Camera = struct {
 
     active_mode: CameraMode = .seated,
     home: CameraSpec = .{},
+    /// Boarded in a hangar/apron skiff: look-only cockpit seat (no walk-away).
+    cockpit_locked: bool = false,
+    /// Ship attitude. Head look is added on top and never rotates the hull.
+    hull_yaw: f32 = 0,
+    hull_pitch: f32 = 0,
+    /// Body axes. Pitch and roll integrate here so the nose, not the head, is the flight path.
+    hull_fwd: m.Vec3 = m.Vec3.init(0, 0, -1),
+    hull_right: m.Vec3 = m.Vec3.init(1, 0, 0),
+    hull_up: m.Vec3 = m.Vec3.init(0, 1, 0),
+    /// 0..1, held. E raises it, Q lowers it. Speed follows this, not the stick.
+    throttle: f32 = 0,
+    /// Metres per second along hull_fwd.
+    airspeed: f32 = 0,
+    /// View offset from the hull while flying the skiff.
+    head_yaw: f32 = 0,
+    head_pitch: f32 = 0,
 
     cur_pose: Pose = .{},
     goal_pose: Pose = .{},
 
     pub fn modeName(self: *const Camera) []const u8 {
+        if (self.cockpit_locked) return "Skiff Seat";
         return self.active_mode.label();
     }
 
@@ -413,7 +459,63 @@ pub const Camera = struct {
         return if (self.home.mode == .walk) .walk else .seated;
     }
 
+    /// Snap into a look-only cockpit seat (boarded skiff on a walkable scene).
+    pub fn enterCockpit(self: *Camera, eye: m.Vec3, yaw_deg: f32, pitch_deg: f32) void {
+        self.cockpit_locked = true;
+        self.active_mode = .seated;
+        self.seated_ctrl.seat_anchor = eye;
+        self.seated_ctrl.scoot_offset = m.Vec3.zero;
+        self.seated_ctrl.vel_y = 0.0;
+        self.seated_ctrl.lean = 0.0;
+        self.seated_ctrl.yaw = math.degreesToRadians(yaw_deg);
+        self.seated_ctrl.pitch = m.clamp(math.degreesToRadians(pitch_deg), -1.32, 1.28);
+        self.seated_ctrl.has_bounds = true;
+        self.seated_ctrl.bounds_min_x = eye.x - 0.08;
+        self.seated_ctrl.bounds_max_x = eye.x + 0.08;
+        self.seated_ctrl.bounds_min_z = eye.z - 0.08;
+        self.seated_ctrl.bounds_max_z = eye.z + 0.08;
+        self.seated_ctrl.extra_count = 0;
+        self.seated_ctrl.walk_speed = 0.0;
+        self.setHullFromEuler(self.seated_ctrl.yaw, 0);
+        self.throttle = 0;
+        self.airspeed = 0;
+        self.head_yaw = 0;
+        self.head_pitch = 0;
+        self.goal_pose = self.cockpitPose();
+        self.cur_pose = self.goal_pose;
+    }
+
+    /// Eye stays on the seat. Yaw and pitch are the head, not the ship.
+    fn cockpitPose(self: *const Camera) Pose {
+        const eye = self.seated_ctrl.seat_anchor.add(lookForward(self.hull_yaw, 0).scale(self.seated_ctrl.lean));
+        const look = lookForward(self.seated_ctrl.yaw, self.seated_ctrl.pitch);
+        return .{
+            .pos = eye,
+            .target = eye.add(look.scale(1.5)),
+            .yaw = self.seated_ctrl.yaw,
+            .pitch = self.seated_ctrl.pitch,
+            .distance = 1.5,
+            .fov_deg = self.seated_ctrl.base_fov_deg,
+        };
+    }
+
+    fn clampCockpitHead(self: *Camera) void {
+        const max_yaw: f32 = 2.05;
+        const rel = wrapPi(self.seated_ctrl.yaw - self.hull_yaw);
+        self.seated_ctrl.yaw = wrapPi(self.hull_yaw + m.clamp(rel, -max_yaw, max_yaw));
+        self.seated_ctrl.pitch = m.clamp(self.seated_ctrl.pitch, -0.95, 0.72);
+        self.seated_ctrl.lean = m.clamp(self.seated_ctrl.lean, -0.02, 0.05);
+    }
+
+    /// Leave the cockpit seat and restore the scene home walk/seat anchor.
+    pub fn exitCockpit(self: *Camera) void {
+        if (!self.cockpit_locked) return;
+        self.cockpit_locked = false;
+        self.setFromSpec(self.home, false);
+    }
+
     pub fn setMode(self: *Camera, next_mode: CameraMode) void {
+        if (self.cockpit_locked and next_mode != .seated and next_mode != .vehicle) return;
         if (self.active_mode == next_mode) return;
         const from = self.cur_pose;
         self.active_mode = next_mode;
@@ -430,22 +532,37 @@ pub const Camera = struct {
                 self.orbit_ctrl.enter(from, self.home.target);
                 self.goal_pose = self.orbit_ctrl.currentPose();
             },
-            .fly => {
-                self.fly_ctrl.enter(from);
+            .fly, .vehicle => {
+                if (next_mode == .vehicle) {
+                    self.cockpit_locked = false;
+                    var hull_pose = from;
+                    hull_pose.yaw = self.hull_yaw;
+                    hull_pose.pitch = self.hull_pitch;
+                    self.fly_ctrl.enter(hull_pose);
+                    self.head_yaw = wrapPi(from.yaw - self.hull_yaw);
+                    self.head_pitch = m.clamp(from.pitch - self.hull_pitch, -0.7, 0.55);
+                    self.fly_ctrl.yaw = self.hull_yaw;
+                    self.fly_ctrl.pitch = self.hull_pitch;
+                } else {
+                    self.fly_ctrl.enter(from);
+                }
             },
         }
     }
 
     pub fn cycleMode(self: *Camera) void {
+        if (self.cockpit_locked) return;
         switch (self.active_mode) {
             .seated, .walk => self.setMode(.fly),
             .fly => self.setMode(.orbit),
             .orbit => self.setMode(self.primaryGroundedMode()),
+            .vehicle => {}, // stay in skiff until disembark
         }
     }
 
     pub fn setFromSpec(self: *Camera, spec: CameraSpec, instant: bool) void {
         self.home = spec;
+        self.cockpit_locked = false;
         const prev_extra = self.seated_ctrl.extra_bounds;
         const prev_extra_count = self.seated_ctrl.extra_count;
         self.seated_ctrl = .{
@@ -477,8 +594,13 @@ pub const Camera = struct {
         const init_pose = switch (spec.mode) {
             .seated, .walk => self.seated_ctrl.currentPose(),
             .orbit => self.orbit_ctrl.currentPose(),
-            .fly => blk: {
+            .fly, .vehicle => blk: {
                 const sp = self.seated_ctrl.currentPose();
+                self.setHullFromEuler(sp.yaw, sp.pitch);
+                self.throttle = 0;
+                self.airspeed = 0;
+                self.head_yaw = 0;
+                self.head_pitch = 0;
                 self.fly_ctrl.enter(sp);
                 break :blk sp;
             },
@@ -512,11 +634,33 @@ pub const Camera = struct {
     }
 
     pub fn update(self: *Camera, input: *const CameraInput, dt: f32) void {
+        var locked_in = input.*;
+        if (self.cockpit_locked) {
+            // Look + lean only — no walking / jumping out of the skiff while boarded.
+            locked_in.move_fwd = 0;
+            locked_in.move_right = 0;
+            locked_in.move_up = 0;
+            locked_in.jump = false;
+            locked_in.pan_dx = 0;
+            locked_in.pan_dy = 0;
+        }
+        const use_input = if (self.cockpit_locked) &locked_in else input;
         self.goal_pose = switch (self.active_mode) {
-            .seated, .walk => self.seated_ctrl.update(input, dt),
-            .orbit => self.orbit_ctrl.update(input),
-            .fly => self.fly_ctrl.update(input, dt),
+            .seated, .walk => self.seated_ctrl.update(use_input, dt),
+            .orbit => self.orbit_ctrl.update(use_input),
+            .fly => self.fly_ctrl.update(use_input, dt),
+            .vehicle => self.updateVehicle(use_input, dt),
         };
+        if (self.cockpit_locked) {
+            self.clampCockpitHead();
+            self.goal_pose = self.cockpitPose();
+            self.cur_pose = self.goal_pose;
+            return;
+        }
+        if (self.active_mode == .vehicle) {
+            self.cur_pose = self.goal_pose;
+            return;
+        }
 
         const rate: f32 = if (self.active_mode == .fly) 24.0 else 16.0;
         const k = 1.0 - @exp(-rate * m.clamp(dt, 0.001, 0.1));
@@ -540,9 +684,130 @@ pub const Camera = struct {
     }
 
     pub fn basis(self: *const Camera) CameraBasis {
-        return poseToBasis(self.cur_pose);
+        return poseToBasisFar(self.cur_pose, self.home.far);
+    }
+
+    /// Flying the skiff. Mouse looks. W/S pitch, A/D roll, E/Q throttle. Velocity is along the nose.
+    fn updateVehicle(self: *Camera, input: *const CameraInput, dt: f32) Pose {
+        const sens = 0.0032 * input.mouse_sens;
+        const y_sign: f32 = if (input.invert_y) 1.0 else -1.0;
+        self.head_yaw = m.clamp(wrapPi(self.head_yaw - input.look_dx * sens), -1.9, 1.9);
+        self.head_pitch = m.clamp(self.head_pitch + input.look_dy * sens * y_sign, -0.65, 0.5);
+
+        // W (move_fwd > 0) pitches the nose down. D (move_right > 0) drops the right wing.
+        const pitch_rate = -input.move_fwd * 0.85 * dt;
+        const roll_rate = input.move_right * 1.35 * dt;
+        self.rotateHull(pitch_rate, roll_rate);
+
+        self.throttle = m.clamp(self.throttle + input.move_up * 0.55 * dt, 0.0, 1.0);
+        const boost: f32 = if (input.boost) 2.4 else 1.0;
+        const target = self.throttle * input.fly_speed * self.fly_ctrl.speed_mult * boost;
+        const k = 1.0 - @exp(-1.8 * m.clamp(dt, 0.001, 0.1));
+        self.airspeed = m.lerp(self.airspeed, target, k);
+        self.fly_ctrl.pos = self.fly_ctrl.pos.add(self.hull_fwd.scale(self.airspeed * dt));
+
+        const att = self.attitude();
+        self.hull_yaw = math.degreesToRadians(att.yaw_deg);
+        self.hull_pitch = math.degreesToRadians(att.pitch_deg);
+        self.fly_ctrl.yaw = self.hull_yaw;
+        self.fly_ctrl.pitch = self.hull_pitch;
+
+        const vb = self.vehicleBasis();
+        const look_pitch = std.math.asin(m.clamp(vb.fwd.y, -1.0, 1.0));
+        const look_yaw = std.math.atan2(-vb.fwd.x, -vb.fwd.z);
+        return .{
+            .pos = vb.pos,
+            .target = vb.pos.add(vb.fwd.scale(2.0)),
+            .yaw = look_yaw,
+            .pitch = look_pitch,
+            .distance = 2.0,
+            .fov_deg = self.fly_ctrl.fov_deg,
+        };
+    }
+
+    fn setHullFromEuler(self: *Camera, yaw: f32, pitch: f32) void {
+        self.hull_yaw = yaw;
+        self.hull_pitch = pitch;
+        self.hull_fwd = lookForward(yaw, pitch);
+        const world_up = if (@abs(self.hull_fwd.y) > 0.98) m.Vec3.init(0, 0, 1) else m.Vec3.up;
+        self.hull_right = self.hull_fwd.cross(world_up).normalize();
+        self.hull_up = self.hull_right.cross(self.hull_fwd).normalize();
+    }
+
+    /// Positive pitch raises the nose (about right). Positive roll drops the right wing (about forward).
+    fn rotateHull(self: *Camera, pitch_ang: f32, roll_ang: f32) void {
+        self.hull_fwd = rotateAbout(self.hull_fwd, self.hull_right, pitch_ang).normalize();
+        self.hull_up = rotateAbout(self.hull_up, self.hull_right, pitch_ang).normalize();
+        self.hull_right = rotateAbout(self.hull_right, self.hull_fwd, roll_ang).normalize();
+        self.hull_up = rotateAbout(self.hull_up, self.hull_fwd, roll_ang).normalize();
+        self.hull_fwd = self.hull_fwd.normalize();
+        self.hull_right = self.hull_fwd.cross(self.hull_up).normalize();
+        self.hull_up = self.hull_right.cross(self.hull_fwd).normalize();
+    }
+
+    pub const Attitude = struct {
+        yaw_deg: f32,
+        pitch_deg: f32,
+        roll_deg: f32,
+    };
+
+    /// Nose angles for the cockpit instruments. Positive pitch is nose up. Positive roll drops the right wing.
+    pub fn attitude(self: *const Camera) Attitude {
+        const fwd = self.hull_fwd;
+        const pitch = std.math.asin(m.clamp(fwd.y, -1.0, 1.0));
+        const yaw = std.math.atan2(-fwd.x, -fwd.z);
+        const world_up = if (@abs(fwd.y) > 0.98)
+            m.Vec3.init(0, 0, if (fwd.y > 0) 1 else -1)
+        else
+            m.Vec3.up;
+        const r0 = fwd.cross(world_up);
+        var roll: f32 = 0;
+        if (r0.lenSq() > 1e-6) {
+            const right0 = r0.normalize();
+            const up0 = right0.cross(fwd).normalize();
+            roll = std.math.atan2(-self.hull_right.dot(up0), self.hull_right.dot(right0));
+        }
+        return .{
+            .yaw_deg = std.math.radiansToDegrees(yaw),
+            .pitch_deg = std.math.radiansToDegrees(pitch),
+            .roll_deg = std.math.radiansToDegrees(roll),
+        };
+    }
+
+    /// Eye basis while flying: hull attitude plus head look. Roll banks the horizon.
+    pub fn vehicleBasis(self: *const Camera) CameraBasis {
+        const hy = self.head_yaw;
+        const hp = self.head_pitch;
+        const cy = @cos(hy);
+        const sy = @sin(hy);
+        const cp = @cos(hp);
+        const sp = @sin(hp);
+        var look = self.hull_fwd.scale(cy * cp).sub(self.hull_right.scale(sy * cp)).add(self.hull_up.scale(sp));
+        if (look.lenSq() < 1e-8) look = self.hull_fwd else look = look.normalize();
+        var up_hint = self.hull_up.scale(cp).sub(self.hull_fwd.scale(sp));
+        if (up_hint.lenSq() < 1e-8) up_hint = self.hull_up else up_hint = up_hint.normalize();
+        const right = look.cross(up_hint).normalize();
+        const up = right.cross(look).normalize();
+        const far = @max(self.home.far, 1.0);
+        const fov = self.fly_ctrl.fov_deg;
+        return .{
+            .pos = self.fly_ctrl.pos,
+            .right = right,
+            .up = up,
+            .fwd = look,
+            .fov_deg = fov,
+            .fov_tan = @tan(math.degreesToRadians(fov) * 0.5),
+            .near = if (far > 1000.0) 0.5 else 0.06,
+            .far = far,
+        };
     }
 };
+
+fn rotateAbout(v: m.Vec3, axis: m.Vec3, ang: f32) m.Vec3 {
+    const c = @cos(ang);
+    const s = @sin(ang);
+    return v.scale(c).add(axis.cross(v).scale(s)).add(axis.scale(axis.dot(v) * (1.0 - c)));
+}
 
 fn wrapPi(a: f32) f32 {
     var x = @mod(a + math.pi, math.tau);
@@ -602,4 +867,42 @@ test "walkable union lets the player cross into stitched extra rectangles only" 
     // Anchor resets keep the stitched floor.
     cam.resetHome();
     try std.testing.expectEqual(@as(usize, 1), cam.seated_ctrl.extra_count);
+}
+
+test "skiff throttle flies the nose and the stick does not" {
+    var cam = Camera{};
+    cam.setFromSpec(.{
+        .mode = .vehicle,
+        .seat_eye = m.Vec3.init(0, 2, 0),
+        .yaw_deg = 0,
+        .pitch_deg = 0,
+        .fov_deg = 60,
+    }, true);
+
+    var stick = CameraInput{ .move_fwd = 1, .fly_speed = 20 };
+    for (0..40) |_| cam.update(&stick, 1.0 / 60.0);
+    try std.testing.expect(cam.hull_fwd.y < -0.25);
+    try std.testing.expect(cam.airspeed < 0.05);
+    try std.testing.expect(cam.attitude().pitch_deg < -12.0);
+
+    var roll = CameraInput{ .move_right = 1, .fly_speed = 20 };
+    for (0..30) |_| cam.update(&roll, 1.0 / 60.0);
+    try std.testing.expect(cam.attitude().roll_deg > 20.0);
+    try std.testing.expect(cam.hull_right.y < -0.2);
+
+    const before = cam.fly_ctrl.pos;
+    var throttle = CameraInput{ .move_up = 1, .look_dx = 500, .fly_speed = 22 };
+    for (0..50) |_| cam.update(&throttle, 1.0 / 60.0);
+    try std.testing.expect(cam.throttle > 0.4);
+    try std.testing.expect(cam.airspeed > 2.0);
+    try std.testing.expect(@abs(cam.head_yaw) > 0.5);
+    const step_from = cam.fly_ctrl.pos;
+    const nose = cam.hull_fwd;
+    const look = cam.vehicleBasis().fwd;
+    cam.update(&.{ .fly_speed = 22 }, 0.05);
+    const delta = cam.fly_ctrl.pos.sub(step_from);
+    try std.testing.expect(delta.lenSq() > 0.01);
+    try std.testing.expect(delta.normalize().dot(nose) > 0.98);
+    try std.testing.expect(delta.normalize().dot(look) < 0.85);
+    try std.testing.expect(cam.fly_ctrl.pos.sub(before).lenSq() > 0.2);
 }

@@ -137,6 +137,19 @@
         .cabin_floor_lamp_pull = 0.0,
     },
 
+    .remotes = .{
+        .{
+            .name = "quincy_distant",
+            .label = "QUINCY FAR",
+            .scene = "quincy_lod_far.dfs",
+            .anchor = .planet,
+            .orbit_period_h = 10.7,
+            .orbit_radius_scale = 1.35,
+            .auto = true,
+            .min_load = 0.35,
+        },
+    },
+
     .environment = .{
         .sky_top = .{ 0.0015, 0.003, 0.009 },
         .sky_horizon = .{ 0.006, 0.014, 0.032 },
@@ -257,6 +270,13 @@
         .ruby_ball = .{ .albedo = .{ 0.78, 0.12, 0.16 }, .roughness = 0.12, .metallic = 0.05, .emission = .{ 0.12, 0.01, 0.02 } },
         .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.48, .pattern = .hazard, .pattern_scale = 2.5, .pattern_strength = 0.45 },
 
+        // Lived-in wear (scuffs, tape, stains)
+        .scuff_dark = .{ .albedo = .{ 0.10, 0.11, 0.12 }, .roughness = 0.96, .metallic = 0.0 },
+        .scuff_rub = .{ .albedo = .{ 0.20, 0.21, 0.22 }, .roughness = 0.90, .metallic = 0.04 },
+        .worn_paint = .{ .albedo = .{ 0.58, 0.56, 0.52 }, .roughness = 0.78, .metallic = 0.04 },
+        .tape_patch = .{ .albedo = .{ 0.74, 0.72, 0.66 }, .roughness = 0.72, .metallic = 0.0 },
+        .stain_ring = .{ .albedo = .{ 0.18, 0.13, 0.10 }, .roughness = 0.55, .metallic = 0.0 },
+
         // Emissive Lamps & Indicators
         .lamp_bulb = .{ .albedo = .{ 1.0, 0.92, 0.75 }, .roughness = 0.2, .emission = .{ 3.6, 2.5, 1.2 } },
         .desk_lamp_bulb = .{
@@ -343,6 +363,18 @@
                 // Deck floor + cozy woven rug
                 .{ .name = "deck_floor", .shape = .{ .box = .{ .dim = .{ 4.90, 0.08, 4.40 } } }, .pos = .{ 0.0, -0.04, 0.55 }, .material = .deck_floor },
                 .{ .name = "cabin_rug", .shape = .{ .bevel_box = .{ .dim = .{ 2.55, 0.012, 1.95 }, .bevel = 0.004 } }, .pos = .{ -0.04, 0.006, 0.68 }, .material = .cabin_rug },
+
+                // --- Lived-in wear: scuffs, rubbed paint, and patch repairs ---
+                // Boot scuffs along the deck traffic lane
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 0.002, 0.06 } } }, .pos = .{ -0.18, 0.0015, 1.65 }, .rot = .{ 0, 12, 0 }, .material = .scuff_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 0.002, 0.05 } } }, .pos = .{ 0.24, 0.0015, 1.78 }, .rot = .{ 0, -8, 0 }, .material = .scuff_rub },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.002, 0.04 } } }, .pos = .{ 0.55, 0.0015, 0.95 }, .rot = .{ 0, 22, 0 }, .material = .scuff_dark },
+                // Worn paint rub on the starboard lower wall (shoulder/gear contact)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.18, 0.42 } } }, .pos = .{ 2.338, 0.72, 1.10 }, .material = .worn_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.10, 0.26 } } }, .pos = .{ 2.338, 0.54, 1.34 }, .material = .scuff_rub },
+                // Tape patch over a hairline panel seam near the aft door
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.06, 0.003 } } }, .pos = .{ -0.88, 0.42, 2.636 }, .rot = .{ 0, 0, -4 }, .material = .tape_patch },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.05, 0.003 } } }, .pos = .{ -0.86, 0.49, 2.636 }, .rot = .{ 0, 0, 3 }, .material = .tape_patch },
 
                 // Ceiling deck + warm recessed light coves
                 .{ .shape = .{ .box = .{ .dim = .{ 4.90, 0.08, 4.40 } } }, .pos = .{ 0.0, 2.86, 0.55 }, .material = .hull_wall },
@@ -975,6 +1007,28 @@
                 // Spine bar + ribbed ergonomic backrest (kept below seated eye height 1.25m so it never blocks backward gaze!)
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.46, 0.035 }, .bevel = 0.008 } }, .pos = .{ 0, 0.68, -0.24 }, .rot = .{ -8, 0, 0 }, .material = .gunmetal },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.46, 0.075 }, .bevel = 0.022 } }, .pos = .{ 0, 0.82, -0.22 }, .rot = .{ -8, 0, 0 }, .material = .cognac_leather },
+            },
+        },
+
+        // --- Lived-in wear: scuffs, stains, tape repairs (small story details) ---
+        .{
+            .name = "cabin_wear_marks",
+            .role = .props,
+            .children = .{
+                // Boot scuffs along the deck traffic lane
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 0.002, 0.06 } } }, .pos = .{ -0.18, 0.0015, 1.65 }, .rot = .{ 0, 12, 0 }, .material = .scuff_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 0.002, 0.05 } } }, .pos = .{ 0.24, 0.0015, 1.78 }, .rot = .{ 0, -8, 0 }, .material = .scuff_rub },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.002, 0.04 } } }, .pos = .{ 0.55, 0.0015, 0.95 }, .rot = .{ 0, 22, 0 }, .material = .scuff_dark },
+                // Worn paint rub on starboard lower wall (shoulder/gear contact)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.18, 0.42 } } }, .pos = .{ 2.338, 0.72, 1.10 }, .material = .worn_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.10, 0.26 } } }, .pos = .{ 2.338, 0.54, 1.34 }, .material = .scuff_rub },
+                // Tape patch over a hairline panel seam near the aft door
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.06, 0.003 } } }, .pos = .{ -0.88, 0.42, 2.636 }, .rot = .{ 0, 0, -4 }, .material = .tape_patch },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.05, 0.003 } } }, .pos = .{ -0.86, 0.49, 2.636 }, .rot = .{ 0, 0, 3 }, .material = .tape_patch },
+                // Coffee ring stain on the desk + worn front lip nick
+                .{ .shape = .{ .cylinder = .{ .r = 0.042, .h = 0.0015, .sides = 16 } }, .pos = .{ -0.30, 0.761, -0.62 }, .material = .stain_ring },
+                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.0016, .sides = 16 } }, .pos = .{ -0.30, 0.7615, -0.62 }, .material = .walnut },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.06, 0.008, 0.006 } } }, .pos = .{ 0.12, 0.738, -0.122 }, .material = .worn_paint },
             },
         },
 

@@ -3,17 +3,19 @@ const std = @import("std");
 /// Pure cursor visibility state machine shared with the GTK4/Wayland host bridge.
 ///
 /// Rules:
-/// 1. Pressing Esc forces the cursor visible NO MATTER WHAT without exception for
+/// 1. Hovering the title bar area (or fullscreen exit button) NEVER hides the cursor.
+/// 2. Pressing Esc forces the cursor visible NO MATTER WHAT without exception for
 ///    the next 30 seconds (`ESC_REVEAL_DURATION_US`).
-/// 2. Outside the 30-second Esc window, the cursor is hidden whenever the game
-///    window has focus, and shown whenever the game window does not have focus.
-/// 3. Once the 30-second Esc window expires, a currently-focused game window
-///    immediately re-hides the cursor.
+/// 3. Outside the title bar and the 30-second Esc window, the cursor is hidden
+///    whenever the game window has focus, and shown whenever it does not.
+/// 4. Once the 30-second Esc window expires, a currently-focused game window
+///    immediately re-hides the cursor (unless hovering the title bar).
 pub const CursorPolicy = extern struct {
     reveal_until_us: i64 = 0,
     window_focused: bool = false,
     reveal_active: bool = false,
-    _pad: [6]u8 = .{ 0, 0, 0, 0, 0, 0 },
+    over_titlebar: bool = false,
+    _pad: [5]u8 = .{ 0, 0, 0, 0, 0 },
 
     pub const ESC_REVEAL_DURATION_US: i64 = 30 * 1_000_000;
 
@@ -34,6 +36,10 @@ pub const CursorPolicy = extern struct {
         self.window_focused = focused;
     }
 
+    pub fn setOverTitlebar(self: *CursorPolicy, over: bool) void {
+        self.over_titlebar = over;
+    }
+
     pub fn onEscapePressed(self: *CursorPolicy, now_us: i64) void {
         self.reveal_active = true;
         self.reveal_until_us = now_us + ESC_REVEAL_DURATION_US;
@@ -45,6 +51,9 @@ pub const CursorPolicy = extern struct {
     }
 
     pub fn shouldHideCursor(self: *CursorPolicy, now_us: i64) bool {
+        if (self.over_titlebar) {
+            return false;
+        }
         if (self.isForceVisible(now_us)) {
             return false;
         }
@@ -67,6 +76,10 @@ pub export fn df_cursor_policy_init(policy: ?*CursorPolicy) callconv(.c) void {
 
 pub export fn df_cursor_policy_set_window_focused(policy: ?*CursorPolicy, focused: bool, now_us: i64) callconv(.c) void {
     if (policy) |p| p.setWindowFocused(focused, now_us);
+}
+
+pub export fn df_cursor_policy_set_over_titlebar(policy: ?*CursorPolicy, over: bool) callconv(.c) void {
+    if (policy) |p| p.setOverTitlebar(over);
 }
 
 pub export fn df_cursor_policy_on_escape(policy: ?*CursorPolicy, now_us: i64) callconv(.c) void {
@@ -161,4 +174,18 @@ test "repeated esc press extends the 30s reveal window from latest press" {
     try std.testing.expect(!cp.shouldHideCursor(t0 + 35_000_000));
     try std.testing.expect(!cp.shouldHideCursor(t1 + 29_999_999));
     try std.testing.expect(cp.shouldHideCursor(t1 + CursorPolicy.ESC_REVEAL_DURATION_US));
+}
+
+test "cursor is never hidden while over the title bar area" {
+    var cp = CursorPolicy{};
+    const t0: i64 = 1_000_000;
+    cp.setWindowFocused(true, t0);
+    try std.testing.expect(cp.shouldHideCursor(t0));
+
+    cp.setOverTitlebar(true);
+    try std.testing.expect(!cp.shouldHideCursor(t0));
+    try std.testing.expect(!cp.shouldHideCursor(t0 + 60_000_000));
+
+    cp.setOverTitlebar(false);
+    try std.testing.expect(cp.shouldHideCursor(t0 + 60_000_000));
 }

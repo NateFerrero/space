@@ -106,8 +106,8 @@ test "Mancala minigame executes stone sowing, extra turn, and AI turn in VM byte
     for (0..30) |_| tab.step(0.05);
     try std.testing.expectEqual(@as(u8, aeries_os.AppId.launcher), tab.vm.ram[syms.g_app]);
 
-    // Click Card 1: Mancala (x=90, y=75)
-    clickVm(tab, 90, 75);
+    // Click Mancala card (page 0, col 0 row 0: x=10..118, y=36..108)
+    clickVm(tab, 40, 60);
     try std.testing.expectEqual(@as(u8, aeries_os.AppId.mancala), tab.vm.ram[syms.g_app]);
 
     // Verify initial board: 4 stones per pit, 0 in stores
@@ -147,8 +147,8 @@ test "Mini Notes app edits text and persists across VM hardware reboot via NVRAM
 
     for (0..30) |_| tab.step(0.05);
 
-    // Click Card 3: Mini Notes (x=90, y=170)
-    clickVm(tab, 90, 170);
+    // Click Notes card (page 0, col 2 row 0: x=242..350, y=36..108)
+    clickVm(tab, 280, 60);
     try std.testing.expectEqual(@as(u8, aeries_os.AppId.notes), tab.vm.ram[syms.g_app]);
 
     // Select Note 3 tab (x=40, y = 26 + 2*32 + 14 = 104)

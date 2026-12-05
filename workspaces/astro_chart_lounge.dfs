@@ -1,0 +1,523 @@
+.{
+    .space = 1,
+    .name = "Sector C-01B // Astro-Chart Lounge",
+    .description = "Cozy off-bridge chart room on DEEP-89: light-table star charts, a brass sextant, pinned constellations, a viewport telescope, and the crew's 'lucky' rubber duck navigator. A lived-in nook for plotting courses and arguing about Tau-9.",
+    .time = .{ .duration = 24.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.75, 1.58, 0.0 },
+        .target = .{ 2.40, 1.30, -0.20 },
+        .distance = 3.2,
+        .yaw = -90.0,
+        .pitch = -4.0,
+        .fov = 62.0,
+        .walk_speed = 2.2,
+        .bounds = .{ 0.35, 3.75, -1.65, 1.65 },
+    },
+
+    .spawns = .{
+        .from_command_bridge = .{
+            .mode = .walk,
+            .pos = .{ 0.75, 1.58, 0.0 },
+            .yaw = -90.0,
+            .pitch = -4.0,
+            .fov = 62.0,
+            .walk_speed = 2.2,
+            .bounds = .{ 0.35, 3.75, -1.65, 1.65 },
+            .entry_from = .{ -0.05, 1.56, 0.0 },
+            .entry_yaw = -90.0,
+            .entry_pitch = -2.0,
+        },
+    },
+
+    .computers = .{
+        .chart_plotter = .{
+            .title = "ASTRO-CHART PLOTTER // C-01B",
+            .subtitle = "MANUAL EPHEMERIS & COURSE SKETCHPAD • TAU-9 SYSTEM",
+            .theme = .cyan,
+            .usage_guide = "Off-duty chart plotter for hand-checked courses. Use [1] to stamp a plotted fix, [2] to toggle the light-table glow, [3] to hail the lucky duck (pure morale).",
+            .lines = .{
+                "CHART SET       : TAU-9 / L4 APPROACH SHEETS",
+                "PLOT STATE      : FREEHAND (PENCIL MODE)",
+                "LAST FIX        : 19:14:07 • RING DRIFT 0.004 m/s",
+                "MORALE OBJECT   : RUBBER DUCK [STANDBY]",
+                "> RUN [1] TO STAMP A NAV FIX",
+            },
+            .states = .{
+                .{
+                    .when = "nav_fix_stamped & !duck_hailed",
+                    .theme = .green,
+                    .lines = .{
+                        "CHART SET       : TAU-9 / L4 APPROACH SHEETS",
+                        "PLOT STATE      : FIX STAMPED [INKED]",
+                        "LAST FIX        : NOW • CONFIRMED BY HUMAN EYES",
+                        "MORALE OBJECT   : RUBBER DUCK [STANDBY]",
+                        "> [2] LIGHT-TABLE BOOST • [3] HAIL DUCK",
+                    },
+                },
+                .{
+                    .when = "duck_hailed",
+                    .theme = .amber,
+                    .lines = .{
+                        "CHART SET       : TAU-9 / L4 APPROACH SHEETS",
+                        "PLOT STATE      : FIX STAMPED [INKED]",
+                        "MORALE OBJECT   : RUBBER DUCK [HAILED]",
+                        "DUCK SAYS       : \"COURSE GOOD. TRUST THE MATH.\"",
+                        "> MORALE +10 • TAU-9 STILL BEAUTIFUL",
+                    },
+                },
+            },
+            .actions = .{
+                .{
+                    .label = "Stamp Manual Nav Fix",
+                    .done_label = "Nav Fix Stamped",
+                    .desc = "Marks the current Tau-9 approach fix on the chart stack.",
+                    .set_var = .nav_fix_stamped,
+                    .toast = "Nav fix stamped in ink. The old-fashioned way.",
+                },
+                .{
+                    .label = "Toggle Light-Table Boost",
+                    .desc = "Boosts the chart table backlight glow.",
+                    .toggle_var = .chart_boost,
+                    .toast = "Chart light-table boost toggled",
+                },
+                .{
+                    .label = "Hail the Lucky Duck Navigator",
+                    .done_label = "Duck Hailed (Sage Advice Received)",
+                    .desc = "Consults the room's rubber duck for morale and questionable guidance.",
+                    .set_var = .duck_hailed,
+                    .toast = "The duck squeaks: 'Course good. Trust the math.'",
+                },
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "return_to_command_bridge",
+            .label = "Main Command Bridge • C-01",
+            .prompt = "Return to Bridge",
+            .instructions = "Astro-Chart Lounge hatch: press Space or Click to step back onto the Command Bridge.",
+            .pos = .{ 0.08, 1.28, 0.0 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 4.5,
+            .target_scene = "command_bridge.dfs",
+            .target_spawn = .from_astro_lounge,
+            .cutscene_cam_pos = .{ 0.85, 1.52, 0.0 },
+            .cutscene_cam_target = .{ -0.15, 1.40, 0.0 },
+            .cutscene_fov = 48.0,
+            .cutscene_title = "HATCH // C-01B",
+            .cutscene_subtitle = "ASTRO-CHART LOUNGE  >>  MAIN COMMAND BRIDGE",
+        },
+        .{
+            .name = "use_chart_plotter",
+            .computer = .chart_plotter,
+            .label = "Chart Plotter",
+            .prompt = "Use Plotter",
+            .instructions = "Chart plotter terminal: stamp fixes, boost the light table, or hail the lucky duck.",
+            .pos = .{ 2.18, 1.02, -0.92 },
+            .normal = .{ 0.0, 0.2, 1.0 },
+            .max_distance = 4.8,
+        },
+        .{
+            .name = "lounge_lamp_pull",
+            .toggle_var = .lounge_lamp_on,
+            .default_on = true,
+            .label = "Lounge Lamp",
+            .prompt = "Turn Off Lamp",
+            .off_prompt = "Turn On Lamp",
+            .hint = "Pull chain",
+            .toast_on = "Chart lounge lamp turned ON",
+            .toast_off = "Chart lounge lamp turned OFF",
+            .instructions = "Brass pull chain under the lamp shade.",
+            .pos = .{ 3.35, 1.34, 1.18 },
+            .normal = .{ -0.7, 0.0, -0.7 },
+            .max_distance = 3.8,
+        },
+    },
+
+    .glances = .{
+        .{ .name = "Chart Table", .yaw = -90.0, .pitch = -10.0, .lean = 0.0 },
+        .{ .name = "Constellation Board", .yaw = -180.0, .pitch = -2.0, .lean = 0.0 },
+        .{ .name = "Viewport & Telescope", .yaw = 0.0, .pitch = 2.0, .lean = 0.05 },
+        .{ .name = "Back to Bridge", .yaw = 90.0, .pitch = -2.0, .lean = 0.0 },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .slow_pulse = "0.5 + 0.5 * sin(t * tau / 7.0)",
+        .nav_fix_stamped = 0.0,
+        .chart_boost = 0.0,
+        .duck_hailed = 0.0,
+        .lounge_lamp_on = 1.0,
+        .lounge_lamp_pull = 0.0,
+        .plotter_glow = "0.55 + 0.45 * chart_boost + 0.08 * slow_pulse",
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.0012, 0.0028, 0.0098 },
+        .sky_horizon = .{ 0.008, 0.020, 0.044 },
+        .sky_bottom = .{ 0.002, 0.003, 0.008 },
+        .nebula_color = .{ 0.10, 0.28, 0.40 },
+        .nebula_accent = .{ 0.58, 0.24, 0.14 },
+        .planet_dir = .{ -0.20, 0.18, -0.96 },
+        .planet_color = .{ 0.86, 0.65, 0.42 },
+        .planet_radius = 0.12,
+        .star_density = 1.6,
+        .sun_dir = .{ -0.58, 0.46, -0.67 },
+        .sun_color = .{ 0.84, 0.91, 1.0 },
+        .sun_intensity = 0.42,
+        .hemi_sky = .{ 0.16, 0.20, 0.30 },
+        .hemi_ground = .{ 0.20, 0.14, 0.10 },
+        .ambient = 0.28,
+        .fog_color = .{ 0.018, 0.024, 0.038 },
+        .fog_density = 0.010,
+    },
+
+    .lights = .{
+        .{
+            .name = "overhead_warm",
+            .pos = .{ 2.0, 2.45, 0.0 },
+            .color = .{ 1.0, 0.90, 0.74 },
+            .intensity = 2.0,
+            .radius = 5.5,
+        },
+        .{
+            .name = "chart_table_glow",
+            .pos = .{ 2.1, 1.15, -0.15 },
+            .color = .{ 0.42, 0.92, 1.0 },
+            .intensity = "1.2 + 0.9 * chart_boost",
+            .radius = 3.2,
+        },
+        .{
+            .name = "lounge_lamp",
+            .pos = .{ 3.35, 1.62, 1.18 },
+            .color = .{ 1.0, 0.72, 0.36 },
+            .intensity = "2.0 * lounge_lamp_on",
+            .radius = 3.8,
+        },
+        .{
+            .name = "viewport_starlight",
+            .pos = .{ 3.8, 1.7, -1.2 },
+            .color = .{ 0.72, 0.86, 1.0 },
+            .intensity = 0.9,
+            .radius = 3.0,
+        },
+    },
+
+    .materials = .{
+        .deck_floor = .{ .albedo = .{ 0.14, 0.145, 0.165 }, .roughness = 0.52, .metallic = 0.18, .pattern = .hull_panel, .pattern_scale = 1.1, .pattern_strength = 0.22 },
+        .hull_wall = .{ .albedo = .{ 0.22, 0.24, 0.28 }, .roughness = 0.56, .metallic = 0.18, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.18 },
+        .hull_cream = .{ .albedo = .{ 0.74, 0.71, 0.65 }, .roughness = 0.52, .metallic = 0.05, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.10 },
+        .hull_slate = .{ .albedo = .{ 0.28, 0.32, 0.36 }, .roughness = 0.50, .metallic = 0.24, .pattern = .hull_panel, .pattern_scale = 1.0, .pattern_strength = 0.16 },
+        .titanium = .{ .albedo = .{ 0.58, 0.60, 0.64 }, .roughness = 0.28, .metallic = 0.78, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.20 },
+        .gunmetal = .{ .albedo = .{ 0.13, 0.14, 0.16 }, .roughness = 0.36, .metallic = 0.66, .pattern = .brushed_metal, .pattern_scale = 2.5, .pattern_strength = 0.16 },
+        .brass = .{ .albedo = .{ 0.86, 0.64, 0.30 }, .roughness = 0.24, .metallic = 0.86, .pattern = .brushed_metal, .pattern_scale = 4.0, .pattern_strength = 0.14 },
+        .walnut = .{ .albedo = .{ 0.40, 0.23, 0.125 }, .roughness = 0.38, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.4, .pattern_strength = 0.26 },
+        .oak_light = .{ .albedo = .{ 0.62, 0.46, 0.28 }, .roughness = 0.44, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.0, .pattern_strength = 0.18 },
+        .cognac_leather = .{ .albedo = .{ 0.52, 0.26, 0.13 }, .roughness = 0.50, .pattern = .fabric, .pattern_scale = 4.0, .pattern_strength = 0.12, .sheen = 0.25 },
+        .canvas = .{ .albedo = .{ 0.78, 0.74, 0.64 }, .roughness = 0.86, .pattern = .fabric, .pattern_scale = 5.0, .pattern_strength = 0.18, .sheen = 0.18 },
+        .paper_chart = .{ .albedo = .{ 0.90, 0.87, 0.78 }, .roughness = 0.86, .pattern = .linen, .pattern_scale = 9.0, .pattern_strength = 0.10 },
+        .paper_ink = .{ .albedo = .{ 0.86, 0.84, 0.76 }, .roughness = 0.82, .pattern = .linen, .pattern_scale = 10.0, .pattern_strength = 0.12 },
+        .cork_board = .{ .albedo = .{ 0.62, 0.46, 0.28 }, .roughness = 0.96, .pattern = .stucco, .pattern_scale = 10.0, .pattern_strength = 0.24 },
+        .rubber_duck = .{ .albedo = .{ 0.98, 0.78, 0.12 }, .roughness = 0.28, .metallic = 0.0, .clearcoat = 0.35, .clearcoat_roughness = 0.12 },
+        .duck_beak = .{ .albedo = .{ 0.95, 0.42, 0.12 }, .roughness = 0.35, .metallic = 0.0 },
+        .crt_bezel_dark = .{ .albedo = .{ 0.06, 0.065, 0.075 }, .roughness = 0.24, .metallic = 0.08 },
+        .retro_beige = .{ .albedo = .{ 0.78, 0.74, 0.65 }, .roughness = 0.42, .metallic = 0.02 },
+        .accent_teal = .{ .albedo = .{ 0.16, 0.52, 0.56 }, .roughness = 0.36, .metallic = 0.06 },
+        .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32, .metallic = 0.04 },
+        .terracotta = .{ .albedo = .{ 0.66, 0.32, 0.20 }, .roughness = 0.72, .metallic = 0.0 },
+        .plant_green = .{ .albedo = .{ 0.22, 0.52, 0.24 }, .roughness = 0.56, .pattern = .foliage, .pattern_scale = 2.0, .pattern_strength = 0.30, .sheen = 0.22 },
+        .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 2.6, .pattern_strength = 0.48 },
+        .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.4, 1.8, 1.0 } },
+        .strip_cyan = .{ .albedo = .{ 0.25, 0.88, 1.0 }, .roughness = 0.2, .emission = .{ 0.32, 1.55, 2.0 } },
+        .chart_glow = .{ .albedo = .{ 0.45, 0.92, 1.0 }, .roughness = 0.18, .emission = "[0.55, 1.8, 2.2] * plotter_glow" },
+        .lamp_bulb = .{
+            .albedo = "mix([0.32, 0.30, 0.28], [1.0, 0.92, 0.75], lounge_lamp_on)",
+            .roughness = 0.2,
+            .emission = "[3.4, 2.4, 1.2] * lounge_lamp_on",
+        },
+        .led_green = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = .{ 0.25, 1.85, 0.55 } },
+        .led_amber_pulse = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.1, 1.1, 0.2] * (0.45 + 0.55 * pulse)" },
+        // Lived-in wear
+        .scuff_dark = .{ .albedo = .{ 0.10, 0.11, 0.12 }, .roughness = 0.96, .metallic = 0.0 },
+        .scuff_rub = .{ .albedo = .{ 0.22, 0.23, 0.24 }, .roughness = 0.90, .metallic = 0.05 },
+        .worn_paint = .{ .albedo = .{ 0.60, 0.58, 0.52 }, .roughness = 0.78, .metallic = 0.04 },
+        .tape_patch = .{ .albedo = .{ 0.76, 0.74, 0.68 }, .roughness = 0.72, .metallic = 0.0 },
+        .coffee_stain = .{ .albedo = .{ 0.20, 0.14, 0.10 }, .roughness = 0.60, .metallic = 0.0 },
+    },
+
+    .prefabs = .{
+        .star_chart_roll = .{
+            .children = .{
+                .{ .shape = .{ .cylinder = .{ .r = 0.028, .h = 0.42, .sides = 12 } }, .rot = .{ 0, 0, 90 }, .material = .paper_chart },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.44, .sides = 8 } }, .rot = .{ 0, 0, 90 }, .material = .oak_light },
+            },
+        },
+        .book_stack = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.035, 0.24 }, .bevel = 0.004 } }, .pos = .{ 0, 0.0175, 0 }, .material = .accent_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.17, 0.032, 0.23 }, .bevel = 0.004 } }, .pos = .{ 0.01, 0.051, 0.005 }, .rot = .{ 0, 8, 0 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.028, 0.22 }, .bevel = 0.004 } }, .pos = .{ -0.005, 0.081, -0.004 }, .rot = .{ 0, -5, 0 }, .material = .retro_beige },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =================================================================
+        // 1. ROOM SHELL (small cozy chart lounge off the bridge starboard wing)
+        //    Local frame: origin at hatch center on bridge-side wall (x=0).
+        //    +X goes into the room, +Z is room-left, -Z room-right when facing in.
+        // =================================================================
+        .{
+            .name = "lounge_shell",
+            .role = .architecture,
+            .children = .{
+                // Floor + ceiling
+                .{ .shape = .{ .box = .{ .dim = .{ 4.10, 0.08, 3.80 } } }, .pos = .{ 2.05, -0.04, 0.0 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.10, 0.08, 3.80 } } }, .pos = .{ 2.05, 2.74, 0.0 }, .material = .hull_wall },
+                // Warm runner rug
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.20, 0.012, 1.40 }, .bevel = 0.004 } }, .pos = .{ 2.10, 0.006, 0.10 }, .material = .cognac_leather },
+
+                // Walls: back (x=4.1), left (z=+1.9), right (z=-1.9), front (x=0) with door opening
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.78, 3.80 } } }, .pos = .{ 4.14, 1.35, 0.0 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.10, 2.78, 0.08 } } }, .pos = .{ 2.05, 1.35, 1.94 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.10, 2.78, 0.08 } } }, .pos = .{ 2.05, 1.35, -1.94 }, .material = .hull_wall },
+                // Front wall segments around door opening (door centered at z=0, width 1.1, height 2.2)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.78, 1.35 } } }, .pos = .{ -0.04, 1.35, -1.225 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.78, 1.35 } } }, .pos = .{ -0.04, 1.35, 1.225 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.58, 1.10 } } }, .pos = .{ -0.04, 2.49, 0.0 }, .material = .hull_wall },
+
+                // Cream wainscot + brass rail
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.90, 3.60 }, .bevel = 0.008 } }, .pos = .{ 4.08, 0.50, 0.0 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.90, 0.90, 0.03 }, .bevel = 0.008 } }, .pos = .{ 2.05, 0.50, 1.88 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.90, 0.90, 0.03 }, .bevel = 0.008 } }, .pos = .{ 2.05, 0.50, -1.88 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.025, 3.60 } } }, .pos = .{ 4.06, 0.96, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.90, 0.025, 0.02 } } }, .pos = .{ 2.05, 0.96, 1.86 }, .material = .brass },
+
+                // Ceiling warm strip
+                .{ .shape = .{ .box = .{ .dim = .{ 2.40, 0.02, 0.08 } } }, .pos = .{ 2.0, 2.67, 0.0 }, .material = .strip_warm },
+
+                // Starboard-side viewport (on right wall z = -1.9) looking out to space
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.20, 0.08, 0.10 }, .bevel = 0.01 } }, .pos = .{ 2.60, 1.05, -1.86 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.20, 0.08, 0.10 }, .bevel = 0.01 } }, .pos = .{ 2.60, 2.05, -1.86 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 1.08, 0.10 }, .bevel = 0.01 } }, .pos = .{ 2.00, 1.55, -1.86 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 1.08, 0.10 }, .bevel = 0.01 } }, .pos = .{ 3.20, 1.55, -1.86 }, .material = .titanium },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.10, 0.92, 0.02 } } }, .pos = .{ 2.60, 1.55, -1.92 }, .material = .strip_cyan },
+
+                // Door frame + plaque back to bridge (at x ~ 0)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.24, 0.10 }, .bevel = 0.012 } }, .pos = .{ -0.02, 1.12, -0.60 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.24, 0.10 }, .bevel = 0.012 } }, .pos = .{ -0.02, 1.12, 0.60 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.12, 1.30 }, .bevel = 0.012 } }, .pos = .{ -0.02, 2.28, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.03, 0.04, 1.10 } } }, .pos = .{ 0.02, 0.02, 0.0 }, .material = .hazard_trim },
+                .{
+                    .pos = .{ 0.03, 2.45, 0.0 },
+                    .rot = .{ 0, 90, 0 },
+                    .screen = .{
+                        .size = .{ 0.72, 0.11 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .title = "C-01 MAIN BRIDGE",
+                    },
+                },
+
+                // --- Lived-in wear (scuffs, tape, rubbed paint) ---
+                .{ .shape = .{ .box = .{ .dim = .{ 0.26, 0.002, 0.06 } } }, .pos = .{ 0.70, 0.0015, 0.20 }, .rot = .{ 0, 18, 0 }, .material = .scuff_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.002, 0.05 } } }, .pos = .{ 1.10, 0.0015, -0.25 }, .rot = .{ 0, -12, 0 }, .material = .scuff_rub },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.16, 0.30 } } }, .pos = .{ 4.06, 0.78, -0.90 }, .material = .worn_paint },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.05, 0.003 } } }, .pos = .{ 1.40, 0.44, 1.865 }, .rot = .{ 0, 0, -5 }, .material = .tape_patch },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.04, 0.003 } } }, .pos = .{ 1.42, 0.50, 1.865 }, .rot = .{ 0, 0, 3 }, .material = .tape_patch },
+            },
+        },
+
+        // =================================================================
+        // 2. CHART TABLE (light table) + plotter + tools + lucky duck
+        // =================================================================
+        .{
+            .name = "chart_table",
+            .role = .furniture,
+            .pos = .{ 2.10, 0.0, -0.95 },
+            .children = .{
+                // Table top (light table) and legs
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.40, 0.06, 0.90 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.78, 0.0 }, .material = .walnut },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.10, 0.02, 0.64 } } }, .pos = .{ 0.0, 0.80, 0.0 }, .material = .chart_glow },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 0.75, .sides = 10 } }, .pos = .{ -0.60, 0.375, -0.36 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 0.75, .sides = 10 } }, .pos = .{ 0.60, 0.375, -0.36 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 0.75, .sides = 10 } }, .pos = .{ -0.60, 0.375, 0.36 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 0.75, .sides = 10 } }, .pos = .{ 0.60, 0.375, 0.36 }, .material = .gunmetal },
+
+                // Paper star charts spread on the light table (textured paper/linen)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.62, 0.006, 0.44 } } }, .pos = .{ -0.18, 0.814, 0.06 }, .rot = .{ 0, -6, 0 }, .material = .paper_chart },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.48, 0.006, 0.34 } } }, .pos = .{ 0.28, 0.820, -0.08 }, .rot = .{ 0, 14, 0 }, .material = .paper_ink },
+                // Brass straightedge and pencil
+                .{ .shape = .{ .box = .{ .dim = .{ 0.46, 0.008, 0.04 } } }, .pos = .{ -0.10, 0.824, -0.18 }, .rot = .{ 0, 22, 0 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.006, .h = 0.18, .sides = 8 } }, .pos = .{ 0.30, 0.828, 0.18 }, .rot = .{ 90, 0, 75 }, .material = .accent_orange },
+
+                // Small chart plotter screen on a stand
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.20, 0.05 }, .bevel = 0.008 } }, .pos = .{ -0.42, 0.94, -0.22 }, .rot = .{ -18, 20, 0 }, .material = .retro_beige },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 0.16, 0.02 }, .bevel = 0.006 } }, .pos = .{ -0.42, 0.945, -0.20 }, .rot = .{ -18, 20, 0 }, .material = .crt_bezel_dark },
+                .{
+                    .pos = .{ -0.42, 0.948, -0.188 },
+                    .rot = .{ -18, 20, 0 },
+                    .screen = .{
+                        .size = .{ 0.24, 0.13 },
+                        .theme = .cyan,
+                        .mode = .terminal,
+                        .font_scale = 0.72,
+                        .title = "PLOTTER C-01B",
+                        .lines = .{ "FIX: TAU-9 L4", "DRIFT 0.004 m/s" },
+                        .states = .{
+                            .{ .when = "nav_fix_stamped", .theme = .green, .lines = .{ "FIX STAMPED", "INKED • VERIFIED" } },
+                        },
+                    },
+                },
+
+                // Brass sextant (fun character prop)
+                .{
+                    .pos = .{ 0.44, 0.86, 0.18 },
+                    .rot = .{ 0, -30, 0 },
+                    .children = .{
+                        .{ .shape = .{ .torus = .{ .major = 0.09, .minor = 0.008, .arc_deg = 120, .sides = 16, .tube_sides = 6 } }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.16, .sides = 8 } }, .pos = .{ 0.0, 0.0, 0.02 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.03, 0.02, 0.005 } } }, .pos = .{ 0.0, 0.05, 0.06 }, .material = .accent_teal },
+                    },
+                },
+
+                // THE LUCKY RUBBER DUCK NAVIGATOR (fun/character)
+                .{
+                    .name = "lucky_duck",
+                    .pos = .{ -0.05, 0.84, -0.28 },
+                    .rot = .{ 0, 35, 0 },
+                    .children = .{
+                        .{ .shape = .{ .sphere = .{ .radii = .{ 0.045, 0.038, 0.055 }, .rings = 8, .sectors = 12 } }, .pos = .{ 0.0, 0.034, 0.0 }, .material = .rubber_duck },
+                        .{ .shape = .{ .sphere = .{ .r = 0.028, .rings = 8, .sectors = 10 } }, .pos = .{ 0.0, 0.072, 0.032 }, .material = .rubber_duck },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.028, 0.010, 0.028 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.064, 0.058 }, .material = .duck_beak },
+                        .{ .shape = .{ .sphere = .{ .r = 0.004, .rings = 4, .sectors = 6 } }, .pos = .{ -0.010, 0.078, 0.054 }, .material = .crt_bezel_dark },
+                        .{ .shape = .{ .sphere = .{ .r = 0.004, .rings = 4, .sectors = 6 } }, .pos = .{ 0.010, 0.078, 0.054 }, .material = .crt_bezel_dark },
+                        // tiny brass "captain" epaulet
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.018, 0.004, 0.012 } } }, .pos = .{ -0.028, 0.052, 0.010 }, .rot = .{ 0, 0, 20 }, .material = .brass },
+                    },
+                },
+
+                // Coffee mug ring stain + mug (lived-in)
+                .{ .shape = .{ .cylinder = .{ .r = 0.034, .h = 0.0015, .sides = 14 } }, .pos = .{ 0.48, 0.812, -0.28 }, .material = .coffee_stain },
+                .{ .shape = .{ .cylinder = .{ .r = 0.028, .r_top = 0.032, .h = 0.062, .sides = 10 } }, .pos = .{ 0.52, 0.842, 0.30 }, .material = .accent_teal },
+                .{ .shape = .{ .torus = .{ .major = 0.020, .minor = 0.004, .arc_deg = 180, .sides = 10, .tube_sides = 6 } }, .pos = .{ 0.552, 0.842, 0.30 }, .rot = .{ 0, 90, 0 }, .material = .accent_teal },
+            },
+        },
+
+        // =================================================================
+        // 3. CONSTELLATION PIN BOARD (back wall) + shelves with clutter
+        // =================================================================
+        .{
+            .name = "constellation_board",
+            .role = .props,
+            .pos = .{ 4.02, 1.45, 0.70 },
+            .rot = .{ 0, -90, 0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.10, 0.75, 0.04 }, .bevel = 0.012 } }, .material = .walnut },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.00, 0.65, 0.02 } } }, .pos = .{ 0.0, 0.0, 0.02 }, .material = .cork_board },
+                // Pinned star charts / notes (paper texture) + colored pins
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 0.20, 0.006 } } }, .pos = .{ -0.28, 0.12, 0.035 }, .rot = .{ 0, 0, -4 }, .material = .paper_chart },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 0.18, 0.006 } } }, .pos = .{ 0.10, 0.16, 0.035 }, .rot = .{ 0, 0, 6 }, .material = .paper_ink },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 0.16, 0.006 } } }, .pos = .{ 0.28, -0.14, 0.035 }, .rot = .{ 0, 0, -2 }, .material = .paper_chart },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.12, 0.006 } } }, .pos = .{ -0.18, -0.18, 0.035 }, .rot = .{ 0, 0, 8 }, .material = .paper_ink },
+                // Pins
+                .{ .shape = .{ .sphere = .{ .r = 0.012, .rings = 6, .sectors = 8 } }, .pos = .{ -0.28, 0.22, 0.042 }, .material = .accent_orange },
+                .{ .shape = .{ .sphere = .{ .r = 0.012, .rings = 6, .sectors = 8 } }, .pos = .{ 0.10, 0.25, 0.042 }, .material = .accent_teal },
+                .{ .shape = .{ .sphere = .{ .r = 0.012, .rings = 6, .sectors = 8 } }, .pos = .{ 0.28, -0.06, 0.042 }, .material = .accent_orange },
+                .{ .shape = .{ .sphere = .{ .r = 0.012, .rings = 6, .sectors = 8 } }, .pos = .{ -0.18, -0.12, 0.042 }, .material = .led_green },
+                // String between pins (simple thin boxes)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.40, 0.003, 0.003 } } }, .pos = .{ -0.08, 0.18, 0.040 }, .rot = .{ 0, 0, -8 }, .material = .canvas },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 0.003, 0.003 } } }, .pos = .{ 0.06, 0.02, 0.040 }, .rot = .{ 0, 0, -52 }, .material = .canvas },
+            },
+        },
+
+        // Side shelf with chart rolls, books, and a little plant
+        .{
+            .name = "chart_shelf",
+            .role = .props,
+            .pos = .{ 3.85, 0.0, -1.40 },
+            .rot = .{ 0, -90, 0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.80, 0.04, 0.28 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.95, 0.0 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.80, 0.04, 0.28 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.35, 0.0 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.04, 1.50, 0.24 }, .bevel = 0.006 } }, .pos = .{ -0.38, 0.75, 0.0 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.04, 1.50, 0.24 }, .bevel = 0.006 } }, .pos = .{ 0.38, 0.75, 0.0 }, .material = .gunmetal },
+                // Chart rolls and books
+                .{ .use = .star_chart_roll, .pos = .{ -0.10, 1.00, 0.0 } },
+                .{ .use = .star_chart_roll, .pos = .{ -0.10, 1.05, 0.04 }, .rot = .{ 0, 12, 0 } },
+                .{ .use = .star_chart_roll, .pos = .{ 0.22, 1.00, -0.02 }, .rot = .{ 0, -8, 0 } },
+                .{ .use = .book_stack, .pos = .{ -0.18, 1.37, 0.0 } },
+                // Little potted plant
+                .{ .shape = .{ .cylinder = .{ .r = 0.050, .r_top = 0.062, .h = 0.08, .sides = 10 } }, .pos = .{ 0.22, 1.41, 0.02 }, .material = .terracotta },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.050, 0.042, 0.050 }, .rings = 6, .sectors = 10 } }, .pos = .{ 0.22, 1.49, 0.02 }, .material = .plant_green },
+                // Folded canvas star map draped over shelf edge (fabric texture)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.015, 0.16 }, .bevel = 0.006 } }, .pos = .{ 0.18, 0.978, 0.12 }, .rot = .{ 18, 10, 0 }, .material = .canvas },
+            },
+        },
+
+        // =================================================================
+        // 4. OBSERVATION SETTEE + FLOOR LAMP (cozy corner) + TELESCOPE
+        // =================================================================
+        .{
+            .name = "observation_corner",
+            .role = .furniture,
+            .children = .{
+                // Settee against left wall
+                .{
+                    .pos = .{ 3.35, 0.0, 1.55 },
+                    .shadow = .{ .size = .{ 0.70, 0.26 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.46 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.20, 0.08, 0.46 }, .bevel = 0.012 } }, .pos = .{ 0, 0.38, 0 }, .material = .walnut },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.12, 0.10, 0.40 }, .bevel = 0.020 } }, .pos = .{ 0, 0.46, -0.01 }, .material = .cognac_leather },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.12, 0.34, 0.10 }, .bevel = 0.018 } }, .pos = .{ 0, 0.66, 0.18 }, .material = .cognac_leather },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.36, 0.30 }, .bevel = 0.008 } }, .pos = .{ -0.52, 0.18, 0.02 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.36, 0.30 }, .bevel = 0.008 } }, .pos = .{ 0.52, 0.18, 0.02 }, .material = .gunmetal },
+                        // rumpled throw blanket (fabric texture)
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.04, 0.30 }, .bevel = 0.014 } }, .pos = .{ 0.28, 0.54, -0.02 }, .rot = .{ 0, -18, 6 }, .material = .canvas },
+                    },
+                },
+
+                // Floor lamp with pull chain
+                .{
+                    .name = "lounge_floor_lamp",
+                    .pos = .{ 3.55, 0.0, 1.05 },
+                    .shadow = .{ .size = .{ 0.18, 0.18 }, .opacity = 0.42, .corner = 0.95 },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r = 0.14, .h = 0.03, .sides = 14 } }, .pos = .{ 0, 0.015, 0 }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 1.55, .sides = 10 } }, .pos = .{ 0, 0.79, 0 }, .material = .brass },
+                        .{ .shape = .{ .cylinder = .{ .r_bottom = 0.18, .r_top = 0.10, .h = 0.22, .sides = 14, .cup_wall = 0.005 } }, .pos = .{ 0, 1.60, 0 }, .material = .accent_orange },
+                        .{ .shape = .{ .sphere = .{ .r = 0.040, .rings = 6, .sectors = 10 } }, .pos = .{ 0, 1.54, 0 }, .material = .lamp_bulb },
+                        .{
+                            .name = "lamp_pull_mesh",
+                            .pos = .{ 0.07, "1.36 - 0.02 * lounge_lamp_pull", -0.05 },
+                            .children = .{
+                                .{ .shape = .{ .cylinder = .{ .r = 0.002, .h = 0.16, .sides = 6 } }, .pos = .{ 0, 0.085, 0 }, .material = .brass },
+                                .{ .shape = .{ .sphere = .{ .r = 0.0035, .rings = 4, .sectors = 6 } }, .pos = .{ 0, 0.02, 0 }, .repeat = .{ .count = 7, .step = .{ 0, 0.014, 0 } }, .material = .brass },
+                                .{ .shape = .{ .sphere = .{ .r = 0.007, .rings = 6, .sectors = 8 } }, .pos = .{ 0, -0.006, 0 }, .material = .brass },
+                            },
+                        },
+                    },
+                    .glow = .{ .r = 0.24, .offset = .{ 0, 1.52, 0 }, .color = .{ 1.0, 0.72, 0.36 }, .intensity = "0.40 * lounge_lamp_on" },
+                },
+
+                // Telescope aimed out the viewport (fun prop)
+                .{
+                    .name = "viewport_telescope",
+                    .pos = .{ 2.75, 0.0, -1.45 },
+                    .rot = .{ 0, -15, 0 },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r = 0.10, .h = 0.04, .sides = 12 } }, .pos = .{ 0, 0.02, 0 }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.018, .h = 0.95, .sides = 8 } }, .pos = .{ 0, 0.50, 0 }, .material = .brass },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 0.30, .sides = 8 } }, .pos = .{ 0.06, 0.98, -0.06 }, .rot = .{ 58, 20, 0 }, .material = .brass },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.038, .h = 0.34, .sides = 10 } }, .pos = .{ 0.12, 1.10, -0.18 }, .rot = .{ 58, 20, 0 }, .material = .titanium },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.045, .h = 0.04, .sides = 10 } }, .pos = .{ 0.16, 1.18, -0.30 }, .rot = .{ 58, 20, 0 }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.020, .h = 0.08, .sides = 8 } }, .pos = .{ 0.02, 0.96, 0.02 }, .rot = .{ -30, 20, 0 }, .material = .gunmetal },
+                    },
+                },
+            },
+        },
+    },
+}

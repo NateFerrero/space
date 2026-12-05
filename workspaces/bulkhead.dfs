@@ -237,6 +237,20 @@
             .max_distance = 7.4,
         },
         .{
+            .name = "summon_cargo_bay02",
+            .addon = .cargo_bay02,
+            .label = "CARGO BAY 02 • Airlock",
+            .prompt = "Open Cargo Bay",
+            .hint = "Open hangar",
+            .done_label = "CARGO BAY 02 • OPEN",
+            .done_prompt = "Step Inside",
+            .done_badge = "OPEN",
+            .instructions = "Starboard cargo airlock: opens Cargo Bay 02 with the mini-cargo skiff berth. Board the skiff before the hangar will egress to Tau-9.",
+            .pos = .{ 3.06, 1.34, 0.70 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 7.4,
+        },
+        .{
             .name = "use_seal_computer",
             .computer = .seal_matrix,
             .label = "Seal Matrix Computer",
@@ -285,6 +299,28 @@
             // Walkway from the hub floor to the car (hub bounds end at x = 1.75, the car starts at x = 3.54).
             .approach = .{ 1.55, 3.60, -2.45, -1.75 },
         },
+        .{
+            .name = "cargo_bay02",
+            .label = "CARGO BAY 02",
+            .scene = "cargo_bay_02.dfs",
+            .pos = .{ 3.24, 0.0, 0.0 },
+            .rot = .{ 0.0, -90.0, 0.0 },
+            .min_load = 1.6,
+            .approach = .{ 1.55, 3.60, -0.70, 0.70 },
+        },
+    },
+
+    .remotes = .{
+        .{
+            .name = "quincy_distant",
+            .label = "QUINCY FAR",
+            .scene = "quincy_lod_far.dfs",
+            .anchor = .planet,
+            .orbit_period_h = 10.7,
+            .orbit_radius_scale = 1.35,
+            .auto = true,
+            .min_load = 0.35,
+        },
     },
 
     .glances = .{
@@ -309,6 +345,10 @@
         .lift_b_north_ready = 0.0,
         .lift_b_north_progress = 0.0,
         .lift_b_north_doors = 0.0,
+        .cargo_bay02_loading = 0.0,
+        .cargo_bay02_ready = 0.0,
+        .cargo_bay02_progress = 0.0,
+        .cargo_bay02_doors = 0.0,
         .dogs_open = "smoothstep(0.0, 1.0, spine_unlocked)",
         .wheel_deg = "270.0 * smoothstep(0.0, 1.0, atmos_equalized)",
     },
@@ -428,6 +468,13 @@
         .plant_green = .{ .albedo = .{ 0.22, 0.52, 0.24 }, .roughness = 0.56, .pattern = .foliage, .pattern_scale = 2.0, .pattern_strength = 0.30, .sheen = 0.22 },
         .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 2.6, .pattern_strength = 0.48 },
 
+        // Lived-in wear (scuffs, tape, grime streaks)
+        .scuff_dark = .{ .albedo = .{ 0.10, 0.11, 0.12 }, .roughness = 0.96, .metallic = 0.0 },
+        .scuff_rub = .{ .albedo = .{ 0.22, 0.23, 0.24 }, .roughness = 0.90, .metallic = 0.05 },
+        .worn_paint = .{ .albedo = .{ 0.60, 0.58, 0.52 }, .roughness = 0.78, .metallic = 0.04 },
+        .tape_patch = .{ .albedo = .{ 0.76, 0.74, 0.68 }, .roughness = 0.72, .metallic = 0.0 },
+        .grime_streak = .{ .albedo = .{ 0.14, 0.14, 0.13 }, .roughness = 0.94, .metallic = 0.02 },
+
         .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.5, 1.85, 1.08 } },
         .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.2, .emission = .{ 1.9, 1.0, 0.24 } },
         .strip_cyan = .{ .albedo = .{ 0.25, 0.88, 1.0 }, .roughness = 0.2, .emission = .{ 0.35, 1.55, 1.95 } },
@@ -541,11 +588,17 @@
                     .repeat = .{ .count = 4, .step = .{ 0.0, 0.0, 2.10 } },
                 },
 
-                // Starboard Outer Hull Wall (x = +3.20) with the LIFT B-NORTH landing opening
-                // (z = -2.76..-1.44, y = 0..2.28) — the lift car is an add-on link stitched in behind it.
+                // Starboard Outer Hull Wall (x = +3.20) with openings for LIFT B-NORTH (z≈-2.10)
+                // and CARGO BAY 02 (z≈0.0). Add-on scenes stitch in behind the sliding doors.
                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.36, 0.88 } } }, .pos = .{ 3.20, 1.68, -3.20 }, .material = .hull_wall },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.36, 5.08 } } }, .pos = .{ 3.20, 1.68, 1.10 }, .material = .hull_wall },
+                // Between lift south jamb (z≈-1.44) and cargo north jamb (z≈-0.70)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.36, 0.70 } } }, .pos = .{ 3.20, 1.68, -1.07 }, .material = .hull_wall },
+                // Header above cargo opening
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.08, 1.40 } } }, .pos = .{ 3.20, 2.82, 0.0 }, .material = .hull_wall },
+                // Header above lift opening
                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.08, 1.32 } } }, .pos = .{ 3.20, 2.82, -2.10 }, .material = .hull_wall },
+                // South of cargo (z≈+0.70 .. end)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 3.36, 3.40 } } }, .pos = .{ 3.20, 1.68, 2.40 }, .material = .hull_wall },
 
                 // Port Outer Hull Wall (x = -3.20) with cutout in Center Bay (z = -0.92..+0.92, y = 1.12..2.28)
                 // for Armored Deep-Space Hull Observation Slit!
@@ -701,22 +754,68 @@
         },
 
         // =====================================================================
-        // 4. GENERAL SEALED BRANCH HATCHES (CARGO AIRLOCK; the lift has its own bay, section 4B)
+        // 4. CARGO BAY 02 AIRLOCK (starboard center, z = 0) — add-on link cargo_bay_02.dfs
         // =====================================================================
         .{
-            .name = "sealed_branch_hatches",
+            .name = "cargo_bay02_bay",
             .role = .doors,
             .children = .{
-                // Starboard Center Bay (z = 0.0): Cargo & Hangar Airlock
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.34, 0.16 }, .bevel = 0.016 } }, .pos = .{ 3.17, 1.17, -0.70 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.34, 0.16 }, .bevel = 0.016 } }, .pos = .{ 3.17, 1.17, 0.70 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.16, 1.56 }, .bevel = 0.016 } }, .pos = .{ 3.17, 2.36, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.014, 1.36 }, .bevel = 0.004 } }, .pos = .{ 3.00, 0.007, 0.0 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.048, 0.016, 1.30 } } }, .pos = .{ 2.88, 0.008, 0.0 }, .material = .hazard_trim },
                 .{
-                    .pos = .{ 3.13, 0.0, 0.0 },
+                    .name = "cargo_landing_doors",
+                    .pos = .{ 3.075, 0.0, 0.0 },
                     .rot = .{ 0, -90, 0 },
                     .children = .{
-                        .{ .use = .general_bulkhead_door },
+                        .{ .use = .lift_landing_leaf, .pos = .{ "-(0.34 + 0.62 * cargo_bay02_doors * (1.0 - station_sealed))", 0.0, 0.0 } },
+                        .{ .use = .lift_landing_leaf, .pos = .{ "0.34 + 0.62 * cargo_bay02_doors * (1.0 - station_sealed)", 0.0, 0.0 } },
+                    },
+                },
+                .{
+                    .name = "cargo_load_bar",
+                    .pos = .{ 3.098, 2.36, 0.0 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.40, 0.052, 0.010 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.0, 0.004 }, .material = .crt_bezel_dark },
                         .{
-                            .pos = .{ 0.0, 2.34, 0.04 },
-                            .screen = .{ .size = .{ 0.82, 0.115 }, .theme = .plaque, .mode = .label, .title = "CARGO BAY 02 • AIRLOCK" },
+                            .shape = .{ .bevel_box = .{ .dim = .{ 1.36, 0.026, 0.010 }, .bevel = 0.004 } },
+                            .pos = .{ "-0.68 * (1.0 - cargo_bay02_progress)", 0.0, 0.010 },
+                            .scale = .{ "max(clamp(cargo_bay02_loading + cargo_bay02_ready, 0.0, 1.0) * cargo_bay02_progress, 0.0004)", 1.0, 1.0 },
+                            .material = .strip_cyan,
                         },
+                    },
+                },
+                .{
+                    .name = "cargo_bay02_plaque",
+                    .pos = .{ 3.13, 2.62, 0.0 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 0.17, 0.030 }, .bevel = 0.008 } }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ 0.0, 0.0, 0.019 },
+                            .screen = .{
+                                .size = .{ 0.88, 0.12 },
+                                .theme = .plaque,
+                                .mode = .label,
+                                .title = "CARGO BAY 02 • AIRLOCK",
+                                .states = .{
+                                    .{ .when = "cargo_bay02_loading", .theme = .amber, .title = "CARGO BAY 02 • OPENING" },
+                                    .{ .when = "cargo_bay02_ready", .theme = .green, .title = "CARGO BAY 02 • OPEN" },
+                                },
+                            },
+                        },
+                    },
+                },
+                .{
+                    .name = "cargo_call_pad",
+                    .pos = .{ 3.075, 1.28, 0.70 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.26, 0.040 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.030, .h = 0.020, .sides = 16 } }, .pos = .{ 0.0, -0.050, 0.028 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
                     },
                 },
             },
@@ -1092,6 +1191,28 @@
                         },
                     },
                 },
+            },
+        },
+
+        // --- Lived-in wear: scuffs, grime, and repair patches around a working bulkhead ---
+        .{
+            .name = "bulkhead_wear_marks",
+            .role = .props,
+            .children = .{
+                // Boot scuff arcs on the deck near the corridor door
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 0.002, 0.06 } } }, .pos = .{ -0.22, 0.0015, 2.35 }, .rot = .{ 0, 18, 0 }, .material = .scuff_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 0.002, 0.05 } } }, .pos = .{ 0.30, 0.0015, 2.10 }, .rot = .{ 0, -10, 0 }, .material = .scuff_rub },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 0.002, 0.05 } } }, .pos = .{ -1.10, 0.0015, -0.80 }, .rot = .{ 0, 6, 0 }, .material = .scuff_dark },
+                // Hand/grime rub marks beside the forward gate controls
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.22, 0.003 } } }, .pos = .{ 1.36, 1.02, -3.466 }, .material = .grime_streak },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.16, 0.003 } } }, .pos = .{ 1.44, 0.96, -3.466 }, .material = .scuff_rub },
+                // Worn paint on the port wall near the pressure console reach zone
+                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.14, 0.32 } } }, .pos = .{ -3.028, 1.08, -1.70 }, .material = .worn_paint },
+                // Tape patch repairs on the aft wall panel seam
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.06, 0.003 } } }, .pos = .{ 0.92, 0.46, 3.486 }, .rot = .{ 0, 0, 5 }, .material = .tape_patch },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.05, 0.003 } } }, .pos = .{ 0.94, 0.54, 3.486 }, .rot = .{ 0, 0, -3 }, .material = .tape_patch },
+                // Drip/grime streak under a wall service fitting
+                .{ .shape = .{ .box = .{ .dim = .{ 0.03, 0.28, 0.003 } } }, .pos = .{ -2.20, 0.62, 3.486 }, .material = .grime_streak },
             },
         },
     },

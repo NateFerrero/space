@@ -10,6 +10,9 @@ const FontAtlas = @import("../ui/font.zig").FontAtlas;
 pub const eink = @import("eink.zig");
 pub const vm_mod = @import("vm.zig");
 pub const aeries_os = @import("aeries_os.zig");
+pub const bank_ui_mod = @import("bank_ui.zig");
+const bank_mod = @import("../bank.zig");
+const state_mod = @import("../scene/state.zig");
 
 pub const CYCLES_PER_FRAME: u32 = 180_000;
 
@@ -34,6 +37,8 @@ pub const Tablet = struct {
     screen_pressed_inside: bool = false,
     pointer_on_os: bool = false,
     hover_steady: f32 = 0.0,
+    bank_ui: bank_ui_mod.BankUi = .{},
+    prev_app: u8 = 0,
 
     pub fn create(gpa: Allocator) !*Tablet {
         const rom = try aeries_os.compileRom(gpa);
@@ -120,6 +125,28 @@ pub const Tablet = struct {
     pub fn step(self: *Tablet, dt: f32) void {
         if (!self.loaded) return;
         self.vm.runFrame(dt, CYCLES_PER_FRAME);
+    }
+
+    /// After the VM frame: host-paint Bank when that app is active.
+    /// Returns true when bank state should be persisted to disk.
+    pub fn syncBank(
+        self: *Tablet,
+        state: *state_mod.StateStore,
+        session: *bank_mod.Session,
+    ) bool {
+        if (!self.loaded or !self.vm.powered) return false;
+        const app = self.vm.ram[self.rom.syms.g_app];
+        var persist = false;
+        if (app == @as(u8, @intCast(aeries_os.AppId.bank))) {
+            if (self.prev_app != app or !self.bank_ui.active) {
+                self.bank_ui.onEnter(state, session);
+            }
+            self.bank_ui.frame(&self.vm.display, &self.vm, state, session, &persist);
+        } else if (self.prev_app == @as(u8, @intCast(aeries_os.AppId.bank))) {
+            self.bank_ui.onLeave();
+        }
+        self.prev_app = app;
+        return persist;
     }
 
     pub fn rgbaFrame(self: *Tablet) ?[]const u8 {

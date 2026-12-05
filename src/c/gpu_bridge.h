@@ -68,13 +68,15 @@ void df_gpu_destroy_texture(DfTexture tex);
 uint32_t df_gpu_create_sampler(bool linear, bool clamp_edge, const char* label);
 void df_gpu_destroy_sampler(uint32_t smp_id);
 
-// Indexed 3D opaque triangle mesh pipeline (CCW backface culling + hardware depth write)
+// Indexed 3D mesh pipeline. transparent=0: opaque depth write.
+// transparent=1: premultiplied alpha, depth test, no depth write (plasma skin).
 DfPipeline df_gpu_create_mesh_pipeline(
     const char* vs_src,
     const char* fs_src,
     int vs_ub_vec4_count,
     int fs_ub_vec4_count,
     int sample_count,
+    int transparent,
     char* err_buf,
     size_t err_cap
 );

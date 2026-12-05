@@ -1,0 +1,26 @@
+.{
+    .space = 1,
+    .name = "Quincy Tile 0,1 // Dock North",
+    .description = "Northern dock spars of Quincy's Trading Post.",
+    .time = .{ .duration = 32.0, .loop = true },
+    .camera = .{ .mode = .walk, .seat_eye = .{ 0, 1.58, 0 }, .far = 400, .bounds = .{ -38, 38, -38, 38 }, .walk_speed = 2.8 },
+    .environment = .{ .planet_dir = .{ 0.1, -0.65, -0.75 }, .planet_radius = 0.28, .planet_color = .{ 0.86, 0.65, 0.42 }, .sun_intensity = 0.9, .ambient = 0.35, .fog_density = 0.003 },
+    .lights = .{ .{ .name = "fill", .pos = .{ 0, 8, 0 }, .color = .{ 0.5, 0.85, 1.0 }, .intensity = 1.6, .radius = 45 } },
+    .materials = .{
+        .deck = .{ .albedo = .{ 0.2, 0.22, 0.26 }, .roughness = 0.55, .metallic = 0.35 },
+        .spar = .{ .albedo = .{ 0.4, 0.42, 0.48 }, .roughness = 0.35, .metallic = 0.7 },
+        .glow = .{ .albedo = .{ 0.3, 1.0, 0.6 }, .roughness = 0.2, .emission = .{ 0.3, 1.8, 0.8 } },
+    },
+    .nodes = .{
+        .{
+            .name = "dock",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 78, 0.35, 78 } } }, .pos = .{ 0, -0.15, 0 }, .material = .deck },
+                .{ .shape = .{ .box = .{ .dim = .{ 4, 2, 40 } } }, .pos = .{ -12, 1, 0 }, .material = .spar },
+                .{ .shape = .{ .box = .{ .dim = .{ 4, 2, 40 } } }, .pos = .{ 12, 1, 0 }, .material = .spar },
+                .{ .shape = .{ .cylinder = .{ .r = 0.4, .h = 8, .sides = 10 } }, .pos = .{ 0, 4, 20 }, .material = .spar },
+                .{ .shape = .{ .sphere = .{ .r = 0.5, .rings = 5, .sectors = 8 } }, .pos = .{ 0, 8.2, 20 }, .material = .glow },
+            },
+        },
+    },
+}

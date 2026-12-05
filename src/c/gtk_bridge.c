@@ -20,6 +20,12 @@ struct DfHost {
     AdwHeaderBar* header_bar;
     AdwWindowTitle* window_title;
     GtkToggleButton* menu_button;
+    GtkButton* fullscreen_button;
+    GtkOverlay* overlay;
+    GtkRevealer* fs_exit_revealer;
+    GtkButton* fs_exit_button;
+    GtkRevealer* fs_menu_revealer;
+    GtkToggleButton* fs_menu_button;
     GtkGLArea* gl_area;
     GSettings* iface_settings;
 
@@ -36,6 +42,11 @@ struct DfHost {
     bool realized;
     bool is_fullscreen;
     bool top_bar_hover_revealed;
+    bool fs_menu_hover_revealed;
+    bool pointer_in_header_bar;
+    bool pointer_in_fs_exit;
+    bool pointer_in_fs_menu;
+    bool pointer_y_in_titlebar;
     bool suppress_menu_signal;
     double last_mouse_x;
     double last_mouse_y;
@@ -60,6 +71,12 @@ static void ensure_cursors(DfHost* h) {
     }
 }
 
+static void update_over_titlebar(DfHost* h) {
+    if (!h) return;
+    bool over = h->pointer_in_header_bar || h->pointer_in_fs_exit || h->pointer_in_fs_menu || h->pointer_y_in_titlebar;
+    df_cursor_policy_set_over_titlebar(&h->cursor_policy, over);
+}
+
 static void sync_cursor_visibility_ex(DfHost* h, bool force_device) {
     if (!h || !h->window) return;
     ensure_cursors(h);
@@ -67,6 +84,7 @@ static void sync_cursor_visibility_ex(DfHost* h, bool force_device) {
     gint64 now_us = g_get_monotonic_time();
     bool focused = gtk_window_is_active(GTK_WINDOW(h->window)) != FALSE;
     df_cursor_policy_set_window_focused(&h->cursor_policy, focused, now_us);
+    update_over_titlebar(h);
     bool hide = df_cursor_policy_should_hide(&h->cursor_policy, now_us);
 
     bool state_changed = (!h->cursor_state_initialized || h->cursor_hidden != hide);
@@ -77,15 +95,13 @@ static void sync_cursor_visibility_ex(DfHost* h, bool force_device) {
         GdkCursor* widget_cursor = hide ? h->cursor_none : NULL;
         gtk_widget_set_cursor(GTK_WIDGET(h->window), widget_cursor);
         if (h->toolbar_view) gtk_widget_set_cursor(GTK_WIDGET(h->toolbar_view), widget_cursor);
-        if (h->header_bar)   gtk_widget_set_cursor(GTK_WIDGET(h->header_bar), widget_cursor);
-        if (h->menu_button) {
-            gtk_widget_set_cursor(GTK_WIDGET(h->menu_button), widget_cursor);
-            gtk_widget_set_tooltip_text(
-                GTK_WIDGET(h->menu_button),
-                hide ? NULL : "Toggle Workspace Panel (Esc)"
-            );
-        }
-        if (h->gl_area) gtk_widget_set_cursor(GTK_WIDGET(h->gl_area), widget_cursor);
+        // Never hide the cursor over the title bar or fullscreen hover controls.
+        if (h->header_bar)        gtk_widget_set_cursor(GTK_WIDGET(h->header_bar), NULL);
+        if (h->menu_button)       gtk_widget_set_cursor(GTK_WIDGET(h->menu_button), NULL);
+        if (h->fullscreen_button) gtk_widget_set_cursor(GTK_WIDGET(h->fullscreen_button), NULL);
+        if (h->fs_exit_button)    gtk_widget_set_cursor(GTK_WIDGET(h->fs_exit_button), NULL);
+        if (h->fs_menu_button)    gtk_widget_set_cursor(GTK_WIDGET(h->fs_menu_button), NULL);
+        if (h->gl_area)           gtk_widget_set_cursor(GTK_WIDGET(h->gl_area), widget_cursor);
     }
 
     GdkSurface* gsurf = gtk_native_get_surface(GTK_NATIVE(h->window));
@@ -263,24 +279,118 @@ static void on_window_destroy(GtkWidget* widget, gpointer user_data) {
     h->toolbar_view = NULL;
     h->header_bar = NULL;
     h->menu_button = NULL;
+    h->fullscreen_button = NULL;
+    h->overlay = NULL;
+    h->fs_exit_revealer = NULL;
+    h->fs_exit_button = NULL;
+    h->fs_menu_revealer = NULL;
+    h->fs_menu_button = NULL;
     h->gl_area = NULL;
+    h->pointer_in_header_bar = false;
+    h->pointer_in_fs_exit = false;
+    h->pointer_in_fs_menu = false;
+    h->pointer_y_in_titlebar = false;
+    h->fs_menu_hover_revealed = false;
     h->cursor_state_initialized = false;
+}
+
+static bool is_window_y_in_titlebar(DfHost* h, double y) {
+    if (!h || h->is_fullscreen || !h->header_bar) return false;
+    if (!gtk_widget_get_visible(GTK_WIDGET(h->header_bar))) return false;
+    int hh = gtk_widget_get_height(GTK_WIDGET(h->header_bar));
+    return (hh > 0 && y >= 0.0 && y <= (double)hh);
 }
 
 static void on_window_pointer_enter(GtkEventControllerMotion* ctrl, double x, double y, gpointer user_data) {
     (void)ctrl;
     (void)x;
-    (void)y;
     DfHost* h = (DfHost*)user_data;
+    h->pointer_y_in_titlebar = is_window_y_in_titlebar(h, y);
     sync_cursor_visibility_ex(h, true);
 }
 
 static void on_window_pointer_motion(GtkEventControllerMotion* ctrl, double x, double y, gpointer user_data) {
     (void)ctrl;
     (void)x;
+    DfHost* h = (DfHost*)user_data;
+    bool prev = h->pointer_y_in_titlebar;
+    h->pointer_y_in_titlebar = is_window_y_in_titlebar(h, y);
+    sync_cursor_visibility_ex(h, prev != h->pointer_y_in_titlebar);
+}
+
+static void on_window_pointer_leave(GtkEventControllerMotion* ctrl, gpointer user_data) {
+    (void)ctrl;
+    DfHost* h = (DfHost*)user_data;
+    h->pointer_y_in_titlebar = false;
+    h->pointer_in_header_bar = false;
+    h->pointer_in_fs_exit = false;
+    h->pointer_in_fs_menu = false;
+    sync_cursor_visibility_ex(h, true);
+}
+
+static void on_header_bar_enter(GtkEventControllerMotion* ctrl, double x, double y, gpointer user_data) {
+    (void)ctrl;
+    (void)x;
     (void)y;
     DfHost* h = (DfHost*)user_data;
-    sync_cursor_visibility_ex(h, false);
+    h->pointer_in_header_bar = true;
+    sync_cursor_visibility_ex(h, true);
+}
+
+static void on_header_bar_leave(GtkEventControllerMotion* ctrl, gpointer user_data) {
+    (void)ctrl;
+    DfHost* h = (DfHost*)user_data;
+    h->pointer_in_header_bar = false;
+    sync_cursor_visibility_ex(h, true);
+}
+
+static void update_fullscreen_chrome(DfHost* h);
+
+static void on_fs_exit_enter(GtkEventControllerMotion* ctrl, double x, double y, gpointer user_data) {
+    (void)ctrl;
+    (void)x;
+    (void)y;
+    DfHost* h = (DfHost*)user_data;
+    h->pointer_in_fs_exit = true;
+    sync_cursor_visibility_ex(h, true);
+}
+
+static void on_fs_exit_leave(GtkEventControllerMotion* ctrl, gpointer user_data) {
+    (void)ctrl;
+    DfHost* h = (DfHost*)user_data;
+    h->pointer_in_fs_exit = false;
+    if (h->is_fullscreen) {
+        double w = h->gl_area ? (double)gtk_widget_get_width(GTK_WIDGET(h->gl_area)) : 0.0;
+        bool in_mid = (h->last_mouse_y <= 88.0 && fabs(h->last_mouse_x - w * 0.5) <= 130.0);
+        if (!in_mid) {
+            h->top_bar_hover_revealed = false;
+            update_fullscreen_chrome(h);
+        }
+    }
+    sync_cursor_visibility_ex(h, true);
+}
+
+static void on_fs_menu_enter(GtkEventControllerMotion* ctrl, double x, double y, gpointer user_data) {
+    (void)ctrl;
+    (void)x;
+    (void)y;
+    DfHost* h = (DfHost*)user_data;
+    h->pointer_in_fs_menu = true;
+    sync_cursor_visibility_ex(h, true);
+}
+
+static void on_fs_menu_leave(GtkEventControllerMotion* ctrl, gpointer user_data) {
+    (void)ctrl;
+    DfHost* h = (DfHost*)user_data;
+    h->pointer_in_fs_menu = false;
+    if (h->is_fullscreen) {
+        bool in_left = (h->last_mouse_y <= 88.0 && h->last_mouse_x <= 130.0);
+        if (!in_left) {
+            h->fs_menu_hover_revealed = false;
+            update_fullscreen_chrome(h);
+        }
+    }
+    sync_cursor_visibility_ex(h, true);
 }
 
 static uint32_t translate_mods(GdkModifierType state) {
@@ -397,25 +507,52 @@ static void on_menu_toggled(GtkToggleButton* btn, gpointer user_data) {
     }
 }
 
+static void on_fullscreen_button_clicked(GtkButton* btn, gpointer user_data) {
+    (void)btn;
+    DfHost* h = (DfHost*)user_data;
+    df_host_set_fullscreen(h, true);
+}
+
+static void on_fs_exit_button_clicked(GtkButton* btn, gpointer user_data) {
+    (void)btn;
+    DfHost* h = (DfHost*)user_data;
+    df_host_set_fullscreen(h, false);
+}
+
 static void update_fullscreen_chrome(DfHost* h) {
     if (!h || !h->toolbar_view) return;
     if (!gtk_widget_get_mapped(GTK_WIDGET(h->toolbar_view))) return;
+    // In fullscreen, keep the window titlebar hidden and only reveal the centered circle-X exit button.
     gboolean want_extend = h->is_fullscreen ? TRUE : FALSE;
-    gboolean want_reveal = h->is_fullscreen ? (h->top_bar_hover_revealed ? TRUE : FALSE) : TRUE;
-    if (!h->is_fullscreen) h->top_bar_hover_revealed = false;
+    gboolean want_reveal_bar = h->is_fullscreen ? FALSE : TRUE;
+    if (!h->is_fullscreen) {
+        h->top_bar_hover_revealed = false;
+        h->fs_menu_hover_revealed = false;
+        h->pointer_in_fs_exit = false;
+        h->pointer_in_fs_menu = false;
+    }
 
     bool changed = false;
     if (adw_toolbar_view_get_extend_content_to_top_edge(h->toolbar_view) != want_extend) {
         adw_toolbar_view_set_extend_content_to_top_edge(h->toolbar_view, want_extend);
         changed = true;
     }
-    if (adw_toolbar_view_get_reveal_top_bars(h->toolbar_view) != want_reveal) {
-        adw_toolbar_view_set_reveal_top_bars(h->toolbar_view, want_reveal);
+    if (adw_toolbar_view_get_reveal_top_bars(h->toolbar_view) != want_reveal_bar) {
+        adw_toolbar_view_set_reveal_top_bars(h->toolbar_view, want_reveal_bar);
         changed = true;
+    }
+    if (h->fs_exit_revealer) {
+        gboolean want_exit_btn = (h->is_fullscreen && (h->top_bar_hover_revealed || h->pointer_in_fs_exit)) ? TRUE : FALSE;
+        gtk_revealer_set_reveal_child(h->fs_exit_revealer, want_exit_btn);
+    }
+    if (h->fs_menu_revealer) {
+        gboolean want_menu_btn = (h->is_fullscreen && (h->fs_menu_hover_revealed || h->pointer_in_fs_menu)) ? TRUE : FALSE;
+        gtk_revealer_set_reveal_child(h->fs_menu_revealer, want_menu_btn);
     }
     if (changed) {
         gtk_widget_queue_allocate(GTK_WIDGET(h->toolbar_view));
     }
+    sync_cursor_visibility_ex(h, false);
 }
 
 static gboolean on_fullscreen_chrome_idle(gpointer user_data) {
@@ -517,13 +654,34 @@ static void on_motion(GtkEventControllerMotion* ctrl, double x, double y, gpoint
     h->last_mouse_y = y;
 
     if (h->is_fullscreen) {
-        if (!h->top_bar_hover_revealed && y <= 8.0) {
+        double w = h->gl_area ? (double)gtk_widget_get_width(GTK_WIDGET(h->gl_area)) : 0.0;
+        bool near_top_mid = (y <= 22.0 && fabs(x - w * 0.5) <= 110.0);
+        bool keep_top_mid = (y <= 88.0 && fabs(x - w * 0.5) <= 130.0);
+        bool near_top_left = (y <= 22.0 && x <= 110.0);
+        bool keep_top_left = (y <= 88.0 && x <= 130.0);
+
+        bool chrome_dirty = false;
+        if (!h->top_bar_hover_revealed && near_top_mid) {
             h->top_bar_hover_revealed = true;
-            update_fullscreen_chrome(h);
-        } else if (h->top_bar_hover_revealed && y > 64.0) {
+            chrome_dirty = true;
+        } else if (h->top_bar_hover_revealed && !keep_top_mid && !h->pointer_in_fs_exit) {
             h->top_bar_hover_revealed = false;
+            chrome_dirty = true;
+        }
+        if (!h->fs_menu_hover_revealed && near_top_left) {
+            h->fs_menu_hover_revealed = true;
+            chrome_dirty = true;
+        } else if (h->fs_menu_hover_revealed && !keep_top_left && !h->pointer_in_fs_menu) {
+            h->fs_menu_hover_revealed = false;
+            chrome_dirty = true;
+        }
+        if (chrome_dirty) {
             update_fullscreen_chrome(h);
         }
+    } else if (h->pointer_y_in_titlebar || h->pointer_in_header_bar) {
+        h->pointer_y_in_titlebar = false;
+        h->pointer_in_header_bar = false;
+        sync_cursor_visibility_ex(h, true);
     }
 
     if (h->cbs.on_event) {
@@ -750,6 +908,18 @@ static void ensure_window(DfHost* h) {
     g_signal_connect(h->menu_button, "toggled", G_CALLBACK(on_menu_toggled), h);
     adw_header_bar_pack_start(h->header_bar, GTK_WIDGET(h->menu_button));
 
+    // Fullscreen button packed on the right, immediately to the left of the window close (X) button.
+    h->fullscreen_button = GTK_BUTTON(gtk_button_new_from_icon_name("view-fullscreen-symbolic"));
+    gtk_widget_set_tooltip_text(GTK_WIDGET(h->fullscreen_button), "Enter Fullscreen (F11)");
+    gtk_widget_set_focusable(GTK_WIDGET(h->fullscreen_button), FALSE);
+    g_signal_connect(h->fullscreen_button, "clicked", G_CALLBACK(on_fullscreen_button_clicked), h);
+    adw_header_bar_pack_end(h->header_bar, GTK_WIDGET(h->fullscreen_button));
+
+    GtkEventController* hdr_motion_ctrl = gtk_event_controller_motion_new();
+    g_signal_connect(hdr_motion_ctrl, "enter", G_CALLBACK(on_header_bar_enter), h);
+    g_signal_connect(hdr_motion_ctrl, "leave", G_CALLBACK(on_header_bar_leave), h);
+    gtk_widget_add_controller(GTK_WIDGET(h->header_bar), hdr_motion_ctrl);
+
     adw_toolbar_view_add_top_bar(h->toolbar_view, GTK_WIDGET(h->header_bar));
 
     h->gl_area = GTK_GL_AREA(gtk_gl_area_new());
@@ -793,7 +963,62 @@ static void ensure_window(DfHost* h) {
     g_signal_connect(drop, "drop", G_CALLBACK(on_drop), h);
     gtk_widget_add_controller(GTK_WIDGET(h->gl_area), GTK_EVENT_CONTROLLER(drop));
 
-    adw_toolbar_view_set_content(h->toolbar_view, GTK_WIDGET(h->gl_area));
+    h->overlay = GTK_OVERLAY(gtk_overlay_new());
+    gtk_overlay_set_child(h->overlay, GTK_WIDGET(h->gl_area));
+
+    // Fullscreen-only centered circular X button (no text) at the top middle to exit fullscreen
+    // before restoring the window titlebar.
+    h->fs_exit_revealer = GTK_REVEALER(gtk_revealer_new());
+    gtk_widget_set_halign(GTK_WIDGET(h->fs_exit_revealer), GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(GTK_WIDGET(h->fs_exit_revealer), GTK_ALIGN_START);
+    gtk_widget_set_margin_top(GTK_WIDGET(h->fs_exit_revealer), 14);
+    gtk_revealer_set_transition_type(h->fs_exit_revealer, GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
+    gtk_revealer_set_transition_duration(h->fs_exit_revealer, 160);
+    gtk_revealer_set_reveal_child(h->fs_exit_revealer, FALSE);
+
+    h->fs_exit_button = GTK_BUTTON(gtk_button_new_from_icon_name("window-close-symbolic"));
+    gtk_widget_add_css_class(GTK_WIDGET(h->fs_exit_button), "circular");
+    gtk_widget_add_css_class(GTK_WIDGET(h->fs_exit_button), "osd");
+    gtk_widget_set_size_request(GTK_WIDGET(h->fs_exit_button), 40, 40);
+    gtk_widget_set_focusable(GTK_WIDGET(h->fs_exit_button), FALSE);
+    g_signal_connect(h->fs_exit_button, "clicked", G_CALLBACK(on_fs_exit_button_clicked), h);
+
+    GtkEventController* fs_exit_motion = gtk_event_controller_motion_new();
+    g_signal_connect(fs_exit_motion, "enter", G_CALLBACK(on_fs_exit_enter), h);
+    g_signal_connect(fs_exit_motion, "leave", G_CALLBACK(on_fs_exit_leave), h);
+    gtk_widget_add_controller(GTK_WIDGET(h->fs_exit_button), fs_exit_motion);
+
+    gtk_revealer_set_child(h->fs_exit_revealer, GTK_WIDGET(h->fs_exit_button));
+    gtk_overlay_add_overlay(h->overlay, GTK_WIDGET(h->fs_exit_revealer));
+
+    // Fullscreen-only top-left circular menu button revealed on hover near top-left so the
+    // Workspaces / Settings drawer stays reachable in fullscreen.
+    h->fs_menu_revealer = GTK_REVEALER(gtk_revealer_new());
+    gtk_widget_set_halign(GTK_WIDGET(h->fs_menu_revealer), GTK_ALIGN_START);
+    gtk_widget_set_valign(GTK_WIDGET(h->fs_menu_revealer), GTK_ALIGN_START);
+    gtk_widget_set_margin_top(GTK_WIDGET(h->fs_menu_revealer), 14);
+    gtk_widget_set_margin_start(GTK_WIDGET(h->fs_menu_revealer), 14);
+    gtk_revealer_set_transition_type(h->fs_menu_revealer, GTK_REVEALER_TRANSITION_TYPE_SLIDE_DOWN);
+    gtk_revealer_set_transition_duration(h->fs_menu_revealer, 160);
+    gtk_revealer_set_reveal_child(h->fs_menu_revealer, FALSE);
+
+    h->fs_menu_button = GTK_TOGGLE_BUTTON(gtk_toggle_button_new());
+    gtk_button_set_icon_name(GTK_BUTTON(h->fs_menu_button), "open-menu-symbolic");
+    gtk_widget_add_css_class(GTK_WIDGET(h->fs_menu_button), "circular");
+    gtk_widget_add_css_class(GTK_WIDGET(h->fs_menu_button), "osd");
+    gtk_widget_set_size_request(GTK_WIDGET(h->fs_menu_button), 40, 40);
+    gtk_widget_set_focusable(GTK_WIDGET(h->fs_menu_button), FALSE);
+    g_signal_connect(h->fs_menu_button, "toggled", G_CALLBACK(on_menu_toggled), h);
+
+    GtkEventController* fs_menu_motion = gtk_event_controller_motion_new();
+    g_signal_connect(fs_menu_motion, "enter", G_CALLBACK(on_fs_menu_enter), h);
+    g_signal_connect(fs_menu_motion, "leave", G_CALLBACK(on_fs_menu_leave), h);
+    gtk_widget_add_controller(GTK_WIDGET(h->fs_menu_button), fs_menu_motion);
+
+    gtk_revealer_set_child(h->fs_menu_revealer, GTK_WIDGET(h->fs_menu_button));
+    gtk_overlay_add_overlay(h->overlay, GTK_WIDGET(h->fs_menu_revealer));
+
+    adw_toolbar_view_set_content(h->toolbar_view, GTK_WIDGET(h->overlay));
     adw_application_window_set_content(h->window, GTK_WIDGET(h->toolbar_view));
 
     g_signal_connect(h->window, "notify::fullscreened", G_CALLBACK(on_fullscreened_notify), h);
@@ -804,6 +1029,7 @@ static void ensure_window(DfHost* h) {
     GtkEventController* win_motion_ctrl = gtk_event_controller_motion_new();
     g_signal_connect(win_motion_ctrl, "enter", G_CALLBACK(on_window_pointer_enter), h);
     g_signal_connect(win_motion_ctrl, "motion", G_CALLBACK(on_window_pointer_motion), h);
+    g_signal_connect(win_motion_ctrl, "leave", G_CALLBACK(on_window_pointer_leave), h);
     gtk_widget_add_controller(GTK_WIDGET(h->window), win_motion_ctrl);
 
     AdwStyleManager* sm = adw_style_manager_get_default();
@@ -895,9 +1121,14 @@ void df_host_set_title(DfHost* host, const char* title, const char* subtitle) {
 }
 
 void df_host_set_menu_active(DfHost* host, bool active) {
-    if (!host || !host->menu_button) return;
+    if (!host) return;
     host->suppress_menu_signal = true;
-    gtk_toggle_button_set_active(host->menu_button, active ? TRUE : FALSE);
+    if (host->menu_button) {
+        gtk_toggle_button_set_active(host->menu_button, active ? TRUE : FALSE);
+    }
+    if (host->fs_menu_button) {
+        gtk_toggle_button_set_active(host->fs_menu_button, active ? TRUE : FALSE);
+    }
     host->suppress_menu_signal = false;
 }
 

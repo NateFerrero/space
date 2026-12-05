@@ -29,6 +29,18 @@
             .entry_yaw = 0.0,
             .entry_pitch = -2.0,
         },
+        .from_astro_lounge = .{
+            .mode = .walk,
+            .pos = .{ 3.35, 1.62, 3.10 },
+            .yaw = -140.0,
+            .pitch = -2.0,
+            .fov = 60.0,
+            .walk_speed = 2.6,
+            .bounds = .{ -3.35, 3.35, -3.45, 3.85 },
+            .entry_from = .{ 4.25, 1.58, 3.38 },
+            .entry_yaw = 180.0,
+            .entry_pitch = -2.0,
+        },
     },
 
     .computers = .{
@@ -262,6 +274,22 @@
             .normal = .{ 0.88, 0.0, -0.47 },
             .max_distance = 6.2,
         },
+        .{
+            .name = "enter_astro_chart_lounge",
+            .label = "Astro-Chart Lounge • C-01B",
+            .prompt = "Enter Chart Lounge",
+            .instructions = "Starboard wing hatch keypad: press Space or Click to slip into the Astro-Chart Lounge.",
+            .pos = .{ 3.62, 1.30, 3.38 },
+            .normal = .{ 1.0, 0.0, 0.0 },
+            .max_distance = 5.5,
+            .target_scene = "astro_chart_lounge.dfs",
+            .target_spawn = .from_command_bridge,
+            .cutscene_cam_pos = .{ 2.90, 1.52, 3.38 },
+            .cutscene_cam_target = .{ 4.10, 1.40, 3.38 },
+            .cutscene_fov = 52.0,
+            .cutscene_title = "HATCH // C-01B",
+            .cutscene_subtitle = "COMMAND BRIDGE  >>  ASTRO-CHART LOUNGE",
+        },
     },
 
     .glances = .{
@@ -289,6 +317,19 @@
         .bot_nod = "sin(t * tau / 4.0) * (3.5 + 4.5 * max(mote0_hailed, command_watch_logged))",
         .bot_turn = "sin(t * tau / 8.0) * 9.0",
         .night_dim = "1.0 - 0.42 * smoothstep(0.0, 1.0, night_watch_mode)",
+    },
+
+    .remotes = .{
+        .{
+            .name = "quincy_distant",
+            .label = "QUINCY FAR",
+            .scene = "quincy_lod_far.dfs",
+            .anchor = .planet,
+            .orbit_period_h = 10.7,
+            .orbit_radius_scale = 1.35,
+            .auto = true,
+            .min_load = 0.35,
+        },
     },
 
     .environment = .{
@@ -419,6 +460,10 @@
         .led_amber_pulse = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.2, 1.2, 0.22] * (0.45 + 0.55 * pulse)" },
         .led_cyan_pulse = .{ .albedo = .{ 0.2, 0.85, 1.0 }, .roughness = 0.2, .emission = "[0.30, 1.55, 1.95] * (0.60 + 0.40 * slow_pulse)" },
         .led_standby_red = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = .{ 1.45, 0.24, 0.14 } },
+        .ceramic_mug = .{ .albedo = .{ 0.88, 0.84, 0.78 }, .roughness = 0.35, .metallic = 0.02, .clearcoat = 0.35, .clearcoat_roughness = 0.18 },
+        .coffee_liquid = .{ .albedo = .{ 0.12, 0.07, 0.04 }, .roughness = 0.18, .metallic = 0.0 },
+        .paper_stack = .{ .albedo = .{ 0.86, 0.83, 0.76 }, .roughness = 0.88, .pattern = .fabric, .pattern_scale = 8.0, .pattern_strength = 0.10 },
+        .fabric_fold = .{ .albedo = .{ 0.20, 0.24, 0.30 }, .roughness = 0.82, .pattern = .fabric, .pattern_scale = 5.0, .pattern_strength = 0.24, .sheen = 0.35 },
     },
 
     .prefabs = .{
@@ -783,6 +828,10 @@
                         .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.11, .sides = 8 } }, .pos = .{ -0.36, 0.88, 0.14 }, .rot = .{ 24, 0, 0 }, .material = .brass },
                         .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.052, 0.024, 0.028 }, .bevel = 0.006 } }, .pos = .{ -0.36, 0.93, 0.165 }, .material = .accent_teal },
                         .{ .shape = .{ .sphere = .{ .r = 0.038, .rings = 8, .sectors = 12 } }, .pos = .{ 0.38, 0.85, 0.15 }, .material = .ruby_ball },
+                        // Off-watch coffee mug (lived-in bridge detail)
+                        .{ .shape = .{ .cylinder = .{ .r = 0.034, .r_top = 0.038, .h = 0.072, .sides = 12 } }, .pos = .{ 0.10, 0.836, 0.18 }, .material = .ceramic_mug },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.031, .h = 0.010, .sides = 12 } }, .pos = .{ 0.10, 0.867, 0.18 }, .material = .coffee_liquid },
+                        .{ .shape = .{ .torus = .{ .major = 0.024, .minor = 0.005, .arc_deg = 180, .sides = 10, .tube_sides = 6 } }, .pos = .{ 0.136, 0.836, 0.18 }, .rot = .{ 0, 90, 0 }, .material = .ceramic_mug },
                         .{
                             .shape = .{ .bevel_box = .{ .dim = .{ 0.036, 0.020, 0.036 }, .bevel = 0.004 } },
                             .pos = .{ -0.18, 0.83, 0.16 },
@@ -918,6 +967,27 @@
                         .{ .use = .bridge_officer_chair, .pos = .{ 0.18, 0.0, 0.74 }, .rot = .{ 0, 10, 0 } },
                     },
                 },
+            },
+        },
+
+        // --- Added character: small lived-in bridge details ---
+        .{
+            .name = "bridge_personal_items",
+            .role = .props,
+            .children = .{
+                // Folded duty jacket draped over the port observation bench.
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.05, 0.30 }, .bevel = 0.014 } }, .pos = .{ -3.38, 0.49, 1.78 }, .rot = .{ 0, -18, 0 }, .material = .fabric_fold },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.20, 0.04, 0.24 }, .bevel = 0.012 } }, .pos = .{ -3.48, 0.52, 1.90 }, .rot = .{ 0, -28, 8 }, .material = .fabric_fold },
+
+                // Clip-board stack on the starboard ops side.
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.012, 0.24 } } }, .pos = .{ 2.62, 0.81, -1.28 }, .rot = .{ 0, 16, 0 }, .material = .paper_stack },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.012, 0.22 } } }, .pos = .{ 2.63, 0.824, -1.27 }, .rot = .{ 0, 10, 0 }, .material = .paper_stack },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.04, 0.008, 0.12 }, .bevel = 0.002 } }, .pos = .{ 2.56, 0.836, -1.28 }, .rot = .{ 0, 16, 0 }, .material = .gunmetal },
+
+                // Small potted succulent on the starboard comms shelf.
+                .{ .shape = .{ .cylinder = .{ .r = 0.060, .r_top = 0.075, .h = 0.09, .sides = 12 } }, .pos = .{ 3.58, 1.02, 2.20 }, .material = .terracotta },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.055, 0.045, 0.055 }, .rings = 6, .sectors = 10 } }, .pos = .{ 3.58, 1.10, 2.20 }, .material = .plant_green },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.040, 0.060, 0.040 }, .rings = 6, .sectors = 10 } }, .pos = .{ 3.60, 1.12, 2.22 }, .material = .plant_green },
             },
         },
 

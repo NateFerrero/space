@@ -131,13 +131,15 @@ typedef struct DfCursorPolicy {
     int64_t reveal_until_us;
     bool window_focused;
     bool reveal_active;
-    uint8_t _pad[6];
+    bool over_titlebar;
+    uint8_t _pad[5];
 } DfCursorPolicy;
 
 _Static_assert(sizeof(DfCursorPolicy) == 16, "DfCursorPolicy ABI size mismatch");
 
 void df_cursor_policy_init(DfCursorPolicy* policy);
 void df_cursor_policy_set_window_focused(DfCursorPolicy* policy, bool focused, int64_t now_us);
+void df_cursor_policy_set_over_titlebar(DfCursorPolicy* policy, bool over);
 void df_cursor_policy_on_escape(DfCursorPolicy* policy, int64_t now_us);
 bool df_cursor_policy_is_force_visible(DfCursorPolicy* policy, int64_t now_us);
 bool df_cursor_policy_should_hide(DfCursorPolicy* policy, int64_t now_us);

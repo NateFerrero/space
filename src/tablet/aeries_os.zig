@@ -14,6 +14,7 @@ pub const AppId = struct {
     pub const relay: i32 = 3;
     pub const notes: i32 = 4;
     pub const specs: i32 = 5;
+    pub const bank: i32 = 6;
 };
 
 pub const NVRAM_MAGIC: i32 = 0x544F4E41; // "ANOT"
@@ -23,6 +24,7 @@ pub const NOTE_MAX_CHARS: i32 = 220;
 /// Addresses of key guest OS globals in VM RAM (exposed for inspection and unit tests).
 pub const OsSymbols = struct {
     g_app: u16,
+    g_launcher_page: u16,
     g_pits: u16,
     g_mancala_turn: u16,
     g_mancala_hand: u16,
@@ -51,6 +53,7 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
     // Allocate Guest OS & App Globals in VM BSS (0x8000..0xEFFF)
     // -------------------------------------------------------------------------
     const g_app = a.globalU8();
+    const g_launcher_page = a.globalU8();
     const g_boot_stage = a.globalU8();
     const g_mx = a.globalI32();
     const g_my = a.globalI32();
@@ -154,7 +157,19 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
                         }
                         a.beginElse(&if_not);
                         {
-                            try a.call("app_specs_frame");
+                            a.getGlobal8(g_app);
+                            a.push(AppId.specs);
+                            a.eq();
+                            var if_spec = a.beginIf();
+                            {
+                                try a.call("app_specs_frame");
+                            }
+                            a.beginElse(&if_spec);
+                            {
+                                // Bank UI is painted by the host after the VM frame.
+                                try a.call("app_bank_frame");
+                            }
+                            a.endIf(if_spec);
                         }
                         a.endIf(if_not);
                     }
@@ -293,6 +308,7 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
     try a.defFn("os_boot_init", 0, 0);
     {
         a.putGlobal8Imm(g_app, AppId.boot);
+        a.putGlobal8Imm(g_launcher_page, 0);
         a.putGlobal8Imm(g_boot_stage, 0);
         a.putGlobal32Imm(g_vol_osd_until, 0);
         try a.call("mancala_reset");
@@ -415,7 +431,18 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
                     }
                     a.beginElse(&if_n);
                     {
-                        emitText(&a, 66, 6, "5-LVL RGB // VM", Col.white, 1);
+                        a.getGlobal8(g_app);
+                        a.push(AppId.specs);
+                        a.eq();
+                        var if_s = a.beginIf();
+                        {
+                            emitText(&a, 66, 6, "5-LVL RGB // VM", Col.white, 1);
+                        }
+                        a.beginElse(&if_s);
+                        {
+                            emitText(&a, 66, 6, "CREW BANK", Col.white, 1);
+                        }
+                        a.endIf(if_s);
                     }
                     a.endIf(if_n);
                 }
@@ -848,164 +875,254 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
     }
 
     // =========================================================================
-    // Screen 1: AeriesOS Light Edition Home Launcher
+    // Screen 1: AeriesOS Light Edition Home Launcher (3-up cards + pages)
+    // Card grid: 3 columns × 2 rows, 108×72 cards with 8px gutters.
+    // Page 0: Mancala, Relay, Notes, Specs, Bank, (reserved)
+    // Page 1: Coming-soon slots for future apps
     // =========================================================================
     try a.defFn("app_launcher_frame", 0, 0);
     {
-        // Crisp mostly B&W e-ink stippled desktop
         emitDitherRect(&a, 0, 20, 360, 202, Col.white, Col.silver, 1);
 
-        emitText(&a, 14, 25, "MINIGAMES", Col.black, 1);
-        emitLine(&a, 74, 28, 346, 28, Col.mid);
-
-        // Card 1: 1. MANCALA (x=14, y=36, w=160, h=80)
-        emitRoundRect(&a, 16, 38, 160, 80, 5, Col.black, Col.black);
-        emitRoundRect(&a, 14, 36, 160, 80, 5, Col.white, Col.black);
-        emitRect(&a, 16, 38, 156, 16, Col.black);
-        emitText(&a, 22, 43, "1. MANCALA", Col.white, 1);
-        emitText(&a, 126, 43, "GAME", Col.amber, 1);
-        // Mini Mancala board icon
-        emitRoundRect(&a, 22, 60, 64, 28, 4, Col.wood_light, Col.black);
-        emitCircle(&a, 34, 74, 4, Col.teal, Col.black);
-        emitCircle(&a, 50, 70, 4, Col.amber, Col.black);
-        emitCircle(&a, 58, 78, 4, Col.jade, Col.black);
-        emitCircle(&a, 72, 74, 4, Col.rust, Col.black);
-        emitText(&a, 92, 62, "Kalah Stone", Col.black, 1);
-        emitText(&a, 92, 73, "vs AI / 2P", Col.dark, 1);
-        emitRoundRect(&a, 22, 94, 144, 16, 3, Col.silver, Col.black);
-        emitText(&a, 54, 99, "LAUNCH GAME >", Col.black, 1);
-
-        // Card 2: 2. RELAY 5x5 (x=186, y=36, w=160, h=80)
-        emitRoundRect(&a, 188, 38, 160, 80, 5, Col.black, Col.black);
-        emitRoundRect(&a, 186, 36, 160, 80, 5, Col.white, Col.black);
-        emitRect(&a, 188, 38, 156, 16, Col.dark);
-        emitText(&a, 194, 43, "2. RELAY 5x5", Col.white, 1);
-        // Mini 3x3 relay matrix icon
-        emitRect(&a, 196, 60, 28, 28, Col.black);
-        emitRect(&a, 198, 62, 7, 7, Col.teal);
-        emitRect(&a, 207, 62, 7, 7, Col.white);
-        emitRect(&a, 216, 62, 7, 7, Col.amber);
-        emitRect(&a, 198, 71, 7, 7, Col.white);
-        emitRect(&a, 207, 71, 7, 7, Col.teal);
-        emitRect(&a, 216, 71, 7, 7, Col.white);
-        emitRect(&a, 198, 80, 7, 7, Col.jade);
-        emitRect(&a, 207, 80, 7, 7, Col.white);
-        emitRect(&a, 216, 80, 7, 7, Col.teal);
-        emitText(&a, 232, 62, "Lights-Out", Col.black, 1);
-        emitText(&a, 232, 73, "Grid Logic", Col.dark, 1);
-        emitRoundRect(&a, 194, 94, 144, 16, 3, Col.white, Col.black);
-        emitText(&a, 226, 99, "LAUNCH GAME >", Col.black, 1);
-
-        emitText(&a, 14, 124, "UTILITIES & SYSTEM", Col.black, 1);
-        emitLine(&a, 128, 127, 346, 127, Col.mid);
-
-        // Card 3: MINI NOTES (x=14, y=135, w=160, h=78)
-        emitRoundRect(&a, 16, 137, 160, 78, 5, Col.black, Col.black);
-        emitRoundRect(&a, 14, 135, 160, 78, 5, Col.white, Col.black);
-        emitRoundRect(&a, 22, 143, 30, 36, 2, Col.cream, Col.black);
-        emitLine(&a, 26, 151, 48, 151, Col.black);
-        emitLine(&a, 26, 157, 46, 157, Col.mid);
-        emitLine(&a, 26, 163, 48, 163, Col.mid);
-        emitRect(&a, 52, 146, 4, 8, Col.amber);
-        emitRect(&a, 52, 156, 4, 8, Col.jade);
-        emitRect(&a, 52, 166, 4, 8, Col.teal);
-        emitText(&a, 64, 145, "MINI NOTES", Col.black, 1);
-        emitText(&a, 64, 157, "4 NVRAM Pads", Col.dark, 1);
-        emitText(&a, 64, 168, "Color Tags", Col.mid, 1);
-        emitRoundRect(&a, 22, 190, 144, 16, 3, Col.white, Col.black);
-        emitText(&a, 58, 195, "OPEN NOTES >", Col.black, 1);
-
-        // Card 4: E-INK 125-COL & VM (x=186, y=135, w=160, h=78)
-        emitRoundRect(&a, 188, 137, 160, 78, 5, Col.black, Col.black);
-        emitRoundRect(&a, 186, 135, 160, 78, 5, Col.white, Col.black);
-        emitRect(&a, 196, 145, 10, 10, Col.black);
-        emitRect(&a, 206, 145, 10, 10, Col.dark);
-        emitRect(&a, 216, 145, 10, 10, Col.mid);
-        emitRect(&a, 196, 155, 10, 10, Col.rust);
-        emitRect(&a, 206, 155, 10, 10, Col.jade);
-        emitRect(&a, 216, 155, 10, 10, Col.teal);
-        emitStrokeRect(&a, 196, 145, 30, 20, Col.black);
-        emitText(&a, 234, 145, "E-INK & VM", Col.black, 1);
-        emitText(&a, 234, 157, "125 Colors", Col.dark, 1);
-        emitText(&a, 234, 168, "CPU Status", Col.mid, 1);
-        emitRoundRect(&a, 194, 190, 144, 16, 3, Col.white, Col.black);
-        emitText(&a, 228, 195, "INSPECT VM >", Col.black, 1);
-
-        // Bottom e-ink footer bar
-        emitRect(&a, 0, 222, 360, 18, Col.white);
-        emitRect(&a, 0, 222, 360, 1, Col.black);
-        emitText(&a, 10, 228, "5-LVL RGB (0/25/50/75/100%)", Col.dark, 1);
-        emitText(&a, 218, 228, "VM INSTR:", Col.dark, 1);
-        a.push(276);
-        a.push(228);
-        a.getGlobal32(MMIO.CYCLES);
-        a.push(Col.black);
-        a.push(1);
-        a.sys(.gfx_int);
-
-        // Launcher card click handlers
-        a.push(14);
-        a.push(36);
-        a.push(160);
-        a.push(80);
-        try a.call("clicked_rect");
-        const c1 = a.beginIf();
+        a.getGlobal8(g_launcher_page);
+        a.push(0);
+        a.eq();
+        var if_p0 = a.beginIf();
         {
-            a.putGlobal8Imm(g_app, AppId.mancala);
-            a.putGlobal8Imm(g_mclick, 0);
-            a.push(0);
-            a.sys(.eink_refresh);
-            emitBeep(&a, 660, 35, 1);
-        }
-        a.endIf(c1);
+            emitText(&a, 10, 24, "APPS", Col.black, 1);
+            emitLine(&a, 40, 27, 250, 27, Col.mid);
+            emitText(&a, 260, 24, "PAGE 1/2", Col.dark, 1);
 
-        a.push(186);
-        a.push(36);
-        a.push(160);
-        a.push(80);
-        try a.call("clicked_rect");
-        const c2 = a.beginIf();
+            // Row 1 — Mancala / Relay / Notes
+            emitRoundRect(&a, 10, 36, 108, 72, 4, Col.white, Col.black);
+            emitRect(&a, 12, 38, 104, 14, Col.black);
+            emitText(&a, 16, 41, "MANCALA", Col.white, 1);
+            emitRoundRect(&a, 16, 56, 40, 18, 3, Col.wood_light, Col.black);
+            emitCircle(&a, 24, 65, 3, Col.teal, Col.black);
+            emitCircle(&a, 36, 65, 3, Col.amber, Col.black);
+            emitText(&a, 60, 58, "Kalah", Col.black, 1);
+            emitText(&a, 60, 70, "vs AI", Col.dark, 1);
+            emitRoundRect(&a, 16, 90, 96, 12, 2, Col.silver, Col.black);
+            emitText(&a, 34, 93, "OPEN >", Col.black, 1);
+
+            emitRoundRect(&a, 126, 36, 108, 72, 4, Col.white, Col.black);
+            emitRect(&a, 128, 38, 104, 14, Col.dark);
+            emitText(&a, 132, 41, "RELAY 5x5", Col.white, 1);
+            emitRect(&a, 132, 56, 22, 22, Col.black);
+            emitRect(&a, 134, 58, 5, 5, Col.teal);
+            emitRect(&a, 141, 58, 5, 5, Col.amber);
+            emitRect(&a, 134, 65, 5, 5, Col.white);
+            emitRect(&a, 141, 65, 5, 5, Col.teal);
+            emitText(&a, 160, 58, "Lights", Col.black, 1);
+            emitText(&a, 160, 70, "Out", Col.dark, 1);
+            emitRoundRect(&a, 132, 90, 96, 12, 2, Col.white, Col.black);
+            emitText(&a, 150, 93, "OPEN >", Col.black, 1);
+
+            emitRoundRect(&a, 242, 36, 108, 72, 4, Col.white, Col.black);
+            emitRect(&a, 244, 38, 104, 14, Col.black);
+            emitText(&a, 248, 41, "NOTES", Col.white, 1);
+            emitRoundRect(&a, 250, 56, 22, 28, 2, Col.cream, Col.black);
+            emitLine(&a, 254, 64, 268, 64, Col.black);
+            emitLine(&a, 254, 70, 266, 70, Col.mid);
+            emitText(&a, 278, 58, "4 Pads", Col.black, 1);
+            emitText(&a, 278, 70, "NVRAM", Col.dark, 1);
+            emitRoundRect(&a, 248, 90, 96, 12, 2, Col.white, Col.black);
+            emitText(&a, 266, 93, "OPEN >", Col.black, 1);
+
+            // Row 2 — Specs / Bank / Coming soon
+            emitRoundRect(&a, 10, 116, 108, 72, 4, Col.white, Col.black);
+            emitRect(&a, 12, 118, 104, 14, Col.dark);
+            emitText(&a, 16, 121, "E-INK / VM", Col.white, 1);
+            emitRect(&a, 16, 138, 8, 8, Col.black);
+            emitRect(&a, 26, 138, 8, 8, Col.rust);
+            emitRect(&a, 36, 138, 8, 8, Col.teal);
+            emitText(&a, 50, 138, "125 col", Col.black, 1);
+            emitText(&a, 50, 150, "CPU", Col.dark, 1);
+            emitRoundRect(&a, 16, 170, 96, 12, 2, Col.white, Col.black);
+            emitText(&a, 34, 173, "OPEN >", Col.black, 1);
+
+            emitRoundRect(&a, 126, 116, 108, 72, 4, Col.white, Col.black);
+            emitRect(&a, 128, 118, 104, 14, Col.teal);
+            emitText(&a, 132, 121, "CREW BANK", Col.white, 1);
+            emitText(&a, 132, 140, "Credits", Col.black, 1);
+            emitText(&a, 132, 152, "PIN + Ledger", Col.dark, 1);
+            emitRoundRect(&a, 132, 170, 96, 12, 2, Col.silver, Col.black);
+            emitText(&a, 150, 173, "OPEN >", Col.black, 1);
+
+            emitRoundRect(&a, 242, 116, 108, 72, 4, Col.white, Col.mid);
+            emitText(&a, 256, 140, "SLOT OPEN", Col.mid, 1);
+            emitText(&a, 262, 154, "Page 2 →", Col.dark, 1);
+        }
+        a.beginElse(&if_p0);
         {
-            a.putGlobal8Imm(g_app, AppId.relay);
-            a.putGlobal8Imm(g_mclick, 0);
-            a.push(0);
-            a.sys(.eink_refresh);
-            emitBeep(&a, 660, 35, 1);
-        }
-        a.endIf(c2);
+            emitText(&a, 10, 24, "MORE APPS", Col.black, 1);
+            emitLine(&a, 78, 27, 250, 27, Col.mid);
+            emitText(&a, 260, 24, "PAGE 2/2", Col.dark, 1);
 
-        a.push(14);
-        a.push(135);
-        a.push(160);
-        a.push(78);
-        try a.call("clicked_rect");
-        const c3 = a.beginIf();
+            emitRoundRect(&a, 10, 48, 340, 120, 5, Col.white, Col.black);
+            emitText(&a, 70, 88, "Future utilities land here:", Col.dark, 1);
+            emitText(&a, 70, 104, "Nav charts • Cargo manifest", Col.black, 1);
+            emitText(&a, 70, 120, "Crew roster • Comms log", Col.black, 1);
+            emitText(&a, 70, 144, "(Leave room — more soon)", Col.mid, 1);
+        }
+        a.endIf(if_p0);
+
+        // Footer with page dots + cycle counter
+        emitRect(&a, 0, 210, 360, 30, Col.white);
+        emitRect(&a, 0, 210, 360, 1, Col.black);
+
+        // < PREV   ● ○   NEXT >
+        emitRoundRect(&a, 10, 216, 52, 16, 3, Col.white, Col.black);
+        emitText(&a, 18, 220, "< PREV", Col.black, 1);
+        emitRoundRect(&a, 298, 216, 52, 16, 3, Col.white, Col.black);
+        emitText(&a, 306, 220, "NEXT >", Col.black, 1);
+
+        a.getGlobal8(g_launcher_page);
+        a.push(0);
+        a.eq();
+        var if_dot0 = a.beginIf();
         {
-            // Drain any stale key events when entering Notes
-            try a.call("drain_keys");
-            a.putGlobal8Imm(g_app, AppId.notes);
-            a.putGlobal8Imm(g_mclick, 0);
-            a.push(0);
-            a.sys(.eink_refresh);
-            emitBeep(&a, 660, 35, 1);
+            emitCircle(&a, 168, 224, 4, Col.black, Col.black);
+            emitCircle(&a, 188, 224, 4, Col.white, Col.black);
         }
-        a.endIf(c3);
-
-        a.push(186);
-        a.push(135);
-        a.push(160);
-        a.push(78);
-        try a.call("clicked_rect");
-        const c4 = a.beginIf();
+        a.beginElse(&if_dot0);
         {
-            a.putGlobal8Imm(g_app, AppId.specs);
-            a.putGlobal8Imm(g_mclick, 0);
-            a.push(0);
-            a.sys(.eink_refresh);
-            emitBeep(&a, 660, 35, 1);
+            emitCircle(&a, 168, 224, 4, Col.white, Col.black);
+            emitCircle(&a, 188, 224, 4, Col.black, Col.black);
         }
-        a.endIf(c4);
+        a.endIf(if_dot0);
 
+        // Page nav clicks
+        a.push(10);
+        a.push(216);
+        a.push(52);
+        a.push(16);
+        try a.call("clicked_rect");
+        const c_prev = a.beginIf();
+        {
+            a.putGlobal8Imm(g_launcher_page, 0);
+            a.putGlobal8Imm(g_mclick, 0);
+            emitBeep(&a, 440, 18, 2);
+        }
+        a.endIf(c_prev);
+
+        a.push(298);
+        a.push(216);
+        a.push(52);
+        a.push(16);
+        try a.call("clicked_rect");
+        const c_next = a.beginIf();
+        {
+            a.putGlobal8Imm(g_launcher_page, 1);
+            a.putGlobal8Imm(g_mclick, 0);
+            emitBeep(&a, 520, 18, 2);
+        }
+        a.endIf(c_next);
+
+        // App launches (page 0 only)
+        a.getGlobal8(g_launcher_page);
+        a.push(0);
+        a.eq();
+        const if_launch = a.beginIf();
+        {
+            a.push(10);
+            a.push(36);
+            a.push(108);
+            a.push(72);
+            try a.call("clicked_rect");
+            const c1 = a.beginIf();
+            {
+                a.putGlobal8Imm(g_app, AppId.mancala);
+                a.putGlobal8Imm(g_mclick, 0);
+                a.push(0);
+                a.sys(.eink_refresh);
+                emitBeep(&a, 660, 35, 1);
+            }
+            a.endIf(c1);
+
+            a.push(126);
+            a.push(36);
+            a.push(108);
+            a.push(72);
+            try a.call("clicked_rect");
+            const c2 = a.beginIf();
+            {
+                a.putGlobal8Imm(g_app, AppId.relay);
+                a.putGlobal8Imm(g_mclick, 0);
+                a.push(0);
+                a.sys(.eink_refresh);
+                emitBeep(&a, 660, 35, 1);
+            }
+            a.endIf(c2);
+
+            a.push(242);
+            a.push(36);
+            a.push(108);
+            a.push(72);
+            try a.call("clicked_rect");
+            const c3 = a.beginIf();
+            {
+                try a.call("drain_keys");
+                a.putGlobal8Imm(g_app, AppId.notes);
+                a.putGlobal8Imm(g_mclick, 0);
+                a.push(0);
+                a.sys(.eink_refresh);
+                emitBeep(&a, 660, 35, 1);
+            }
+            a.endIf(c3);
+
+            a.push(10);
+            a.push(116);
+            a.push(108);
+            a.push(72);
+            try a.call("clicked_rect");
+            const c4 = a.beginIf();
+            {
+                a.putGlobal8Imm(g_app, AppId.specs);
+                a.putGlobal8Imm(g_mclick, 0);
+                a.push(0);
+                a.sys(.eink_refresh);
+                emitBeep(&a, 660, 35, 1);
+            }
+            a.endIf(c4);
+
+            a.push(126);
+            a.push(116);
+            a.push(108);
+            a.push(72);
+            try a.call("clicked_rect");
+            const c5 = a.beginIf();
+            {
+                a.putGlobal8Imm(g_app, AppId.bank);
+                a.putGlobal8Imm(g_mclick, 0);
+                a.push(0);
+                a.sys(.eink_refresh);
+                emitBeep(&a, 660, 35, 1);
+            }
+            a.endIf(c5);
+
+            a.push(242);
+            a.push(116);
+            a.push(108);
+            a.push(72);
+            try a.call("clicked_rect");
+            const c6 = a.beginIf();
+            {
+                a.putGlobal8Imm(g_launcher_page, 1);
+                a.putGlobal8Imm(g_mclick, 0);
+                emitBeep(&a, 520, 18, 2);
+            }
+            a.endIf(c6);
+        }
+        a.endIf(if_launch);
+
+        a.ret();
+    }
+
+    try a.defFn("app_bank_frame", 0, 0);
+    {
+        // Host paints the bank UI after this stub clears the content area.
+        emitDitherRect(&a, 0, 20, 360, 202, Col.white, Col.silver, 1);
         a.ret();
     }
 
@@ -3465,6 +3582,7 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
         .bytes = rom_bytes,
         .syms = .{
             .g_app = g_app,
+            .g_launcher_page = g_launcher_page,
             .g_pits = g_pits,
             .g_mancala_turn = g_m_turn,
             .g_mancala_hand = g_m_hand,

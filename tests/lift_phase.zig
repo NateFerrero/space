@@ -147,7 +147,8 @@ pub fn run(env: Env) !void {
     defer links.deinit();
     links.reset(env.io, &host, "workspaces/bulkhead.dfs", &state);
 
-    check(env, links.links.items.len == 1, "bulkhead declares exactly 1 add-on link (got {d})", .{links.links.items.len});
+    // lift + cargo bay + quincy distant remote
+    check(env, links.links.items.len == 3, "bulkhead declares lift, cargo bay, and quincy remote (got {d})", .{links.links.items.len});
     check(env, host.findControlIdx("summon_lift_b_north") != null, "bulkhead has the lift summon control", .{});
     const host_nodes = host_comp.runtime_nodes.len;
     std.debug.print("lift: bulkhead nodes={d} verts={d} lights={d}\n", .{ host_nodes, host_comp.vertices.len, host.lights.len });

@@ -131,6 +131,25 @@ pub fn seedSceneDefaults(scene: *const model.Scene, state: *StateStore) !void {
             try state.seedDefault(ctrl.toggle_var, resolveControlDefault(scene, ctrl));
         }
     }
+    for (scene.sims) |sim| {
+        if (sim.name.len == 0) continue;
+        if (state.lookupTarget(sim.name) == null) {
+            try state.setRuntime(sim.name, sim.initial, true);
+        }
+    }
+}
+
+/// Advance the scene's runtime fill/drain integrators (see `model.SimVar`). Values are clamped, so a
+/// pump with `max` set below an overflow rim can never go past it.
+pub fn stepSimulations(scene: *const model.Scene, state: *StateStore, dt: f32) !void {
+    const step = m.clamp(dt, 0.0, 0.25);
+    for (scene.sims) |sim| {
+        if (sim.name.len == 0) continue;
+        const cur = state.getOrDefault(sim.name, sim.initial);
+        const active = state.isSatisfied(sim.active_when);
+        const delta = (if (active) sim.rate else -sim.decay) * step;
+        try state.setRuntime(sim.name, m.clamp(cur + delta, sim.min, sim.max), true);
+    }
 }
 
 /// Activate a 3D floating control (portal, sealed door, room computer, or direct tactile tech).
@@ -188,6 +207,11 @@ pub fn activateControl(
                     .look_at_ctrl_idx = activeProtocolControlIdx(scene, state),
                 } };
             }
+            // A summon control may also set a var first (e.g. "open the door": cabin_door_closed = 0).
+            if (ctrl.set_var.len > 0) {
+                try state.set(ctrl.set_var, ctrl.set_value);
+                if (ctrl.runtime) state.markEphemeral(ctrl.set_var);
+            }
             if (ctrl.addon.len > 0) return .{ .summon_link = ctrl_idx };
             return .none;
         },
@@ -202,6 +226,7 @@ pub fn activateControl(
             if (ctrl.toggle_var.len > 0) {
                 const def_val = resolveControlDefault(scene, ctrl);
                 const v = try state.toggleWithDefault(ctrl.toggle_var, def_val);
+                if (ctrl.runtime) state.markEphemeral(ctrl.toggle_var);
                 const msg = if (v >= 0.5 and ctrl.toast_on.len > 0)
                     ctrl.toast_on
                 else if (v < 0.5 and ctrl.toast_off.len > 0)
@@ -220,6 +245,7 @@ pub fn activateControl(
             }
             if (ctrl.set_var.len > 0) {
                 try state.set(ctrl.set_var, ctrl.set_value);
+                if (ctrl.runtime) state.markEphemeral(ctrl.set_var);
                 const msg = if (ctrl.toast.len > 0) ctrl.toast else "Control activated";
                 return .{ .activated_tech = .{
                     .toast = msg,
@@ -1064,4 +1090,52 @@ test "bridge_spine door to command_bridge requires both pre-check and clearance 
     const open_eff = try activateControl(&spine_sc, door_idx, &state);
     try std.testing.expect(open_eff == .begin_transition);
     try std.testing.expectEqual(door_idx, open_eff.begin_transition);
+}
+
+test "sim vars fill while active, stack with high flow, and clamp at overflow" {
+    const gpa = std.testing.allocator;
+    const dfs_parser = @import("scene/dfs_parser.zig");
+
+    const src: [:0]const u8 =
+        \\.{
+        \\    .space = 1,
+        \\    .name = "Sink Sim Test",
+        \\    .vars = .{ .water_on = 0.0, .high = 0.0 },
+        \\    .sims = .{
+        \\        .{ .name = "level", .active_when = "water_on", .rate = 0.2, .decay = 0.4, .min = 0.0, .max = 1.0 },
+        \\        .{ .name = "level", .active_when = "water_on & high", .rate = 0.4, .decay = 0.0, .min = 0.0, .max = 1.0 },
+        \\    },
+        \\}
+    ;
+
+    const parsed = try dfs_parser.parseScene(gpa, src, "sim.dfs");
+    var sc = parsed.ok;
+    defer sc.deinit();
+    try std.testing.expectEqual(@as(usize, 2), sc.sims.len);
+
+    var state = StateStore.init(gpa);
+    defer state.deinit();
+    try seedSceneDefaults(&sc, &state);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.0), state.get("level"), 1e-5);
+
+    // Low flow: 0.2 per second, four 0.25 s steps -> 0.2.
+    try state.set("water_on", 1.0);
+    for (0..4) |_| try stepSimulations(&sc, &state, 0.25);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.2), state.get("level"), 1e-5);
+
+    // High flow adds a second pump: (0.2 + 0.4) * 0.25 -> 0.35.
+    try state.set("high", 1.0);
+    try stepSimulations(&sc, &state, 0.25);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.35), state.get("level"), 1e-5);
+
+    // The overflow drain caps the level instead of overflowing.
+    for (0..20) |_| try stepSimulations(&sc, &state, 0.25);
+    try std.testing.expectApproxEqAbs(@as(f32, 1.0), state.get("level"), 1e-5);
+
+    // Water off: decay 0.4 per second, one 0.25 s step -> 0.9.
+    try state.set("water_on", 0.0);
+    try stepSimulations(&sc, &state, 0.25);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.9), state.get("level"), 1e-5);
+    for (0..20) |_| try stepSimulations(&sc, &state, 0.25);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.0), state.get("level"), 1e-5);
 }

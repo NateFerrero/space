@@ -14,6 +14,8 @@ const protocol_mod = lib.protocol;
 const bench = lib.bench;
 const lift_phase = @import("lift_phase.zig");
 const cabin_phase = @import("cabin_phase.zig");
+const skiff_phase = @import("skiff_phase.zig");
+const quincy_phase = @import("quincy_phase.zig");
 
 const ViewShot = struct {
     name: []const u8,
@@ -1309,6 +1311,38 @@ pub fn main(init: std.process.Init) !u8 {
     // Phase 7: CABIN B-02 add-on link (door pad -> load -> stitch -> walk in/out -> fridge, hotplate, bathroom)
     // =========================================================================
     try cabin_phase.run(.{
+        .gpa = gpa,
+        .io = io,
+        .hctx = hctx,
+        .renderer = &renderer,
+        .atlas = &atlas,
+        .ui = &ui,
+        .frame = &frame,
+        .failures = &failures,
+        .w = W,
+        .h = H,
+    });
+
+    // =========================================================================
+    // Phase 8: CARGO BAY 02 + skiff board-gated hangar
+    // =========================================================================
+    try skiff_phase.run(.{
+        .gpa = gpa,
+        .io = io,
+        .hctx = hctx,
+        .renderer = &renderer,
+        .atlas = &atlas,
+        .ui = &ui,
+        .frame = &frame,
+        .failures = &failures,
+        .w = W,
+        .h = H,
+    });
+
+    // =========================================================================
+    // Phase 9: Quincy's Trading Post hub + tile streamer
+    // =========================================================================
+    try quincy_phase.run(.{
         .gpa = gpa,
         .io = io,
         .hctx = hctx,

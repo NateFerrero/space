@@ -123,6 +123,14 @@
             .label = "Door B-02 • My Cabin",
             .prompt = "Open Cabin Door",
             .hint = "Open cabin door",
+            // Opens a closed door too (never when it's locked from inside — see the cabin's door panel)
+            .set_var = .cabin_door_closed,
+            .set_value = 0.0,
+            .runtime = true,
+            .requires = "!cabin_door_locked",
+            .locked_label = "Door B-02 • LOCKED",
+            .locked_prompt = "Locked from inside",
+            .locked_hint = "Door B-02 is locked from the inside",
             .done_label = "DOOR B-02 • CABIN OPEN",
             .done_prompt = "Walk Right In",
             .done_badge = "OPEN",
@@ -153,8 +161,24 @@
             .pos = .{ -1.72, 0.0, -3.35 },
             .rot = .{ 0.0, 90.0, 0.0 },
             .min_load = 1.4,
+            // Closing the door from inside (cabin_door_closed) shuts the doorway lane so you can't walk through it.
+            .closed_var = .cabin_door_closed,
             // Doorway lane from the corridor floor (bounds end at x = -1.05) through the door into the cabin.
             .approach = .{ -2.30, -0.90, -3.75, -2.95 },
+        },
+    },
+
+    .remotes = .{
+        .{
+            .name = "quincy_distant",
+            .label = "QUINCY FAR",
+            .scene = "quincy_lod_far.dfs",
+            .anchor = .planet,
+            .orbit_period_h = 10.7,
+            .orbit_radius_scale = 1.35,
+            .orbit_elevation = 0.08,
+            .auto = true,
+            .min_load = 0.35,
         },
     },
 
@@ -174,6 +198,9 @@
         .cabin_b02_ready = 0.0,
         .cabin_b02_progress = 0.0,
         .cabin_b02_doors = 0.0,
+        // Set from inside the cabin (session-only): door closed / bolted
+        .cabin_door_closed = 0.0,
+        .cabin_door_locked = 0.0,
     },
 
     .environment = .{
@@ -287,9 +314,14 @@
         .led_amber_pulse = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.2, 1.2, 0.22] * (0.45 + 0.55 * pulse)" },
         .led_standby_red = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = .{ 1.45, 0.24, 0.14 } },
         .strip_cyan = .{ .albedo = .{ 0.25, 0.88, 1.0 }, .roughness = 0.2, .emission = .{ 0.35, 1.55, 1.95 } },
-        .led_b02_idle = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = "[1.45, 0.24, 0.14] * (1.0 - clamp(cabin_b02_loading + cabin_b02_ready, 0.0, 1.0))" },
+        .led_b02_idle = .{ .albedo = .{ 0.95, 0.25, 0.18 }, .roughness = 0.2, .emission = "[1.45, 0.24, 0.14] * min(1.0, 1.0 - clamp(cabin_b02_loading + cabin_b02_ready, 0.0, 1.0) + cabin_door_locked)" },
         .led_b02_busy = .{ .albedo = .{ 0.2, 0.85, 1.0 }, .roughness = 0.2, .emission = "[0.30, 1.55, 1.95] * cabin_b02_loading * (0.45 + 0.55 * pulse_fast)" },
-        .led_b02_ready = .{ .albedo = .{ 0.2, 0.92, 0.46 }, .roughness = 0.2, .emission = "[0.25, 2.15, 0.68] * cabin_b02_ready" },
+        .led_b02_ready = .{ .albedo = .{ 0.2, 0.92, 0.46 }, .roughness = 0.2, .emission = "[0.25, 2.15, 0.68] * cabin_b02_ready * (1.0 - cabin_door_locked)" },
+        .led_b02_lock = .{ .albedo = .{ 0.5, 0.5, 0.5 }, .roughness = 0.2, .emission = "[1.45, 0.24, 0.14] * cabin_door_locked + [0.25, 1.85, 0.55] * (1.0 - cabin_door_locked)" },
+        .rubber_mat = .{ .albedo = .{ 0.16, 0.17, 0.18 }, .roughness = 0.92, .metallic = 0.0, .pattern = .grid, .pattern_scale = 6.0, .pattern_strength = 0.18 },
+        .paint_red = .{ .albedo = .{ 0.78, 0.16, 0.12 }, .roughness = 0.42, .metallic = 0.08 },
+        .paper_stack = .{ .albedo = .{ 0.86, 0.83, 0.76 }, .roughness = 0.88, .pattern = .fabric, .pattern_scale = 8.0, .pattern_strength = 0.10 },
+        .cork_board = .{ .albedo = .{ 0.62, 0.46, 0.28 }, .roughness = 0.96, .pattern = .fabric, .pattern_scale = 10.0, .pattern_strength = 0.22 },
     },
 
     .prefabs = .{
@@ -499,7 +531,7 @@
                 // cabin_b02_doors). It slides in front of the wall, clear of the ribs and the cabin interior.
                 .{
                     .name = "cabin_door",
-                    .pos = .{ -1.50, 0.0, "-3.35 - 1.20 * smoothstep(0.0, 1.0, cabin_b02_doors)" },
+                    .pos = .{ -1.50, 0.0, "-3.35 - 1.20 * smoothstep(0.0, 1.0, cabin_b02_doors * (1.0 - cabin_door_closed))" },
                     .rot = .{ 0, 90, 0 },
                     .children = .{
                         .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.34, 2.18, 0.05 }, .bevel = 0.018 } }, .pos = .{ 0.0, 1.09, 0.0 }, .material = .titanium },
@@ -510,6 +542,19 @@
                         .{ .shape = .{ .cylinder = .{ .r = 0.013, .h = 0.34, .sides = 10 } }, .pos = .{ 0.46, 0.96, 0.070 }, .material = .brass },
                         .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.10, 0.02 }, .bevel = 0.005 } }, .pos = .{ 0.46, 1.10, 0.044 }, .material = .gunmetal },
                         .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.10, 0.02 }, .bevel = 0.005 } }, .pos = .{ 0.46, 0.82, 0.044 }, .material = .gunmetal },
+
+                        // Cabin side of the leaf (seen through the doorway when the door is shut): walnut panel,
+                        // deadbolt thumb-turn that rotates when locked, and a green/red lock lamp.
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.20, 2.04, 0.020 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.06, -0.030 }, .material = .walnut },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.050, .h = 0.020, .sides = 18 } }, .pos = .{ 0.40, 1.05, -0.046 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        .{
+                            .pos = .{ 0.40, 1.05, -0.060 },
+                            .rot = .{ 0.0, 0.0, "90.0 * smoothstep(0.0, 1.0, cabin_door_locked)" },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.11, 0.024, 0.022 }, .bevel = 0.006 } }, .material = .brass },
+                            },
+                        },
+                        .{ .shape = .{ .sphere = .{ .r = 0.011, .rings = 6, .sectors = 8 } }, .pos = .{ 0.40, 1.19, -0.046 }, .material = .led_b02_lock },
                     },
                 },
 
@@ -546,6 +591,8 @@
                                 .states = .{
                                     .{ .when = "cabin_b02_loading", .theme = .amber, .title = "DOOR B-02 • LOADING" },
                                     .{ .when = "cabin_b02_ready", .theme = .green, .title = "DOOR B-02 • CABIN OPEN" },
+                                    .{ .when = "cabin_door_closed", .theme = .plaque, .title = "DOOR B-02 • CLOSED" },
+                                    .{ .when = "cabin_door_locked", .theme = .amber, .title = "DOOR B-02 • LOCKED" },
                                 },
                             },
                         },
@@ -690,6 +737,37 @@
                 },
                 // Waist wainscoting below Starboard Bay 5 Directory
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 2.06 }, .bevel = 0.008 } }, .pos = .{ 1.63, 0.50, 3.90 }, .material = .hull_cream },
+
+                // --- Added character: lived-in corridor clutter ---
+                // Worn deck mat near the office threshold (boot traffic).
+                .{ .shape = .{ .box = .{ .dim = .{ 0.82, 0.012, 0.54 } } }, .pos = .{ -0.55, 0.006, 3.85 }, .material = .rubber_mat },
+
+                // Emergency kit canister + folded blanket on the starboard side.
+                .{ .shape = .{ .cylinder = .{ .r = 0.10, .h = 0.42, .sides = 12 } }, .pos = .{ 1.30, 0.21, 0.55 }, .material = .paint_red },
+                .{ .shape = .{ .cylinder = .{ .r = 0.082, .h = 0.04, .sides = 12 } }, .pos = .{ 1.30, 0.43, 0.55 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.06, 0.01, 0.18 } } }, .pos = .{ 1.30, 0.45, 0.55 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.06, 0.20 }, .bevel = 0.012 } }, .pos = .{ 1.38, 0.03, -0.45 }, .rot = .{ 0, 18, 0 }, .material = .acoustic_ochre },
+
+                // Small maintenance tote and clipped notes near the aft end.
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.18, 0.22 }, .bevel = 0.010 } }, .pos = .{ 1.40, 0.09, -5.10 }, .rot = .{ 0, -12, 0 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.015, 0.18 }, .bevel = 0.006 } }, .pos = .{ 1.40, 0.19, -5.10 }, .rot = .{ 0, -12, 0 }, .material = .charcoal_abs },
+                .{ .shape = .{ .torus = .{ .major = 0.055, .minor = 0.010, .arc_deg = 180, .sides = 10, .tube_sides = 6 } }, .pos = .{ 1.40, 0.20, -5.10 }, .rot = .{ 0, 78, 0 }, .material = .titanium },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.008, 0.12 } } }, .pos = .{ 1.38, 0.012, -4.72 }, .rot = .{ 0, 22, 0 }, .material = .paper_stack },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.008, 0.10 } } }, .pos = .{ 1.41, 0.020, -4.70 }, .rot = .{ 0, 8, 0 }, .material = .paper_stack },
+
+                // Cork notice board beside the directory console (textured, hand-pinned feel).
+                .{
+                    .pos = .{ 1.59, 1.42, 2.95 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.46, 0.34, 0.02 }, .bevel = 0.008 } }, .material = .walnut },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.40, 0.28, 0.012 } } }, .pos = .{ 0.0, 0.0, 0.010 }, .material = .cork_board },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.07, 0.006 } } }, .pos = .{ -0.10, 0.06, 0.018 }, .rot = .{ 0, 0, -6 }, .material = .paper_stack },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.08, 0.006 } } }, .pos = .{ 0.06, -0.02, 0.018 }, .rot = .{ 0, 0, 4 }, .material = .paper_stack },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ -0.10, 0.095, 0.024 }, .material = .paint_red },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.06, 0.025, 0.024 }, .material = .accent_teal },
+                    },
+                },
             },
         },
     },

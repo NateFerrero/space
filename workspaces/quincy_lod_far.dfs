@@ -1,0 +1,49 @@
+// Tiny distant LOD of Quincy's Trading Post — auto-loaded as a .remote outside DEEP-89 windows.
+.{
+    .space = 1,
+    .name = "Quincy Far LOD",
+    .description = "Impostor city disc for window views — Quincy's Trading Post in Tau-9 orbit.",
+    .time = .{ .duration = 32.0, .loop = true },
+    .camera = .{ .mode = .orbit, .distance = 4.0, .yaw = 20, .pitch = -15, .fov = 50 },
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau * 1.5)",
+        .orbit_phase = 0.0,
+        .quincy_distant_ox = 0.0,
+        .quincy_distant_oy = 12.0,
+        .quincy_distant_oz = -40.0,
+    },
+    .environment = .{
+        .sky_top = .{ 0.0, 0.0, 0.0 },
+        .sky_horizon = .{ 0.0, 0.0, 0.0 },
+        .sky_bottom = .{ 0.0, 0.0, 0.0 },
+        .planet_radius = 0.01,
+        .star_density = 0.0,
+        .sun_intensity = 0.4,
+        .ambient = 0.5,
+        .fog_density = 0.0,
+    },
+    .lights = .{
+        .{ .name = "city_glow", .pos = .{ 0.0, 0.3, 0.0 }, .color = .{ 1.0, 0.75, 0.4 }, .intensity = "1.2 + 0.4 * pulse", .radius = 3.0 },
+    },
+    .materials = .{
+        .city = .{ .albedo = .{ 0.55, 0.58, 0.65 }, .roughness = 0.4, .metallic = 0.5 },
+        .glow = .{ .albedo = .{ 1.0, 0.7, 0.3 }, .roughness = 0.2, .emission = "[2.2, 1.4, 0.4] * (0.6 + 0.4 * pulse)" },
+        .shield = .{ .albedo = .{ 0.35, 0.85, 1.0 }, .roughness = 0.05, .emission = "[0.2, 0.7, 1.1] * (0.45 + 0.55 * pulse)", .transmission = 0.97, .ior = 1.05 },
+        .pad = .{ .albedo = .{ 0.35, 0.38, 0.42 }, .roughness = 0.5, .metallic = 0.4 },
+    },
+    .nodes = .{
+        .{
+            .name = "quincy_far",
+            // Driven by engine-published remote offsets when anchored to planet.
+            .pos = .{ "quincy_distant_ox", "quincy_distant_oy", "quincy_distant_oz" },
+            .children = .{
+                .{ .shape = .{ .cylinder = .{ .r = 0.55, .h = 0.08, .sides = 16 } }, .pos = .{ 0.0, 0.0, 0.0 }, .material = .pad },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 0.25, 0.35 } } }, .pos = .{ 0.0, 0.18, 0.0 }, .material = .city },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.45, 0.18 } } }, .pos = .{ 0.22, 0.28, 0.10 }, .material = .city },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.35, 0.14 } } }, .pos = .{ -0.20, 0.24, -0.12 }, .material = .city },
+                .{ .shape = .{ .sphere = .{ .r = 0.04, .rings = 4, .sectors = 6 } }, .pos = .{ 0.0, 0.42, 0.0 }, .material = .glow },
+                .{ .shape = .{ .torus = .{ .major = 0.62, .minor = 0.015, .sides = 18, .tube_sides = 6 } }, .pos = .{ 0.0, 0.15, 0.0 }, .material = .shield },
+            },
+        },
+    },
+}

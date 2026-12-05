@@ -204,6 +204,13 @@
         .led_deck_c = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_c_ready + [1.45, 0.24, 0.14] * (0.34 * deck_c_offline + 2.2 * deck_c_rejected * (0.55 + 0.45 * pulse_fast)) + [0.30, 1.55, 1.95] * deck_c_loading" },
         .led_deck_d = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_d_ready + [1.45, 0.24, 0.14] * (0.34 * deck_d_offline + 2.2 * deck_d_rejected * (0.55 + 0.45 * pulse_fast)) + [0.30, 1.55, 1.95] * deck_d_loading" },
         .led_door_amber = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.2, 1.2, 0.22] * (0.45 + 0.55 * pulse)" },
+
+        // Lived-in wear (service lift = fingerprints, scuffs, patch tape)
+        .scuff_dark = .{ .albedo = .{ 0.10, 0.11, 0.12 }, .roughness = 0.96, .metallic = 0.0 },
+        .scuff_rub = .{ .albedo = .{ 0.22, 0.23, 0.24 }, .roughness = 0.90, .metallic = 0.05 },
+        .worn_paint = .{ .albedo = .{ 0.60, 0.58, 0.52 }, .roughness = 0.78, .metallic = 0.04 },
+        .tape_patch = .{ .albedo = .{ 0.76, 0.74, 0.68 }, .roughness = 0.72, .metallic = 0.0 },
+        .grime_streak = .{ .albedo = .{ 0.14, 0.14, 0.13 }, .roughness = 0.94, .metallic = 0.02 },
     },
 
     .prefabs = .{
@@ -284,6 +291,26 @@
                 .{ .shape = .{ .box = .{ .dim = .{ 2.00, 0.026, 0.03 } } }, .pos = .{ 0.0, 0.935, -2.282 }, .material = .brass },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 2.50, 0.10 }, .bevel = 0.012 } }, .pos = .{ -1.07, 1.25, -2.25 }, .material = .hull_rib },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 2.50, 0.10 }, .bevel = 0.012 } }, .pos = .{ 1.07, 1.25, -2.25 }, .material = .hull_rib },
+            },
+        },
+
+        // --- Lived-in wear: a service lift that's seen years of crew traffic ---
+        .{
+            .name = "lift_wear_marks",
+            .role = .props,
+            .children = .{
+                // Boot scuffs on the car floor near the door
+                .{ .shape = .{ .box = .{ .dim = .{ 0.26, 0.002, 0.06 } } }, .pos = .{ -0.18, 0.0015, -0.55 }, .rot = .{ 0, 14, 0 }, .material = .scuff_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.002, 0.05 } } }, .pos = .{ 0.22, 0.0015, -0.42 }, .rot = .{ 0, -9, 0 }, .material = .scuff_rub },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 0.002, 0.04 } } }, .pos = .{ 0.05, 0.0015, -1.10 }, .rot = .{ 0, 24, 0 }, .material = .scuff_dark },
+                // Finger/grime rub around the selector panel reach zone
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.18, 0.003 } } }, .pos = .{ 0.46, 1.10, -2.254 }, .material = .grime_streak },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.12, 0.003 } } }, .pos = .{ 0.40, 1.04, -2.254 }, .material = .scuff_rub },
+                // Worn paint on the handrail mount / side wall contact
+                .{ .shape = .{ .box = .{ .dim = .{ 0.003, 0.10, 0.24 } } }, .pos = .{ -1.058, 1.02, -1.10 }, .material = .worn_paint },
+                // Tape patch over a panel seam on the back wall
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.05, 0.003 } } }, .pos = .{ -0.62, 0.52, -2.264 }, .rot = .{ 0, 0, -6 }, .material = .tape_patch },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.04, 0.003 } } }, .pos = .{ -0.60, 0.58, -2.264 }, .rot = .{ 0, 0, 4 }, .material = .tape_patch },
             },
         },
 

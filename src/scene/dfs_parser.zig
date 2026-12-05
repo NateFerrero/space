@@ -292,6 +292,22 @@ const Walker = struct {
             .{ "checker", .checker },
             .{ "hazard", .hazard },
             .{ "foliage", .foliage },
+            .{ "facade_bazaar", .facade_bazaar },
+            .{ "bazaar", .facade_bazaar },
+            .{ "facade_hab", .facade_hab },
+            .{ "hab", .facade_hab },
+            .{ "facade_guild", .facade_guild },
+            .{ "guild", .facade_guild },
+            .{ "facade_industrial", .facade_industrial },
+            .{ "industrial", .facade_industrial },
+            .{ "facade_warehouse", .facade_warehouse },
+            .{ "warehouse", .facade_warehouse },
+            .{ "facade_neon", .facade_neon },
+            .{ "neon", .facade_neon },
+            .{ "city_plaza", .city_plaza },
+            .{ "plaza", .city_plaza },
+            .{ "facade_dome", .facade_dome },
+            .{ "dome", .facade_dome },
         });
         return map.get(name) orelse self.failAt(idx, "unknown material pattern '.{s}'", .{name});
     }
@@ -326,6 +342,14 @@ const Walker = struct {
                                     mat.pattern_strength = try self.asFloat(fv);
                                 } else if (std.mem.eql(u8, fnm, "sheen")) {
                                     mat.sheen = try self.asFloat(fv);
+                                } else if (std.mem.eql(u8, fnm, "transmission") or std.mem.eql(u8, fnm, "transparency") or std.mem.eql(u8, fnm, "glass")) {
+                                    mat.transmission = try self.asFloat(fv);
+                                } else if (std.mem.eql(u8, fnm, "ior")) {
+                                    mat.ior = try self.asFloat(fv);
+                                } else if (std.mem.eql(u8, fnm, "clearcoat") or std.mem.eql(u8, fnm, "coat")) {
+                                    mat.clearcoat = try self.asFloat(fv);
+                                } else if (std.mem.eql(u8, fnm, "clearcoat_roughness") or std.mem.eql(u8, fnm, "coat_roughness")) {
+                                    mat.clearcoat_roughness = try self.asFloat(fv);
                                 } else if (std.mem.eql(u8, fnm, "checker")) {
                                     mat.pattern = .checker;
                                     mat.pattern_strength = try self.asFloat(fv);
@@ -849,6 +873,8 @@ const Walker = struct {
                     cam.mode = .orbit;
                 } else if (std.mem.eql(u8, mn, "fly") or std.mem.eql(u8, mn, "roam")) {
                     cam.mode = .fly;
+                } else if (std.mem.eql(u8, mn, "vehicle") or std.mem.eql(u8, mn, "skiff")) {
+                    cam.mode = .vehicle;
                 } else return self.failAt(fv, "unknown camera mode '.{s}'", .{mn});
             } else if (std.mem.eql(u8, fnm, "seat_eye") or std.mem.eql(u8, fnm, "eye") or std.mem.eql(u8, fnm, "pos")) {
                 cam.seat_eye = try self.asVec3Const(fv);
@@ -862,6 +888,8 @@ const Walker = struct {
                 cam.pitch_deg = try self.asFloat(fv);
             } else if (std.mem.eql(u8, fnm, "fov")) {
                 cam.fov_deg = try self.asFloat(fv);
+            } else if (std.mem.eql(u8, fnm, "far") or std.mem.eql(u8, fnm, "far_plane") or std.mem.eql(u8, fnm, "clip_far")) {
+                cam.far = @max(try self.asFloat(fv), 1.0);
             } else if (std.mem.eql(u8, fnm, "walk_speed") or std.mem.eql(u8, fnm, "speed")) {
                 cam.walk_speed = @max(try self.asFloat(fv), 0.2);
                 explicit_speed = true;
@@ -915,6 +943,8 @@ const Walker = struct {
                                 sp.camera.mode = .orbit;
                             } else if (std.mem.eql(u8, mn, "fly") or std.mem.eql(u8, mn, "roam")) {
                                 sp.camera.mode = .fly;
+                            } else if (std.mem.eql(u8, mn, "vehicle") or std.mem.eql(u8, mn, "skiff")) {
+                                sp.camera.mode = .vehicle;
                             } else return self.failAt(fv, "unknown spawn camera mode '.{s}'", .{mn});
                         } else if (std.mem.eql(u8, fnm, "seat_eye") or std.mem.eql(u8, fnm, "eye") or std.mem.eql(u8, fnm, "pos")) {
                             sp.camera.seat_eye = try self.asVec3Const(fv);
@@ -928,6 +958,8 @@ const Walker = struct {
                             sp.camera.pitch_deg = try self.asFloat(fv);
                         } else if (std.mem.eql(u8, fnm, "fov")) {
                             sp.camera.fov_deg = try self.asFloat(fv);
+                        } else if (std.mem.eql(u8, fnm, "far") or std.mem.eql(u8, fnm, "far_plane") or std.mem.eql(u8, fnm, "clip_far")) {
+                            sp.camera.far = @max(try self.asFloat(fv), 1.0);
                         } else if (std.mem.eql(u8, fnm, "walk_speed") or std.mem.eql(u8, fnm, "speed")) {
                             sp.camera.walk_speed = @max(try self.asFloat(fv), 0.2);
                         } else if (std.mem.eql(u8, fnm, "bounds")) {
@@ -996,6 +1028,8 @@ const Walker = struct {
                             } else {
                                 return self.failAt(fv, "unknown control kind '.{s}'", .{kn});
                             }
+                        } else if (std.mem.eql(u8, fnm, "scope")) {
+                            ctrl.scope = try self.arena.dupe(u8, try self.asEnumName(fv));
                         } else if (std.mem.eql(u8, fnm, "label")) {
                             ctrl.label = try self.asString(fv);
                         } else if (std.mem.eql(u8, fnm, "prompt") or std.mem.eql(u8, fnm, "action")) {
@@ -1036,6 +1070,8 @@ const Walker = struct {
                             ctrl.set_value = try self.asFloat(fv);
                         } else if (std.mem.eql(u8, fnm, "toggle_var") or std.mem.eql(u8, fnm, "toggle")) {
                             ctrl.toggle_var = try self.arena.dupe(u8, try self.asEnumName(fv));
+                        } else if (std.mem.eql(u8, fnm, "runtime") or std.mem.eql(u8, fnm, "session_only")) {
+                            ctrl.runtime = try self.asBool(fv);
                         } else if (std.mem.eql(u8, fnm, "default_on")) {
                             ctrl.default_value = if (try self.asBool(fv)) 1.0 else 0.0;
                         } else if (std.mem.eql(u8, fnm, "default_value")) {
@@ -1148,6 +1184,10 @@ const Walker = struct {
                             link.rot = try self.asVec3Const(fv);
                         } else if (std.mem.eql(u8, fnm, "resident")) {
                             link.resident = try self.asBool(fv);
+                        } else if (std.mem.eql(u8, fnm, "auto")) {
+                            link.auto = try self.asBool(fv);
+                        } else if (std.mem.eql(u8, fnm, "closed_var") or std.mem.eql(u8, fnm, "gate_var")) {
+                            link.closed_var = try self.arena.dupe(u8, try self.asEnumName(fv));
                         } else if (std.mem.eql(u8, fnm, "min_load") or std.mem.eql(u8, fnm, "min_load_sec") or std.mem.eql(u8, fnm, "travel")) {
                             link.min_load_sec = @max(try self.asFloat(fv), 0.0);
                         } else if (std.mem.eql(u8, fnm, "approach") or std.mem.eql(u8, fnm, "approach_bounds")) {
@@ -1177,6 +1217,85 @@ const Walker = struct {
             },
             else => return self.failAt(idx, ".addons must be a tuple of add-on link structs", .{}),
         }
+    }
+
+    fn parseRemotes(self: *Walker, idx: Zoir.Node.Index) WalkError![]const model.RemoteDef {
+        switch (idx.get(self.zoir)) {
+            .empty_literal => return &.{},
+            .array_literal => |range| {
+                const list = try self.arena.alloc(model.RemoteDef, range.len);
+                for (0..range.len) |i| {
+                    const aidx = range.at(@intCast(i));
+                    const st = switch (aidx.get(self.zoir)) {
+                        .struct_literal => |s| s,
+                        else => return self.failAt(aidx, "remote must be a struct", .{}),
+                    };
+                    var rem = model.RemoteDef{ .name = "" };
+                    for (st.names, 0..) |nm, j| {
+                        const fnm = nm.get(self.zoir);
+                        const fv = st.vals.at(@intCast(j));
+                        if (std.mem.eql(u8, fnm, "name") or std.mem.eql(u8, fnm, "id")) {
+                            rem.name = try self.arena.dupe(u8, try self.asEnumName(fv));
+                        } else if (std.mem.eql(u8, fnm, "label")) {
+                            rem.label = try self.asString(fv);
+                        } else if (std.mem.eql(u8, fnm, "scene") or std.mem.eql(u8, fnm, "load")) {
+                            rem.scene = try self.asString(fv);
+                        } else if (std.mem.eql(u8, fnm, "pos") or std.mem.eql(u8, fnm, "mount")) {
+                            rem.pos = try self.asVec3Const(fv);
+                        } else if (std.mem.eql(u8, fnm, "rot")) {
+                            rem.rot = try self.asVec3Const(fv);
+                        } else if (std.mem.eql(u8, fnm, "anchor")) {
+                            const an = try self.asEnumName(fv);
+                            if (std.mem.eql(u8, an, "fixed")) {
+                                rem.anchor = .fixed;
+                            } else if (std.mem.eql(u8, an, "planet") or std.mem.eql(u8, an, "orbit")) {
+                                rem.anchor = .planet;
+                            } else return self.failAt(fv, "unknown remote anchor '.{s}'", .{an});
+                        } else if (std.mem.eql(u8, fnm, "orbit_period_h") or std.mem.eql(u8, fnm, "period_h")) {
+                            rem.orbit_period_h = @max(try self.asFloat(fv), 0.01);
+                        } else if (std.mem.eql(u8, fnm, "orbit_radius_scale") or std.mem.eql(u8, fnm, "radius_scale")) {
+                            rem.orbit_radius_scale = try self.asFloat(fv);
+                        } else if (std.mem.eql(u8, fnm, "orbit_elevation") or std.mem.eql(u8, fnm, "elevation")) {
+                            rem.orbit_elevation = try self.asFloat(fv);
+                        } else if (std.mem.eql(u8, fnm, "auto")) {
+                            rem.auto = try self.asBool(fv);
+                        } else if (std.mem.eql(u8, fnm, "min_load") or std.mem.eql(u8, fnm, "min_load_sec")) {
+                            rem.min_load_sec = @max(try self.asFloat(fv), 0.0);
+                        } else {
+                            return self.failAt(fv, "unknown remote field '.{s}'", .{fnm});
+                        }
+                    }
+                    if (rem.name.len == 0) return self.failAt(aidx, "remote needs a .name", .{});
+                    if (rem.scene.len == 0) return self.failAt(aidx, "remote '{s}' needs a .scene", .{rem.name});
+                    list[i] = rem;
+                }
+                return list;
+            },
+            else => return self.failAt(idx, ".remotes must be a tuple of remote structs", .{}),
+        }
+    }
+
+    fn parseTileGrid(self: *Walker, idx: Zoir.Node.Index) WalkError!model.TileGridDef {
+        const st = switch (idx.get(self.zoir)) {
+            .struct_literal => |s| s,
+            else => return self.failAt(idx, ".tile_grid must be a struct", .{}),
+        };
+        var grid = model.TileGridDef{};
+        for (st.names, 0..) |nm, i| {
+            const fnm = nm.get(self.zoir);
+            const fv = st.vals.at(@intCast(i));
+            if (std.mem.eql(u8, fnm, "prefix") or std.mem.eql(u8, fnm, "name")) {
+                grid.prefix = try self.asString(fv);
+            } else if (std.mem.eql(u8, fnm, "tile_size") or std.mem.eql(u8, fnm, "size")) {
+                grid.tile_size = @max(try self.asFloat(fv), 1.0);
+            } else if (std.mem.eql(u8, fnm, "max_abs") or std.mem.eql(u8, fnm, "extent")) {
+                grid.max_abs = @intFromFloat(@max(try self.asFloat(fv), 0.0));
+            } else {
+                return self.failAt(fv, "unknown tile_grid field '.{s}'", .{fnm});
+            }
+        }
+        if (grid.prefix.len == 0) return self.failAt(idx, ".tile_grid needs a .prefix", .{});
+        return grid;
     }
 
     fn parseComputerActions(self: *Walker, idx: Zoir.Node.Index) WalkError![]const model.ComputerAction {
@@ -1395,6 +1514,48 @@ const Walker = struct {
         }
     }
 
+    fn parseSims(self: *Walker, idx: Zoir.Node.Index) WalkError![]const model.SimVar {
+        switch (idx.get(self.zoir)) {
+            .empty_literal => return &.{},
+            .array_literal => |arr| {
+                const sims = try self.arena.alloc(model.SimVar, arr.len);
+                for (0..arr.len) |i| {
+                    const st = switch (arr.at(@intCast(i)).get(self.zoir)) {
+                        .struct_literal => |s| s,
+                        else => return self.failAt(arr.at(@intCast(i)), ".sims entries must be structs", .{}),
+                    };
+                    var sim = model.SimVar{};
+                    for (st.names, 0..) |nm, j| {
+                        const fnm = nm.get(self.zoir);
+                        const fv = st.vals.at(@intCast(j));
+                        if (std.mem.eql(u8, fnm, "name")) {
+                            sim.name = try self.asString(fv);
+                        } else if (std.mem.eql(u8, fnm, "active_when") or std.mem.eql(u8, fnm, "when")) {
+                            sim.active_when = try self.asString(fv);
+                        } else if (std.mem.eql(u8, fnm, "rate") or std.mem.eql(u8, fnm, "fill")) {
+                            sim.rate = try self.asFloat(fv);
+                        } else if (std.mem.eql(u8, fnm, "decay") or std.mem.eql(u8, fnm, "drain")) {
+                            sim.decay = try self.asFloat(fv);
+                        } else if (std.mem.eql(u8, fnm, "min")) {
+                            sim.min = try self.asFloat(fv);
+                        } else if (std.mem.eql(u8, fnm, "max")) {
+                            sim.max = try self.asFloat(fv);
+                        } else if (std.mem.eql(u8, fnm, "initial") or std.mem.eql(u8, fnm, "start")) {
+                            sim.initial = try self.asFloat(fv);
+                        } else {
+                            return self.failAt(fv, "unknown sim field '.{s}'", .{fnm});
+                        }
+                    }
+                    if (sim.name.len == 0) return self.failAt(arr.at(@intCast(i)), "sim needs a '.name'", .{});
+                    sim.initial = m.clamp(sim.initial, sim.min, sim.max);
+                    sims[i] = sim;
+                }
+                return sims;
+            },
+            else => return self.failAt(idx, ".sims must be an array of structs", .{}),
+        }
+    }
+
     fn walkRoot(self: *Walker, out_scene: *model.Scene) WalkError!void {
         const root = Zoir.Node.Index.root;
         const st = switch (root.get(self.zoir)) {
@@ -1461,10 +1622,16 @@ const Walker = struct {
                 out_scene.walkable = try self.parseWalkable(fv);
             } else if (std.mem.eql(u8, fnm, "addons") or std.mem.eql(u8, fnm, "links")) {
                 out_scene.addons = try self.parseAddons(fv);
+            } else if (std.mem.eql(u8, fnm, "remotes")) {
+                out_scene.remotes = try self.parseRemotes(fv);
+            } else if (std.mem.eql(u8, fnm, "tile_grid") or std.mem.eql(u8, fnm, "tiles")) {
+                out_scene.tile_grid = try self.parseTileGrid(fv);
             } else if (std.mem.eql(u8, fnm, "glances")) {
                 out_scene.glances = try self.parseGlances(fv);
             } else if (std.mem.eql(u8, fnm, "vars")) {
                 out_scene.vars = try self.parseVars(fv);
+            } else if (std.mem.eql(u8, fnm, "sims") or std.mem.eql(u8, fnm, "pumps")) {
+                out_scene.sims = try self.parseSims(fv);
             } else if (std.mem.eql(u8, fnm, "environment")) {
                 out_scene.environment = try self.parseEnvironment(fv);
             } else if (std.mem.eql(u8, fnm, "materials") or std.mem.eql(u8, fnm, "prefabs") or std.mem.eql(u8, fnm, "camera")) {

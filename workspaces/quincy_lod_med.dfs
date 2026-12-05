@@ -1,0 +1,48 @@
+// Medium whole-city LOD for approach in tau9_space (swapped in by distance).
+.{
+    .space = 1,
+    .name = "Quincy Med LOD",
+    .description = "Medium-resolution Quincy's Trading Post for mid-range approach.",
+    .time = .{ .duration = 32.0, .loop = true },
+    .camera = .{ .mode = .orbit, .distance = 40, .yaw = 30, .pitch = -20, .fov = 50, .far = 2000 },
+    .vars = .{ .pulse = "0.5 + 0.5 * sin(t * tau / 3.0)" },
+    .environment = .{
+        .sky_top = .{ 0.001, 0.002, 0.01 },
+        .planet_dir = .{ 0.2, -0.4, -0.9 },
+        .planet_radius = 0.35,
+        .planet_color = .{ 0.86, 0.65, 0.42 },
+        .star_density = 1.4,
+        .sun_intensity = 0.8,
+        .ambient = 0.3,
+        .fog_density = 0.001,
+    },
+    .lights = .{
+        .{ .name = "core", .pos = .{ 0, 8, 0 }, .color = .{ 1.0, 0.8, 0.5 }, .intensity = 3.0, .radius = 40 },
+        .{ .name = "pad", .pos = .{ 0, 2, 12 }, .color = .{ 0.4, 0.9, 1.0 }, .intensity = 2.0, .radius = 25 },
+    },
+    .materials = .{
+        .deck = .{ .albedo = .{ 0.28, 0.30, 0.34 }, .roughness = 0.5, .metallic = 0.35, .pattern = .hull_panel, .pattern_scale = 0.4, .pattern_strength = 0.25 },
+        .tower = .{ .albedo = .{ 0.45, 0.48, 0.55 }, .roughness = 0.35, .metallic = 0.55 },
+        .glow = .{ .albedo = .{ 1.0, 0.7, 0.3 }, .roughness = 0.2, .emission = .{ 2.0, 1.2, 0.35 } },
+        .shield = .{ .albedo = .{ 0.35, 0.85, 1.0 }, .roughness = 0.05, .emission = "[0.2, 0.65, 1.0] * (0.45 + 0.55 * pulse)", .transmission = 0.97, .ior = 1.05 },
+        .hazard = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.5, .pattern = .hazard, .pattern_scale = 1.5, .pattern_strength = 0.4 },
+        .market = .{ .albedo = .{ 0.55, 0.40, 0.28 }, .roughness = 0.6 },
+    },
+    .nodes = .{
+        .{
+            .name = "city_med",
+            .children = .{
+                .{ .shape = .{ .cylinder = .{ .r = 28, .h = 1.2, .sides = 24 } }, .pos = .{ 0, 0.2, 0 }, .material = .deck },
+                .{ .shape = .{ .torus = .{ .major = 30, .minor = 0.35, .sides = 28, .tube_sides = 8 } }, .pos = .{ 0, 6, 0 }, .material = .shield },
+                .{ .shape = .{ .box = .{ .dim = .{ 8, 14, 8 } } }, .pos = .{ 0, 8, -4 }, .material = .tower },
+                .{ .shape = .{ .box = .{ .dim = .{ 5, 10, 5 } } }, .pos = .{ 10, 6, 6 }, .material = .tower },
+                .{ .shape = .{ .box = .{ .dim = .{ 6, 8, 6 } } }, .pos = .{ -12, 5, 2 }, .material = .tower },
+                .{ .shape = .{ .box = .{ .dim = .{ 12, 4, 8 } } }, .pos = .{ 0, 3, 14 }, .material = .market },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 10, 0.4, 10 }, .bevel = 0.05 } }, .pos = .{ 0, 0.9, 18 }, .material = .hazard },
+                .{ .shape = .{ .sphere = .{ .r = 1.2, .rings = 8, .sectors = 12 } }, .pos = .{ 0, 16, -4 }, .material = .glow },
+                .{ .shape = .{ .box = .{ .dim = .{ 3, 6, 3 } } }, .pos = .{ -8, 4, -10 }, .material = .tower },
+                .{ .shape = .{ .box = .{ .dim = .{ 4, 5, 4 } } }, .pos = .{ 8, 3.5, -8 }, .material = .tower },
+            },
+        },
+    },
+}

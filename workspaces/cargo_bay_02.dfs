@@ -1,0 +1,378 @@
+// =====================================================================================================
+// CARGO BAY 02 // Airlock hangar (Deck B, starboard center) — behind CARGO BAY 02 plaque in bulkhead.dfs
+//
+// Add-on link scene: summoned from the bulkhead cargo pad and stitched in (cabin/lift pattern).
+// FRAME  Local origin = doorway centre on host hull outer face. +Z out into bulkhead, -Z into bay.
+// =====================================================================================================
+.{
+    .space = 1,
+    .name = "Cargo Bay 02 // Airlock",
+    .description = "DEEP-89 starboard cargo hangar — mini-cargo skiff berth, fuel hose, and exterior hangar airlock toward Tau-9.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.0, 1.58, -2.40 },
+        .target = .{ 0.0, 1.35, -6.0 },
+        .distance = 4.0,
+        .yaw = 0.0,
+        .pitch = -4.0,
+        .fov = 62.0,
+        .walk_speed = 2.2,
+        .bounds = .{ -2.10, 2.10, -11.20, -0.35 },
+    },
+
+    .walkable = .{
+        .{ -1.80, 1.80, -3.20, -0.40 },
+        .{ -2.00, 2.00, -11.00, -6.50 },
+    },
+
+    .glances = .{
+        .{ .name = "Skiff Berth", .yaw = 0.0, .pitch = -8.0, .lean = 0.0 },
+        .{ .name = "Fuel Hose", .yaw = -48.0, .pitch = -10.0, .lean = 0.06 },
+        .{ .name = "Hangar Doors", .yaw = 0.0, .pitch = -2.0, .lean = 0.0 },
+        .{ .name = "Bulkhead Entry", .yaw = 180.0, .pitch = 0.0, .lean = 0.0 },
+    },
+
+    .computers = .{
+        .bay_status = .{
+            .title = "CARGO BAY 02 // HANGAR STATUS",
+            .subtitle = "MINI-CARGO SKIFF • FUEL • AIRLOCK INTERLOCK",
+            .theme = .amber,
+            .usage_guide = "Board the skiff. The cockpit is its own cabin. From the dash, seal the station, wait for vacuum, then open the exterior. The fuel hose is outside — you cannot touch it from the seat.",
+            .lines = .{
+                "CRAFT           : MINI-CARGO SKIFF MK-I",
+                "INTERLOCK       : SEAT • SEAL • DEPRESSURIZE • EGRESS",
+                "STATION DOORS   : CLOSE ONLY WHILE BOARDED",
+                "EXTERIOR        : OPENS AFTER VACUUM",
+                "> DO NOT DISEMBARK INTO VACUUM",
+            },
+            .actions = .{
+                .{
+                    .label = "Face Skiff Boarding Hatch",
+                    .desc = "Turns toward the skiff cockpit boarding control.",
+                    .look_at_control = .board_skiff,
+                    .close_on_exec = true,
+                    .toast = "Facing skiff boarding hatch",
+                },
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "board_skiff",
+            .label = "Board Mini-Cargo Skiff",
+            .toggle_var = .skiff_boarded,
+            .runtime = true,
+            .default_value = 0.0,
+            .prompt = "Disembark Skiff",
+            .off_prompt = "Board Skiff",
+            .on_label = "Skiff • BOARDED",
+            .off_label = "Skiff • EMPTY",
+            .hint = "Climb into the cockpit",
+            .toast_on = "Seated in cockpit — look only until the bay is pressurized",
+            .toast_off = "Left the skiff",
+            .instructions = "Cockpit seat. You must be aboard to seal the station doors. You cannot climb out while the bay is sealed or in vacuum.",
+            .pos = .{ 0.55, 1.35, -5.20 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 5.5,
+            .card_offset = .{ -200.0, 0.0 },
+        },
+        .{
+            .name = "fuel_hose",
+            .label = "Bay Fuel Hose",
+            .set_var = .skiff_fuel,
+            .set_value = 1.0,
+            .prompt = "Top Off Fuel",
+            .done_label = "Fuel Hose • TANK FULL",
+            .done_prompt = "Tank Full",
+            .hint = "Free hangar top-off",
+            .toast = "Skiff fuel topped off (100%)",
+            .instructions = "Hangar fuel umbilical, beside the skiff. You can only operate it from the bay floor — not from the seat.",
+            .pos = .{ -1.85, 1.20, -4.80 },
+            .normal = .{ 1.0, 0.0, 0.0 },
+            .max_distance = 4.0,
+        },
+        .{
+            .name = "launch_to_space",
+            .label = "Launch to Tau-9",
+            .prompt = "Launch Skiff",
+            .requires = "skiff_boarded & station_sealed & bay_clear & hangar_doors_open",
+            .locked_label = "Egress • INTERLOCK",
+            .locked_prompt = "Open Exterior First",
+            .locked_hint = "Seal, depressurize, open the exterior, then fly through the mouth",
+            .instructions = "Fly through this mouth. Tau-9 loads ahead of you — you keep the stick the whole way.",
+            .pos = .{ 0.0, 1.45, -10.60 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 7.0,
+            .target_scene = "tau9_space.dfs",
+            .target_spawn = .from_cargo_bay,
+            .cutscene_cam_pos = .{ 0.0, 2.20, -7.0 },
+            .cutscene_cam_target = .{ 0.0, 1.60, -12.0 },
+            .cutscene_fov = 48.0,
+            .cutscene_title = "HANGAR EGRESS // CARGO BAY 02",
+            .cutscene_subtitle = "MINI-CARGO SKIFF  >>  TAU-9 SPACE",
+        },
+        .{
+            .name = "use_bay_computer",
+            .computer = .bay_status,
+            .label = "Hangar Status Console",
+            .prompt = "Open Bay Console",
+            .instructions = "Bay status CRT: boarding interlock, fuel, and launch checklist.",
+            .pos = .{ 1.90, 1.25, -2.80 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 4.5,
+        },
+    },
+
+    .addons = .{
+        .{
+            .name = "skiff_cockpit",
+            .label = "SKIFF COCKPIT",
+            .scene = "skiff_cockpit.dfs",
+            .pos = .{ 0.0, 0.0, -5.40 },
+            .rot = .{ 0.0, 0.0, 0.0 },
+            .auto = true,
+            .min_load = 0.15,
+        },
+    },
+
+    .remotes = .{
+        .{
+            .name = "quincy_distant",
+            .label = "QUINCY FAR",
+            .scene = "quincy_lod_far.dfs",
+            .anchor = .planet,
+            .orbit_period_h = 10.7,
+            .orbit_radius_scale = 1.35,
+            .auto = true,
+            .min_load = 0.35,
+        },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .pulse_fast = "0.5 + 0.5 * sin(t * tau * 2.5)",
+        .cargo_bay02_doors = 1.0,
+        .cargo_bay02_loading = 0.0,
+        .cargo_bay02_ready = 0.0,
+        .cargo_bay02_progress = 0.0,
+        .skiff_boarded = 0.0,
+        .station_sealed = 0.0,
+        .bay_pressure = 1.0,
+        .bay_clear = 0.0,
+        .hangar_doors_open = 0.0,
+        .skiff_fuel = 0.55,
+        .credits = 120.0,
+        .hangar_leaf = "0.85 * hangar_doors_open",
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.0015, 0.003, 0.009 },
+        .sky_horizon = .{ 0.006, 0.015, 0.034 },
+        .sky_bottom = .{ 0.002, 0.003, 0.007 },
+        .nebula_color = .{ 0.06, 0.25, 0.36 },
+        .nebula_accent = .{ 0.58, 0.23, 0.11 },
+        .planet_dir = .{ -0.84, 0.17, -0.51 },
+        .planet_color = .{ 0.85, 0.63, 0.41 },
+        .planet_radius = 0.120,
+        .star_density = 1.40,
+        .sun_dir = .{ -0.80, 0.42, -0.43 },
+        .sun_color = .{ 0.82, 0.90, 1.0 },
+        .sun_intensity = 0.35,
+        .hemi_sky = .{ 0.15, 0.19, 0.28 },
+        .hemi_ground = .{ 0.21, 0.14, 0.10 },
+        .ambient = 0.28,
+        .fog_color = .{ 0.022, 0.028, 0.042 },
+        .fog_density = 0.008,
+    },
+
+    .lights = .{
+        .{ .name = "bay_overhead", .pos = .{ 0.0, 3.40, -5.0 }, .color = .{ 1.0, 0.88, 0.72 }, .intensity = 2.40, .radius = 8.0 },
+        .{ .name = "skiff_pad", .pos = .{ 0.0, 2.80, -5.50 }, .color = .{ 0.35, 0.85, 1.0 }, .intensity = "1.55 + 0.25 * pulse", .radius = 5.0 },
+        .{ .name = "hangar_mouth", .pos = .{ 0.0, 2.60, -10.20 }, .color = .{ 1.0, 0.55, 0.22 }, .intensity = "1.80 + 0.40 * hangar_doors_open", .radius = 6.0 },
+        .{ .name = "fuel_spot", .pos = .{ -1.70, 2.20, -4.60 }, .color = .{ 0.40, 1.0, 0.55 }, .intensity = 1.40, .radius = 3.5 },
+    },
+
+    .materials = .{
+        .deck_floor = .{ .albedo = .{ 0.12, 0.13, 0.15 }, .roughness = 0.55, .metallic = 0.25, .pattern = .hull_panel, .pattern_scale = 1.2, .pattern_strength = 0.28 },
+        .hull_wall = .{ .albedo = .{ 0.18, 0.20, 0.24 }, .roughness = 0.52, .metallic = 0.22, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.20 },
+        .hull_rib = .{ .albedo = .{ 0.13, 0.14, 0.17 }, .roughness = 0.38, .metallic = 0.55, .pattern = .brushed_metal, .pattern_scale = 2.0, .pattern_strength = 0.18 },
+        .titanium = .{ .albedo = .{ 0.56, 0.58, 0.62 }, .roughness = 0.28, .metallic = 0.78, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.20 },
+        .gunmetal = .{ .albedo = .{ 0.12, 0.13, 0.15 }, .roughness = 0.36, .metallic = 0.66, .pattern = .brushed_metal, .pattern_scale = 2.5, .pattern_strength = 0.16 },
+        .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 2.6, .pattern_strength = 0.48 },
+        .hull_slate = .{ .albedo = .{ 0.27, 0.31, 0.36 }, .roughness = 0.50, .metallic = 0.24 },
+        .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32 },
+        .accent_teal = .{ .albedo = .{ 0.16, 0.52, 0.56 }, .roughness = 0.36 },
+        .skiff_hull = .{ .albedo = .{ 0.42, 0.48, 0.55 }, .roughness = 0.32, .metallic = 0.70, .pattern = .brushed_metal, .pattern_scale = 2.2, .pattern_strength = 0.22 },
+        .skiff_stripe = .{ .albedo = .{ 0.92, 0.45, 0.12 }, .roughness = 0.40 },
+        .canopy = .{ .albedo = .{ 0.55, 0.78, 0.90 }, .roughness = 0.04, .metallic = 0.0, .emission = .{ 0.02, 0.05, 0.08 }, .transmission = 0.55, .ior = 1.52, .clearcoat = 0.85, .clearcoat_roughness = 0.04 },
+        .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.4, 1.8, 1.0 } },
+        .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.2, .emission = .{ 1.9, 1.0, 0.24 } },
+        .strip_cyan = .{ .albedo = .{ 0.3, 0.9, 1.0 }, .roughness = 0.2, .emission = .{ 0.4, 1.8, 2.2 } },
+        .led_green = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = .{ 0.3, 2.0, 0.6 } },
+        .led_boarded = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = "[0.25, 2.0, 0.55] * skiff_boarded + [1.4, 0.2, 0.12] * (1.0 - skiff_boarded)" },
+        .air_press = .{ .albedo = .{ 0.2, 0.9, 0.45 }, .roughness = 0.2, .emission = "[0.2, 2.2, 0.6] * bay_pressure" },
+        .air_vac = .{ .albedo = .{ 0.9, 0.25, 0.15 }, .roughness = 0.2, .emission = "[2.2, 0.25, 0.12] * (1.0 - bay_pressure)" },
+        .fuel_glow = .{ .albedo = .{ 0.3, 1.0, 0.5 }, .roughness = 0.2, .emission = .{ 0.3, 1.6, 0.5 } },
+        .cargo_crate = .{ .albedo = .{ 0.46, 0.34, 0.22 }, .roughness = 0.72, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.0, .pattern_strength = 0.28 },
+        .strap_canvas = .{ .albedo = .{ 0.28, 0.30, 0.24 }, .roughness = 0.86, .pattern = .fabric, .pattern_scale = 5.5, .pattern_strength = 0.22, .sheen = 0.18 },
+        .oil_drum = .{ .albedo = .{ 0.18, 0.30, 0.42 }, .roughness = 0.46, .metallic = 0.55, .pattern = .brushed_metal, .pattern_scale = 2.0, .pattern_strength = 0.14 },
+        .rubber_mat = .{ .albedo = .{ 0.16, 0.17, 0.18 }, .roughness = 0.92, .metallic = 0.0, .pattern = .grid, .pattern_scale = 6.0, .pattern_strength = 0.18 },
+        .safety_cone = .{ .albedo = .{ 0.92, 0.42, 0.10 }, .roughness = 0.62, .metallic = 0.0 },
+    },
+
+    .prefabs = .{
+        .hangar_leaf = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.20, 3.40, 0.08 }, .bevel = 0.02 } }, .pos = .{ 0.0, 1.70, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.90, 3.10, 0.03 }, .bevel = 0.01 } }, .pos = .{ 0.0, 1.70, 0.04 }, .material = .hull_slate },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.90, 0.10, 0.04 } } }, .pos = .{ 0.0, 1.70, 0.05 }, .material = .hazard_trim },
+            },
+        },
+    },
+
+    .nodes = .{
+        .{
+            .name = "bay_shell",
+            .role = .architecture,
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 5.20, 0.10, 12.0 } } }, .pos = .{ 0.0, -0.05, -6.0 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.20, 0.10, 12.0 } } }, .pos = .{ 0.0, 3.95, -6.0 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 4.0, 12.0 } } }, .pos = .{ -2.60, 2.0, -6.0 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 4.0, 12.0 } } }, .pos = .{ 2.60, 2.0, -6.0 }, .material = .hull_wall },
+                // Entry wall with doorway
+                .{ .shape = .{ .box = .{ .dim = .{ 1.70, 4.0, 0.16 } } }, .pos = .{ -1.85, 2.0, -0.10 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.70, 4.0, 0.16 } } }, .pos = .{ 1.85, 2.0, -0.10 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.0, 1.20, 0.16 } } }, .pos = .{ 0.0, 3.40, -0.10 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.40, 0.20 }, .bevel = 0.01 } }, .pos = .{ -0.72, 1.20, -0.08 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.40, 0.20 }, .bevel = 0.01 } }, .pos = .{ 0.72, 1.20, -0.08 }, .material = .titanium },
+                // Hangar mouth frame (far end)
+                .{ .shape = .{ .box = .{ .dim = .{ 1.20, 4.0, 0.20 } } }, .pos = .{ -2.20, 2.0, -11.40 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.20, 4.0, 0.20 } } }, .pos = .{ 2.20, 2.0, -11.40 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.20, 0.50, 0.20 } } }, .pos = .{ 0.0, 3.75, -11.40 }, .material = .hull_rib },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.80, 0.04, 10.5 } } }, .pos = .{ 0.0, 0.01, -5.5 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.60, 0.04, 0.12 }, .bevel = 0.01 } }, .pos = .{ 0.0, 3.70, -5.0 }, .material = .strip_warm },
+            },
+        },
+        .{
+            .name = "hangar_doors",
+            .role = .doors,
+            .pos = .{ 0.0, 0.0, -11.35 },
+            .children = .{
+                .{ .use = .hangar_leaf, .pos = .{ "-(1.15 + hangar_leaf)", 0.0, 0.0 } },
+                .{ .use = .hangar_leaf, .pos = .{ "1.15 + hangar_leaf", 0.0, 0.0 } },
+            },
+        },
+        .{
+            .name = "skiff_berth",
+            .role = .prop,
+            .pos = .{ 0.0, 0.0, -5.40 },
+            .children = .{
+                // Landing pad / chocks
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.40, 0.06, 5.60 }, .bevel = 0.01 } }, .pos = .{ 0.0, 0.03, 0.0 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.1, 0.02, 0.08 } } }, .pos = .{ 0.0, 0.07, -2.5 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.1, 0.02, 0.08 } } }, .pos = .{ 0.0, 0.07, 2.5 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.12, 0.55 } } }, .pos = .{ -1.35, 0.12, -1.6 }, .material = .hazard_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.12, 0.55 } } }, .pos = .{ 1.35, 0.12, -1.6 }, .material = .hazard_trim },
+                .{
+                    .name = "skiff_body",
+                    .scale = .{ "1.0 - skiff_boarded", "1.0 - skiff_boarded", "1.0 - skiff_boarded" },
+                    .children = .{
+                // Main pressure hull + cargo blister
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.55, 0.78, 3.60 }, .bevel = 0.07 } }, .pos = .{ 0.0, 0.78, 0.15 }, .material = .skiff_hull },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.35, 0.55, 1.35 }, .bevel = 0.05 } }, .pos = .{ 0.0, 0.68, 1.85 }, .material = .skiff_hull },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.05, 0.62, 1.15 }, .bevel = 0.05 } }, .pos = .{ 0.0, 0.72, -2.05 }, .material = .skiff_hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.58, 0.10, 0.18 } } }, .pos = .{ 0.0, 1.02, 0.05 }, .material = .skiff_stripe },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.35, 2.80 } } }, .pos = .{ -0.72, 0.95, 0.10 }, .material = .titanium },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.35, 2.80 } } }, .pos = .{ 0.72, 0.95, 0.10 }, .material = .titanium },
+                // Cockpit canopy + frame
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.00, 0.48, 1.15 }, .bevel = 0.04 } }, .pos = .{ 0.0, 1.38, -0.35 }, .material = .canopy },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.08, 0.08, 1.22 }, .bevel = 0.01 } }, .pos = .{ 0.0, 1.14, -0.35 }, .material = .titanium },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.06, 0.42, 1.10 } } }, .pos = .{ 0.0, 1.38, -0.35 }, .material = .gunmetal },
+                // Nacelle / RCS pods
+                .{ .shape = .{ .cylinder = .{ .r = 0.16, .h = 1.10, .sides = 10 } }, .pos = .{ -0.95, 0.55, 0.90 }, .rot = .{ 90, 0, 0 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.16, .h = 1.10, .sides = 10 } }, .pos = .{ 0.95, 0.55, 0.90 }, .rot = .{ 90, 0, 0 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.22, .h = 0.35, .sides = 10 } }, .pos = .{ 0.0, 0.55, 2.55 }, .rot = .{ 90, 0, 0 }, .material = .gunmetal },
+                // Stub wings + elevons
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.25, 0.07, 1.55 }, .bevel = 0.02 } }, .pos = .{ -1.30, 0.58, 0.35 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.25, 0.07, 1.55 }, .bevel = 0.02 } }, .pos = .{ 1.30, 0.58, 0.35 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.55, 0.05, 0.70 }, .bevel = 0.01 } }, .pos = .{ -1.85, 0.58, 0.70 }, .material = .skiff_stripe },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.55, 0.05, 0.70 }, .bevel = 0.01 } }, .pos = .{ 1.85, 0.58, 0.70 }, .material = .skiff_stripe },
+                // Dorsal antenna / sensor mast
+                .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.55, .sides = 8 } }, .pos = .{ 0.25, 1.55, 0.80 }, .material = .titanium },
+                .{ .shape = .{ .sphere = .{ .r = 0.06, .rings = 5, .sectors = 8 } }, .pos = .{ 0.25, 1.85, 0.80 }, .material = .strip_cyan },
+                // Landing gear
+                .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.38, .sides = 10 } }, .pos = .{ -0.55, 0.22, -1.45 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.38, .sides = 10 } }, .pos = .{ 0.55, 0.22, -1.45 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.38, .sides = 10 } }, .pos = .{ 0.0, 0.22, 1.70 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.10, .h = 0.08, .sides = 10 } }, .pos = .{ -0.55, 0.06, -1.45 }, .rot = .{ 0, 0, 90 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.10, .h = 0.08, .sides = 10 } }, .pos = .{ 0.55, 0.06, -1.45 }, .rot = .{ 0, 0, 90 }, .material = .gunmetal },
+                .{ .shape = .{ .sphere = .{ .r = 0.045, .rings = 5, .sectors = 8 } }, .pos = .{ 0.72, 1.22, -1.05 }, .material = .led_boarded },
+                .{ .shape = .{ .sphere = .{ .r = 0.04, .rings = 5, .sectors = 8 } }, .pos = .{ -0.72, 1.05, 1.90 }, .material = .strip_cyan },
+                    },
+                },
+            },
+        },
+        .{
+            .name = "fuel_station",
+            .role = .prop,
+            .pos = .{ -2.10, 0.0, -4.80 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.45, 1.40, 0.45 }, .bevel = 0.02 } }, .pos = .{ 0.0, 0.70, 0.0 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.04, .h = 1.80, .sides = 8 } }, .pos = .{ 0.25, 1.60, 0.0 }, .rot = .{ 0, 0, 55 }, .material = .accent_teal },
+                .{ .shape = .{ .sphere = .{ .r = 0.05, .rings = 5, .sectors = 8 } }, .pos = .{ 0.55, 1.25, 0.15 }, .material = .fuel_glow },
+                .{
+                    .pos = .{ 0.0, 1.55, 0.24 },
+                    .screen = .{ .size = .{ 0.36, 0.10 }, .theme = .plaque, .mode = .label, .title = "FUEL HOSE • FREE" },
+                },
+            },
+        },
+        .{
+            .name = "airlock_lamps",
+            .role = .prop,
+            .pos = .{ 0.0, 2.35, -0.55 },
+            .children = .{
+                .{ .shape = .{ .sphere = .{ .r = 0.07, .rings = 6, .sectors = 8 } }, .pos = .{ -0.28, 0.0, 0.0 }, .material = .air_press },
+                .{ .shape = .{ .sphere = .{ .r = 0.07, .rings = 6, .sectors = 8 } }, .pos = .{ 0.28, 0.0, 0.0 }, .material = .air_vac },
+            },
+        },
+        .{
+            .name = "bay_console",
+            .role = .prop,
+            .pos = .{ 2.20, 0.0, -2.80 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.55, 1.10, 0.40 }, .bevel = 0.02 } }, .pos = .{ 0.0, 0.55, 0.0 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.32, 0.06 }, .bevel = 0.01 } }, .pos = .{ 0.0, 1.25, 0.12 }, .material = .gunmetal },
+            },
+        },
+
+        // --- Added character: hangar clutter and service gear ---
+        .{
+            .name = "hangar_clutter",
+            .role = .props,
+            .children = .{
+                // Stacked cargo crates near the starboard wall.
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.90, 0.55, 0.70 }, .bevel = 0.02 } }, .pos = .{ 1.85, 0.275, -7.60 }, .rot = .{ 0, -10, 0 }, .material = .cargo_crate },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.92, 0.04, 0.12 } } }, .pos = .{ 1.85, 0.30, -7.60 }, .rot = .{ 0, -10, 0 }, .material = .strap_canvas },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.42, 0.56 }, .bevel = 0.018 } }, .pos = .{ 1.78, 0.76, -7.52 }, .rot = .{ 0, 14, 0 }, .material = .cargo_crate },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.64, 0.035, 0.10 } } }, .pos = .{ 1.78, 0.78, -7.52 }, .rot = .{ 0, 14, 0 }, .material = .strap_canvas },
+
+                // Oil drum and drip tray by the fuel station.
+                .{ .shape = .{ .cylinder = .{ .r = 0.24, .h = 0.72, .sides = 14 } }, .pos = .{ -2.00, 0.36, -3.80 }, .material = .oil_drum },
+                .{ .shape = .{ .cylinder = .{ .r = 0.25, .h = 0.03, .sides = 14 } }, .pos = .{ -2.00, 0.015, -3.80 }, .material = .gunmetal },
+                .{ .shape = .{ .torus = .{ .major = 0.24, .minor = 0.012, .sides = 16, .tube_sides = 6 } }, .pos = .{ -2.00, 0.52, -3.80 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+
+                // Rubber anti-slip mat at the entry and a tipped safety cone.
+                .{ .shape = .{ .box = .{ .dim = .{ 1.10, 0.012, 0.70 } } }, .pos = .{ 0.0, 0.006, -0.85 }, .material = .rubber_mat },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.12, .r_top = 0.02, .h = 0.34, .sides = 10 } }, .pos = .{ 1.45, 0.16, -1.10 }, .rot = .{ 0, 0, 78 }, .material = .safety_cone },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.26, 0.02, 0.26 } } }, .pos = .{ 1.32, 0.02, -1.10 }, .rot = .{ 0, 18, 0 }, .material = .gunmetal },
+
+                // Coiled tie-down strap near the skiff pad.
+                .{ .shape = .{ .torus = .{ .major = 0.16, .minor = 0.018, .sides = 18, .tube_sides = 8 } }, .pos = .{ -1.35, 0.03, -7.20 }, .rot = .{ 90, 0, 0 }, .material = .strap_canvas },
+                .{ .shape = .{ .torus = .{ .major = 0.12, .minor = 0.018, .sides = 18, .tube_sides = 8 } }, .pos = .{ -1.35, 0.055, -7.18 }, .rot = .{ 90, 12, 0 }, .material = .strap_canvas },
+            },
+        },
+    },
+}

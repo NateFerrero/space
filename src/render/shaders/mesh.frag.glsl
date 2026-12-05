@@ -13,6 +13,7 @@ struct MatGpu {
     vec4 albedo_rough;   // rgb = albedo, w = roughness
     vec4 emissive_metal; // rgb = emission, w = metallic
     vec4 pattern;        // x = kind, y = scale, z = strength, w = sheen
+    vec4 optic;          // x = transmission, y = ior, z = clearcoat, w = clearcoat_rough
 };
 
 layout(std430, binding = 1) readonly buffer MatBuf {
@@ -27,6 +28,7 @@ layout(std430, binding = 1) readonly buffer MatBuf {
 // [5] = fog_color.xyz, 0
 // [6..29] = 12 point lights (2 vec4s each: pos_inv_r, color_enabled)
 uniform vec4 u_fs_params[30];
+uniform sampler2D u_facade_atlas;
 
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -43,7 +45,8 @@ void apply_pattern(
     vec3 nrm,
     vec2 uv,
     inout vec3 albedo,
-    inout float rough
+    inout float rough,
+    inout vec3 emission
 ) {
     if (kind == 0 || p_strength <= 0.001) return;
 
@@ -109,6 +112,77 @@ void apply_pattern(
         // Organic plant leaf variation
         float v = 0.5 + 0.5 * sin(lpos.x * 32.0 + lpos.y * 24.0 + lpos.z * 29.0);
         albedo *= mix(0.82, 1.18, v * p_strength * 2.0);
+    } else if (kind == 16) {
+        // Programmatic city plaza & boulevard flagstones (atlas row 6)
+        vec2 cell_id = floor(sp);
+        vec2 fuv = clamp(fract(sp), 0.75 / 64.0, 63.25 / 64.0);
+        int col = int(floor(hash21(cell_id + vec2(17.0, 31.0)) * 8.0));
+        vec4 tx = texture(u_facade_atlas, (vec2(float(col), 6.0) + fuv) * 0.125);
+        float str = clamp(p_strength, 0.0, 1.0);
+        if (tx.a >= 0.502) {
+            float es = (tx.a - 0.502) / 0.498;
+            albedo = tx.rgb * 0.45;
+            rough = 0.24;
+            emission += tx.rgb * es * 1.15 * str;
+        } else {
+            float sm = tx.a / 0.498;
+            albedo = mix(albedo, clamp(albedo * (tx.rgb * 2.0), vec3(0.02), vec3(1.0)), str);
+            rough = clamp(mix(rough, 1.0 - sm * 0.80, str * 0.75), 0.08, 0.96);
+        }
+    } else if (kind >= 10 && kind <= 17) {
+        // Programmatically generated multi-district building facade atlas (rows 0..5, 7)
+        float str = clamp(p_strength, 0.0, 1.0);
+        if (an.y >= 0.68 && kind != 17) {
+            // Horizontal rooftop / soffit of building primitive -> technical roof cladding (row 7, cols 4..7)
+            vec2 ruv = wpos.xz * max(p_scale, 0.1);
+            vec2 rcell = floor(ruv);
+            vec2 rfuv = clamp(fract(ruv), 0.75 / 64.0, 63.25 / 64.0);
+            int rcol = 4 + int(floor(hash21(rcell + vec2(9.0, 23.0)) * 4.0));
+            vec4 rtx = texture(u_facade_atlas, (vec2(float(rcol), 7.0) + rfuv) * 0.125);
+            float rsm = min(rtx.a, 0.498) / 0.498;
+            albedo = mix(albedo, clamp(albedo * (rtx.rgb * 1.65), vec3(0.02), vec3(0.95)), str);
+            rough = clamp(mix(rough, 1.0 - rsm * 0.72, str * 0.7), 0.12, 0.95);
+        } else {
+            float u_coord;
+            float v_coord;
+            if (an.y >= 0.85) {
+                u_coord = wpos.x;
+                v_coord = wpos.z;
+            } else {
+                u_coord = (an.x > an.z) ? ((nrm.x > 0.0) ? -wpos.z : wpos.z) : ((nrm.z > 0.0) ? wpos.x : -wpos.x);
+                v_coord = wpos.y;
+            }
+            vec2 bay_uv = vec2(u_coord, v_coord) * max(p_scale, 0.05);
+            vec2 bay_id = floor(bay_uv);
+            vec2 fuv = clamp(vec2(fract(bay_uv.x), 1.0 - fract(bay_uv.y)), 0.75 / 64.0, 63.25 / 64.0);
+
+            vec2 bldg_seed = floor(wpos.xz * 0.125) * vec2(13.7, 29.3);
+            float h_bay = hash21(bay_id + bldg_seed);
+            float h_room = hash21(bay_id * 1.73 + bldg_seed + vec2(41.2, 19.8));
+
+            int row = (kind == 17) ? 7 : (kind - 10);
+            int col = (kind == 17) ? int(floor(h_bay * 4.0)) : int(floor(h_bay * 8.0));
+            vec4 tx = texture(u_facade_atlas, (vec2(float(col), float(row)) + fuv) * 0.125);
+
+            if (tx.a >= 0.502) {
+                float occ_prob = (kind == 15) ? 0.90 : ((kind == 17) ? 0.95 : ((kind == 10) ? 0.76 : 0.62));
+                if (h_room < occ_prob) {
+                    float es = ((tx.a - 0.502) / 0.498) * mix(0.55, 1.45, fract(h_room * 7.13));
+                    vec3 wcol = tx.rgb * mix(vec3(1.06, 0.96, 0.88), vec3(0.90, 1.02, 1.08), fract(h_room * 13.7));
+                    albedo = wcol * 0.32;
+                    rough = 0.14;
+                    emission += wcol * es * 1.70 * clamp(p_strength, 0.25, 1.4);
+                } else {
+                    // Unlit room window -> sleek sky-reflecting dark glass
+                    albedo = vec3(0.05, 0.065, 0.095);
+                    rough = 0.09;
+                }
+            } else {
+                float sm = tx.a / 0.498;
+                albedo = mix(albedo, clamp(albedo * (tx.rgb * 2.0), vec3(0.02), vec3(1.0)), str);
+                rough = clamp(mix(rough, 1.0 - sm * 0.86, str * 0.80), 0.06, 0.96);
+            }
+        }
     }
 }
 
@@ -167,8 +241,23 @@ void main() {
     vec3 emission = mat.emissive_metal.rgb;
     int p_kind = int(mat.pattern.x + 0.5);
     float sheen = mat.pattern.w;
+    float transmission = clamp(mat.optic.x, 0.0, 1.0);
+    // Pass id in u_fs_params[4].w: 0 opaque, 1 plasma skin, 2 cockpit glass.
+    // Plasma (transmission > 0.9) never writes depth. Glass is a clear pane.
+    float pass_id = u_fs_params[4].w;
+    bool is_plasma = transmission > 0.90;
+    bool is_glass = transmission > 0.20 && !is_plasma;
+    bool opaque_pass = pass_id < 0.5;
+    bool plasma_pass = pass_id > 0.5 && pass_id < 1.5;
+    bool glass_pass = pass_id > 1.5;
+    if (opaque_pass && (is_plasma || is_glass)) discard;
+    if (plasma_pass && !is_plasma) discard;
+    if (glass_pass && !is_glass) discard;
+    float ior = clamp(mat.optic.y, 1.0, 2.5);
+    float clearcoat = clamp(mat.optic.z, 0.0, 1.0);
+    float coat_rough = clamp(mat.optic.w, 0.02, 0.6);
 
-    apply_pattern(p_kind, mat.pattern.y, mat.pattern.z, v_world_pos, v_local_pos, N, v_uv_ao.xy, albedo, rough);
+    apply_pattern(p_kind, mat.pattern.y, mat.pattern.z, v_world_pos, v_local_pos, N, v_uv_ao.xy, albedo, rough, emission);
 
     float ao = clamp(v_uv_ao.z, 0.15, 1.0);
     float bevel_edge = v_uv_ao.w;
@@ -176,22 +265,40 @@ void main() {
     // Subtle crisp edge highlight on chamfered bevels so retro hardware edges pop
     rough = max(rough - bevel_edge * 0.08, 0.05);
 
-    vec3 diff_col = albedo * (1.0 - metallic) * 0.318309886;
-    vec3 f0 = mix(vec3(0.04), albedo, metallic);
+    // Dielectric F0 from IOR (glass / clearcoat), metals still tint with albedo
+    float f0_d = pow((ior - 1.0) / (ior + 1.0), 2.0);
+    vec3 diff_col = albedo * (1.0 - metallic) * (1.0 - transmission) * 0.318309886;
+    vec3 f0 = mix(vec3(f0_d), albedo, metallic);
 
-    // 1. Cabin hemisphere ambient + fake sky-metal reflection
+    // 1. Cabin hemisphere ambient + richer environment reflection (metals + glass)
     vec3 hemi = mix(hemi_gnd, hemi_sky, 0.5 + 0.5 * N.y) * amb_str * ao;
     vec3 R = reflect(-V, N);
-    vec3 env_refl = mix(hemi_gnd, hemi_sky * 1.35, smoothstep(-0.4, 0.6, R.y));
-    float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
-    vec3 env_spec = env_refl * mix(f0, vec3(max(1.0 - rough, 0.04)), fres * 0.5) * (1.0 - rough * 0.72) * ao * amb_str * 1.15;
+    vec3 env_refl = mix(hemi_gnd * 0.85, hemi_sky * 1.55, smoothstep(-0.35, 0.72, R.y));
+    // Fake distant window / star streak in the reflection lobe
+    env_refl += sun_col * 0.22 * pow(max(dot(R, sun_dir), 0.0), mix(24.0, 120.0, 1.0 - rough));
+    float ndv = max(dot(N, V), 0.0);
+    float fres = pow(1.0 - ndv, 5.0);
+    float metal_boost = mix(1.0, 1.55, metallic);
+    vec3 env_spec = env_refl * mix(f0, vec3(max(1.0 - rough, 0.05)), fres * 0.65) *
+        (1.0 - rough * 0.68) * ao * amb_str * 1.35 * metal_boost;
 
-    vec3 color = albedo * (1.0 - metallic * 0.75) * hemi + env_spec;
+    vec3 color = albedo * (1.0 - metallic * 0.78) * (1.0 - transmission * 0.85) * hemi + env_spec;
+
+    // Transmissive glass / canopy: see-through tint + strong fresnel rim (no OIT needed)
+    if (transmission > 0.001) {
+        vec3 refr_dir = normalize(mix(-V, refract(-V, N, 1.0 / ior), 0.65));
+        vec3 refr_env = mix(hemi_gnd, hemi_sky * 1.25, smoothstep(-0.3, 0.55, refr_dir.y));
+        refr_env += sun_col * 0.12 * pow(max(dot(refr_dir, sun_dir), 0.0), 40.0);
+        vec3 glass_body = albedo * refr_env * (0.45 + 0.55 * transmission);
+        float glass_F = mix(f0_d, 1.0, fres);
+        color = mix(glass_body, env_refl * albedo + env_spec, glass_F * (0.55 + 0.45 * transmission));
+        color += shade_light(N, V, sun_dir, sun_col * 0.65, vec3(0.0), f0, rough * 0.85, 0.0) * transmission;
+    }
 
     // 2. Directional viewport starlight / sun
     color += shade_light(N, V, sun_dir, sun_col, diff_col, f0, rough, sheen);
 
-    // 3. Up to 12 analytical point lights (stitched add-ons bring their own) (desk lamp, shelf strips, CRT bounce, bot dock)
+    // 3. Up to 12 analytical point lights (stitched add-ons bring their own)
     for (int i = 0; i < 12; i++) {
         vec4 lp = u_fs_params[6 + i * 2];
         vec4 lc = u_fs_params[7 + i * 2];
@@ -207,6 +314,15 @@ void main() {
         float atten = (win * win) / (1.0 + 3.2 * r2);
         vec3 L = lvec * inversesqrt(max(d2, 1e-5));
         color += shade_light(N, V, L, lc.rgb * atten, diff_col, f0, rough, sheen);
+        if (clearcoat > 0.001) {
+            color += shade_light(N, V, L, lc.rgb * atten * clearcoat, vec3(0.0), vec3(0.04), coat_rough, 0.0);
+        }
+    }
+
+    // Clearcoat lobe on directional light (lacquer / wet metal)
+    if (clearcoat > 0.001) {
+        color += shade_light(N, V, sun_dir, sun_col * clearcoat, vec3(0.0), vec3(f0_d), coat_rough, 0.0);
+        color += env_refl * f0_d * clearcoat * (1.0 - coat_rough) * fres * ao * 0.55;
     }
 
     // 4. Emissive indicators / backlit elements
@@ -218,5 +334,19 @@ void main() {
         color = mix(color, fog_col, clamp(fog, 0.0, 0.65));
     }
 
-    frag_color = vec4(max(color, vec3(0.0)), 1.0);
+    if (is_plasma) {
+        // Clear skin: a faint cycling tint plus a brighter fresnel rim. Never opaque.
+        float rim = pow(1.0 - clamp(ndv, 0.0, 1.0), 1.65);
+        float alpha = clamp(0.018 + rim * 0.14, 0.0, 0.16);
+        vec3 tint = max(albedo * 0.20 + emission, vec3(0.0));
+        frag_color = vec4(tint * alpha, alpha);
+    } else if (glass_pass) {
+        // Canopy pane: clear in the middle, a bright rim so the glass reads.
+        float rim = pow(1.0 - clamp(ndv, 0.0, 1.0), 1.35);
+        float alpha = clamp(0.05 + rim * 0.58, 0.0, 0.68);
+        vec3 tint = max(color, vec3(0.0));
+        frag_color = vec4(tint * alpha, alpha);
+    } else {
+        frag_color = vec4(max(color, vec3(0.0)), 1.0);
+    }
 }

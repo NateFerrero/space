@@ -1,0 +1,157 @@
+// Mini-cargo skiff cockpit (standalone / reference). Boarding & launch live in cargo_bay_02.dfs;
+// radio clearance for Quincy's Trading Post is available here and in tau9_space.
+.{
+    .space = 1,
+    .name = "Mini-Cargo Skiff // Cockpit",
+    .description = "Cockpit of the DEEP-89 mini-cargo skiff — nav CRT, QTP radio, and canopy view toward Tau-9.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .seated,
+        .seat_eye = .{ 0.0, 1.18, 0.35 },
+        .target = .{ 0.0, 1.05, -1.20 },
+        .distance = 2.0,
+        .yaw = 0.0,
+        .pitch = -6.0,
+        .fov = 58.0,
+    },
+
+    .computers = .{
+        .skiff_nav = .{
+            .title = "SKIFF MK-I // NAV & RADIO",
+            .subtitle = "TAU-9 LOCAL • QUINCY'S TRADING POST",
+            .theme = .cyan,
+            .usage_guide = "Hail QTP-CONTROL for plasma-shield corridor clearance before approaching Quincy's Trading Post. Watch fuel — bay hose is free; Quincy sells top-ups.",
+            .lines = .{
+                "CRAFT           : MINI-CARGO SKIFF MK-I",
+                "ORBIT TARGET    : QUINCY'S TRADING POST",
+                "ORBIT PERIOD    : 10.7h • TAU-9",
+                "RADIO           : QTP-CONTROL STANDBY",
+                "> RUN [1] TO REQUEST SHIELD CLEARANCE",
+            },
+            .states = .{
+                .{
+                    .when = "qtp_clearance",
+                    .theme = .green,
+                    .lines = .{
+                        "CRAFT           : MINI-CARGO SKIFF MK-I",
+                        "ORBIT TARGET    : QUINCY'S TRADING POST",
+                        "CLEARANCE       : GRANTED • CORRIDOR OPEN",
+                        "RADIO           : QTP-CONTROL LINKED",
+                        "> STEER THROUGH PLASMA SKIN • LAND ON APRON",
+                    },
+                },
+            },
+            .actions = .{
+                .{
+                    .label = "Hail QTP-CONTROL (Shield Clearance)",
+                    .done_label = "Clearance Granted",
+                    .desc = "Requests plasma-shield corridor permission from Quincy's Station Control.",
+                    .set_var = .qtp_clearance,
+                    .toast = "QTP-CONTROL: clearance granted — plasma corridor open",
+                    .close_on_exec = true,
+                },
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "use_skiff_nav",
+            .computer = .skiff_nav,
+            .label = "Skiff Nav / Radio",
+            .prompt = "Open Nav CRT",
+            .instructions = "Nav & radio console: hail Quincy's Trading Post for shield clearance.",
+            .pos = .{ 0.0, 0.95, -0.55 },
+            .normal = .{ 0.0, 0.2, 1.0 },
+            .max_distance = 2.8,
+        },
+        .{
+            .name = "hail_qtp",
+            .label = "QTP Radio Handset",
+            .set_var = .qtp_clearance,
+            .prompt = "Hail QTP-CONTROL",
+            .done_label = "Clearance • GRANTED",
+            .done_prompt = "Clearance Active",
+            .toast = "QTP-CONTROL: shield corridor open — proceed to land",
+            .instructions = "Direct radio handset to Quincy's Station Control.",
+            .pos = .{ 0.42, 1.05, -0.35 },
+            .normal = .{ -0.3, 0.1, 0.9 },
+            .max_distance = 2.5,
+        },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .qtp_clearance = 0.0,
+        .skiff_fuel = 0.55,
+        .credits = 120.0,
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.001, 0.002, 0.008 },
+        .sky_horizon = .{ 0.01, 0.04, 0.08 },
+        .sky_bottom = .{ 0.002, 0.003, 0.006 },
+        .nebula_color = .{ 0.08, 0.28, 0.40 },
+        .nebula_accent = .{ 0.60, 0.25, 0.12 },
+        .planet_dir = .{ 0.15, -0.25, -0.95 },
+        .planet_color = .{ 0.86, 0.65, 0.42 },
+        .planet_radius = 0.22,
+        .star_density = 1.5,
+        .sun_dir = .{ -0.5, 0.5, -0.7 },
+        .sun_intensity = 0.7,
+        .ambient = 0.25,
+        .fog_density = 0.002,
+    },
+
+    .lights = .{
+        .{ .name = "cockpit_strip", .pos = .{ 0.0, 1.55, 0.10 }, .color = .{ 0.4, 0.85, 1.0 }, .intensity = 1.6, .radius = 2.5 },
+        .{ .name = "panel_glow", .pos = .{ 0.0, 0.95, -0.40 }, .color = .{ 0.3, 1.0, 0.7 }, .intensity = 1.2, .radius = 1.8 },
+    },
+
+    .materials = .{
+        .cockpit_wall = .{ .albedo = .{ 0.16, 0.18, 0.22 }, .roughness = 0.45, .metallic = 0.35, .pattern = .hull_panel, .pattern_scale = 1.2, .pattern_strength = 0.2 },
+        .seat = .{ .albedo = .{ 0.35, 0.18, 0.10 }, .roughness = 0.7, .pattern = .fabric, .pattern_scale = 3.0, .pattern_strength = 0.15, .sheen = 0.2 },
+        .titanium = .{ .albedo = .{ 0.56, 0.58, 0.62 }, .roughness = 0.28, .metallic = 0.78 },
+        .gunmetal = .{ .albedo = .{ 0.12, 0.13, 0.15 }, .roughness = 0.36, .metallic = 0.66 },
+        .canopy = .{ .albedo = .{ 0.12, 0.30, 0.42 }, .roughness = 0.08, .emission = .{ 0.05, 0.14, 0.22 } },
+        .crt_bezel = .{ .albedo = .{ 0.06, 0.07, 0.08 }, .roughness = 0.3 },
+        .strip_cyan = .{ .albedo = .{ 0.3, 0.9, 1.0 }, .roughness = 0.2, .emission = .{ 0.4, 1.6, 2.0 } },
+    },
+
+    .nodes = .{
+        .{
+            .name = "cockpit",
+            .children = .{
+                // Floor deck + bulkheads
+                .{ .shape = .{ .box = .{ .dim = .{ 1.70, 0.06, 2.40 } } }, .pos = .{ 0.0, 0.38, 0.05 }, .material = .cockpit_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.70, 1.50, 0.08 } } }, .pos = .{ 0.0, 1.12, -1.12 }, .material = .cockpit_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.50, 2.40 } } }, .pos = .{ -0.84, 1.12, 0.05 }, .material = .cockpit_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 1.50, 2.40 } } }, .pos = .{ 0.84, 1.12, 0.05 }, .material = .cockpit_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.70, 0.08, 2.40 } } }, .pos = .{ 0.0, 1.90, 0.05 }, .material = .gunmetal },
+                // Canopy blister
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.25, 0.58, 0.85 }, .bevel = 0.05 } }, .pos = .{ 0.0, 1.58, -0.45 }, .material = .canopy },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.30, 0.06, 0.90 }, .bevel = 0.01 } }, .pos = .{ 0.0, 1.28, -0.45 }, .material = .titanium },
+                // Pilot seat + harness bar
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.52, 0.18, 0.55 }, .bevel = 0.02 } }, .pos = .{ 0.0, 0.62, 0.42 }, .material = .seat },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.62, 0.12 }, .bevel = 0.02 } }, .pos = .{ 0.0, 1.00, 0.62 }, .material = .seat },
+                .{ .shape = .{ .cylinder = .{ .r = 0.025, .h = 0.50, .sides = 8 } }, .pos = .{ 0.0, 0.95, 0.35 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                // Dash + CRT + side panels
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.05, 0.10, 0.48 }, .bevel = 0.015 } }, .pos = .{ 0.0, 0.90, -0.32 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 0.38, 0.06 }, .bevel = 0.01 } }, .pos = .{ 0.0, 1.10, -0.52 }, .material = .crt_bezel },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 0.22, 0.08 }, .bevel = 0.01 } }, .pos = .{ -0.48, 1.05, -0.42 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 0.22, 0.08 }, .bevel = 0.01 } }, .pos = .{ 0.48, 1.05, -0.42 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.90, 0.02, 0.05 } } }, .pos = .{ 0.0, 1.52, 0.15 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.04, 0.55, 0.04 } } }, .pos = .{ -0.70, 1.20, -0.20 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.04, 0.55, 0.04 } } }, .pos = .{ 0.70, 1.20, -0.20 }, .material = .strip_cyan },
+                // Stick + throttle + radio handset
+                .{ .shape = .{ .cylinder = .{ .r = 0.025, .h = 0.22, .sides = 8 } }, .pos = .{ -0.22, 0.98, -0.18 }, .material = .titanium },
+                .{ .shape = .{ .sphere = .{ .r = 0.04, .rings = 5, .sectors = 8 } }, .pos = .{ -0.22, 1.10, -0.18 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.14, 0.22 }, .bevel = 0.01 } }, .pos = .{ 0.28, 0.98, -0.18 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.18, .sides = 8 } }, .pos = .{ 0.48, 1.02, -0.22 }, .material = .titanium },
+                // Overhead switches rail
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.70, 0.06, 0.22 }, .bevel = 0.01 } }, .pos = .{ 0.0, 1.78, 0.10 }, .material = .gunmetal },
+            },
+        },
+    },
+}

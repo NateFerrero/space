@@ -29,14 +29,16 @@ pub const NodeGpu = extern struct {
     }
 };
 
-/// 48-byte per-material GPU block in SSBO binding = 1.
+/// 64-byte per-material GPU block in SSBO binding = 1.
 pub const MatGpu = extern struct {
     albedo_rough: m.Vec4 = m.Vec4.init(0.75, 0.75, 0.78, 0.45),
     emissive_metal: m.Vec4 = m.Vec4.init(0, 0, 0, 0),
     pattern: m.Vec4 = m.Vec4.init(0, 1.0, 0.18, 0),
+    /// x=transmission, y=ior, z=clearcoat, w=clearcoat_roughness
+    optic: m.Vec4 = m.Vec4.init(0, 1.45, 0, 0.08),
 
     comptime {
-        std.debug.assert(@sizeOf(MatGpu) == 48);
+        std.debug.assert(@sizeOf(MatGpu) == 64);
     }
 };
 
@@ -305,19 +307,50 @@ pub const FrameState = struct {
         self.sun_intensity = scene.environment.sun_intensity.eval(t, vars);
         self.ambient = scene.environment.ambient.eval(t, vars);
 
-        // Point lights
+        // Point lights (if > MAX_POINT_LIGHTS, e.g. 9 streamed city tiles, select the strongest local 12 around cam.pos)
         self.lights = @splat(.{});
-        const lcount = @min(scene.lights.len, MAX_POINT_LIGHTS);
-        for (0..lcount) |li| {
-            const lt = &scene.lights[li];
-            const lpos = lt.pos.eval(t, vars);
-            const lcol = lt.color.eval(t, vars);
-            const lint = lt.intensity.eval(t, vars);
-            const inv_r = 1.0 / @max(lt.radius, 0.15);
-            self.lights[li] = .{
-                .pos_inv_r = m.Vec4.fromVec3(lpos, inv_r),
-                .color = m.Vec4.fromVec3(lcol.scale(lint), 1.0),
-            };
+        if (scene.lights.len <= MAX_POINT_LIGHTS) {
+            for (0..scene.lights.len) |li| {
+                const lt = &scene.lights[li];
+                const lpos = lt.pos.eval(t, vars);
+                const lcol = lt.color.eval(t, vars);
+                const lint = lt.intensity.eval(t, vars);
+                const inv_r = 1.0 / @max(lt.radius, 0.15);
+                self.lights[li] = .{
+                    .pos_inv_r = m.Vec4.fromVec3(lpos, inv_r),
+                    .color = m.Vec4.fromVec3(lcol.scale(lint), 1.0),
+                };
+            }
+        } else {
+            var best_scores: [MAX_POINT_LIGHTS]f32 = @splat(-1.0);
+            var filled: usize = 0;
+            for (scene.lights) |*lt| {
+                const lpos = lt.pos.eval(t, vars);
+                const lint = lt.intensity.eval(t, vars);
+                if (lint <= 0.001) continue;
+                const lcol = lt.color.eval(t, vars);
+                const inv_r = 1.0 / @max(lt.radius, 0.15);
+                const d2 = lpos.sub(cam.pos).lenSq();
+                const score = lint / (1.0 + d2 * inv_r * inv_r * 0.5);
+                const gpu_lt = PointLightGpu{
+                    .pos_inv_r = m.Vec4.fromVec3(lpos, inv_r),
+                    .color = m.Vec4.fromVec3(lcol.scale(lint), 1.0),
+                };
+                if (filled < MAX_POINT_LIGHTS) {
+                    self.lights[filled] = gpu_lt;
+                    best_scores[filled] = score;
+                    filled += 1;
+                } else {
+                    var min_idx: usize = 0;
+                    for (1..MAX_POINT_LIGHTS) |k| {
+                        if (best_scores[k] < best_scores[min_idx]) min_idx = k;
+                    }
+                    if (score > best_scores[min_idx]) {
+                        self.lights[min_idx] = gpu_lt;
+                        best_scores[min_idx] = score;
+                    }
+                }
+            }
         }
 
         // Materials
@@ -334,6 +367,12 @@ pub const FrameState = struct {
                     .albedo_rough = m.Vec4.fromVec3(alb, rgh),
                     .emissive_metal = m.Vec4.fromVec3(emi, met),
                     .pattern = m.Vec4.init(@floatFromInt(@intFromEnum(mat.pattern)), mat.pattern_scale, mat.pattern_strength, mat.sheen),
+                    .optic = m.Vec4.init(
+                        m.clamp(mat.transmission, 0.0, 1.0),
+                        m.clamp(mat.ior, 1.0, 2.5),
+                        m.clamp(mat.clearcoat, 0.0, 1.0),
+                        m.clamp(mat.clearcoat_roughness, 0.02, 0.6),
+                    ),
                 };
             }
         }

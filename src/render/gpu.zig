@@ -83,6 +83,7 @@ pub extern fn df_gpu_create_mesh_pipeline(
     vs_ub_vec4_count: c_int,
     fs_ub_vec4_count: c_int,
     sample_count: c_int,
+    transparent: c_int,
     err_buf: ?[*]u8,
     err_cap: usize,
 ) Pipeline;

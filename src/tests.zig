@@ -8,6 +8,11 @@ comptime {
     _ = @import("scene/cache.zig");
     _ = @import("scene/state.zig");
     _ = @import("scene/addon.zig");
+    _ = @import("scene/remote.zig");
+    _ = @import("scene/tiles.zig");
+    _ = @import("vehicle.zig");
+    _ = @import("bank.zig");
+    _ = @import("avatar.zig");
     _ = @import("save.zig");
     _ = @import("transition.zig");
     _ = @import("protocol.zig");

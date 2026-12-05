@@ -122,6 +122,29 @@ pub const StateStore = struct {
         return self.setEx(name, val, false);
     }
 
+    /// Mark an existing entry as runtime-only (not persisted, dropped on scene reset).
+    pub fn markEphemeral(self: *StateStore, name: []const u8) void {
+        for (self.entries.items) |*e| {
+            if (std.mem.eql(u8, e.name, name)) {
+                e.ephemeral = true;
+                return;
+            }
+        }
+    }
+
+    /// Forget every runtime-only entry (link state, session-only toggles) — called when the scene changes.
+    pub fn dropEphemeral(self: *StateStore) void {
+        var i: usize = 0;
+        while (i < self.entries.items.len) {
+            if (self.entries.items[i].ephemeral) {
+                const removed = self.entries.orderedRemove(i);
+                self.gpa.free(removed.name);
+            } else {
+                i += 1;
+            }
+        }
+    }
+
     pub fn triggerImpulse(self: *StateStore, name: []const u8) void {
         for (self.entries.items) |*e| {
             if (std.mem.eql(u8, e.name, name)) {

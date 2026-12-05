@@ -16,14 +16,16 @@
 //   -X ->   | wardrobe | BED under the port window | nightstand |
 //
 // INTERACTIVE  Refrigerator (top-open chest fridge, no freezer: lid opens/closes, light inside),
-//              hotplate (burners glow), cabin lights, bathroom sliding door.
+//              hotplate (burners glow), fold-down sink cover (lifts to reveal a fixed basin and low
+//              faucet, water on/off, low/high flow, a rising basin level and an overflow drain),
+//              cabin lights, bathroom sliding door.
 // WALKABLE     `.camera.bounds` is the central aisle; `.walkable` adds the entry, the area past the
 //              kitchen and the bathroom. The engine adds the corridor doorway lane once stitched.
 // =====================================================================================================
 .{
     .space = 1,
     .name = "Cabin B-02 // My Cabin",
-    .description = "Your personal crew cabin on Deck B, port bay 2 — a bed under the port window, a hotplate micro-kitchen with a top-opening refrigerator (no freezer), and a mini-bathroom with shower, toilet and vanity at the far end.",
+    .description = "Your personal crew cabin on Deck B, port bay 2 — a bed under the port window, a hotplate micro-kitchen with a top-opening refrigerator (no freezer) and a fold-down sink cover with low/high water and a self-capping basin, and a mini-bathroom with shower, toilet and vanity at the far end.",
     .time = .{ .duration = 32.0, .loop = true },
 
     .camera = .{
@@ -42,17 +44,67 @@
     .walkable = .{
         .{ -0.60, 0.55, -1.50, -0.40 }, // entry
         .{ -0.15, 1.00, -4.60, -3.40 }, // past the kitchen, by the stool
-        .{ -0.40, 0.40, -6.00, -4.60 }, // bathroom (through the sliding door)
+        .{ -0.40, 0.16, -5.95, -4.60 }, // bathroom (toilet & vanity side, clear of glass screen)
+        .{ 0.12, 0.84, -5.26, -4.92 }, // walk-in shower entry gap (in front of glass screen)
+        .{ 0.64, 0.84, -5.86, -4.96 }, // inside the shower stall (under the showerhead)
     },
 
     .glances = .{
         .{ .name = "Micro-kitchen", .yaw = -62.0, .pitch = -14.0, .lean = 0.06 },
         .{ .name = "Bed & Window", .yaw = 66.0, .pitch = -6.0, .lean = 0.06 },
-        .{ .name = "Bathroom", .yaw = 180.0, .pitch = -6.0, .lean = 0.0 },
-        .{ .name = "Doorway", .yaw = 0.0, .pitch = 0.0, .lean = 0.0 },
+        .{ .name = "Bathroom", .yaw = 0.0, .pitch = -6.0, .lean = 0.0 },
+        .{ .name = "Doorway", .yaw = 180.0, .pitch = 0.0, .lean = 0.0 },
     },
 
     .controls = .{
+        // Door panel inside the front wall (right of the doorway): close / open the door, bolt it from inside.
+        // Both are session-only state: a locked door never outlives the scene (you can't lock yourself out).
+        .{
+            .name = "cabin_door_close",
+            .label = "Cabin Door",
+            .toggle_var = .cabin_door_closed,
+            .runtime = true,
+            .default_value = 0.0,
+            .requires = "!cabin_door_locked",
+            .prompt = "Open Door",
+            .off_prompt = "Close Door",
+            .on_label = "Cabin Door • CLOSED",
+            .off_label = "Cabin Door • OPEN",
+            .locked_label = "Cabin Door • LOCKED",
+            .locked_prompt = "Unlock First",
+            .locked_hint = "The door is bolted — unlock it first",
+            .hint = "Slide the door shut / open",
+            .toast_on = "Cabin door slid shut",
+            .toast_off = "Cabin door open",
+            .instructions = "Door panel: slides the cabin door shut (or open again). Close it, then bolt it with the lock below.",
+            .pos = .{ 0.90, 1.18, -0.25 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 3.4,
+            .card_offset = .{ -230.0, 0.0 },
+        },
+        .{
+            .name = "cabin_door_lock",
+            .label = "Door Lock",
+            .toggle_var = .cabin_door_locked,
+            .runtime = true,
+            .default_value = 0.0,
+            .requires = "cabin_door_closed",
+            .prompt = "Unlock",
+            .off_prompt = "Lock",
+            .on_label = "Door Lock • LOCKED",
+            .off_label = "Door Lock • UNLOCKED",
+            .locked_label = "Door Lock • close door first",
+            .locked_prompt = "Close Door First",
+            .locked_hint = "Close the door first, then lock it",
+            .hint = "Bolt / unbolt the door",
+            .toast_on = "Door locked from inside — nobody gets in",
+            .toast_off = "Door unlocked",
+            .instructions = "Deadbolt: with the door shut, lock it from inside. While locked the corridor pad can't open it.",
+            .pos = .{ 0.90, 0.94, -0.25 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 3.4,
+            .card_offset = .{ -230.0, 0.0 },
+        },
         .{
             .name = "cabin_fridge",
             .label = "Refrigerator",
@@ -68,7 +120,7 @@
             .instructions = "Top-opening refrigerator (no freezer): press to lift or close the lid.",
             .pos = .{ 0.89, 0.93, -1.25 },
             .normal = .{ 0.0, 1.0, 0.0 },
-            .max_distance = 4.4,
+            .max_distance = 3.4,
             .card_offset = .{ -230.0, 0.0 },
         },
         .{
@@ -86,24 +138,108 @@
             .instructions = "Twin-burner hotplate on the counter: press to switch the burners on or off.",
             .pos = .{ 0.88, 1.02, -2.15 },
             .normal = .{ 0.0, 1.0, 0.0 },
-            .max_distance = 4.4,
+            .max_distance = 3.4,
             .card_offset = .{ -230.0, 0.0 },
         },
         .{
+            .name = "cabin_sink_fold",
+            .label = "Sink Cover",
+            .toggle_var = .cabin_sink_unfolded,
+            .default_value = 0.0,
+            .requires = "!cabin_sink_water_on",
+            .prompt = "Lower Cover",
+            .off_prompt = "Lift Cover",
+            .on_label = "Sink Cover • OPEN",
+            .off_label = "Sink Cover • CLOSED",
+            .locked_label = "Sink Cover • WATER ON",
+            .locked_prompt = "Water Off First",
+            .locked_hint = "Turn the water off before lowering the cover over the basin",
+            .hint = "Lift / lower the sink cover",
+            .toast_on = "Sink cover lifted — telescoping faucet raised",
+            .toast_off = "Sink cover lowered — faucet retracted and basin covered",
+            .instructions = "Fold-down sink cover: lift the top lid to reveal the fixed basin and raise the telescoping faucet. The lid must be open before the water can run.",
+            .pos = .{ 0.575, 0.995, -3.25 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 3.2,
+            .card_offset = .{ -240.0, 82.0 },
+        },
+        .{
+            .name = "cabin_sink_water",
+            .label = "Sink Water",
+            .toggle_var = .cabin_sink_water_on,
+            .runtime = true,
+            .default_value = 0.0,
+            .requires = "cabin_sink_unfolded",
+            .prompt = "Water Off",
+            .off_prompt = "Water On",
+            .on_label = "Sink Water • ON",
+            .off_label = "Sink Water • OFF",
+            .locked_label = "Sink Water • cover closed",
+            .locked_prompt = "Lift Cover First",
+            .locked_hint = "Lift the sink cover before the faucet water will run",
+            .hint = "Water on / off",
+            .toast_on = "Water running — basin filling, overflow drain holding the level",
+            .toast_off = "Water off — basin draining",
+            .instructions = "Faucet valve: water only runs with the lid lifted and faucet raised. The basin fills while water stays on; the overflow drain caps it below the rim.",
+            .pos = .{ 1.02, 1.17, -3.28 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 3.2,
+            .card_offset = .{ -250.0, -72.0 },
+        },
+        .{
+            .name = "cabin_sink_flow",
+            .label = "Water Flow",
+            .toggle_var = .cabin_sink_flow_high,
+            .default_value = 0.0,
+            .requires = "cabin_sink_water_on",
+            .prompt = "Set Low",
+            .off_prompt = "Set High",
+            .on_label = "Water Flow • HIGH",
+            .off_label = "Water Flow • LOW",
+            .locked_label = "Water Flow • water off",
+            .locked_prompt = "Turn Water On",
+            .locked_hint = "Run the water first, then choose low or high flow",
+            .hint = "Low / high flow",
+            .toast_on = "Flow set HIGH — full stream, basin fills faster",
+            .toast_off = "Flow set LOW — gentle stream",
+            .instructions = "Flow selector lever on the raised faucet: LOW is a gentle stream, HIGH is a wider full stream that fills the basin faster.",
+            .pos = .{ 1.02, 1.12, -3.19 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 3.2,
+            .card_offset = .{ -250.0, 8.0 },
+        },
+        .{
             .name = "cabin_light_switch",
-            .label = "Cabin Lights",
+            .label = "Overhead Lights",
             .toggle_var = .cabin_lights,
             .default_on = true,
-            .prompt = "Lights Off",
-            .off_prompt = "Lights On",
-            .on_label = "Cabin Lights • ON",
-            .off_label = "Cabin Lights • OFF",
-            .hint = "Lights on / off",
-            .toast_on = "Cabin lights on",
-            .toast_off = "Cabin lights off",
-            .instructions = "Wall switch by the door: ceiling, kitchen, and bedside lights.",
+            .prompt = "Overhead Off",
+            .off_prompt = "Overhead On",
+            .on_label = "Overhead Lights • ON",
+            .off_label = "Overhead Lights • OFF",
+            .hint = "Ceiling & kitchen lights",
+            .toast_on = "Overhead & kitchen task lights on",
+            .toast_off = "Overhead & kitchen task lights off",
+            .instructions = "Wall switch by the door: switches the bright overhead ceiling panel and kitchen under-cabinet task strip.",
             .pos = .{ -0.85, 1.30, -0.25 },
             .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 3.4,
+        },
+        .{
+            .name = "cabin_bedside_lamp_switch",
+            .label = "Bedside Mood Lamp",
+            .toggle_var = .cabin_bedside_lamp,
+            .default_on = true,
+            .prompt = "Lamp Off",
+            .off_prompt = "Lamp On",
+            .on_label = "Bedside Lamp • ON",
+            .off_label = "Bedside Lamp • OFF",
+            .hint = "Warm amber mood light",
+            .toast_on = "Warm bedside lamp & under-bed cove on",
+            .toast_off = "Bedside mood lamp off",
+            .instructions = "Brass pull-chain on the nightstand lamp: warm low-glare amber lamp and under-bed cove glow, independent of the overhead lights.",
+            .pos = .{ -0.92, 0.78, -4.38 },
+            .normal = .{ 0.70, 0.0, 0.71 },
             .max_distance = 4.4,
         },
         .{
@@ -121,7 +257,7 @@
             .instructions = "Sliding door to the mini-bathroom: press to open or close it.",
             .pos = .{ 0.58, 1.25, -4.58 },
             .normal = .{ 0.0, 0.0, 1.0 },
-            .max_distance = 4.4,
+            .max_distance = 3.4,
         },
     },
 
@@ -130,10 +266,48 @@
         .pulse_fast = "0.5 + 0.5 * sin(t * tau * 2.5)",
         // Standalone default: door fully open. Hosted, the engine drives this 0 -> 1 when the cabin is stitched in.
         .cabin_b02_doors = 1.0,
+        // Session-only (set by the door panel): shut / bolted
+        .cabin_door_closed = 0.0,
+        .cabin_door_locked = 0.0,
         .cabin_fridge_open = 0.0,
         .cabin_hotplate_on = 0.0,
+        // Fold-down sink cover: closed, water off, gentle flow, basin empty
+        .cabin_sink_unfolded = 0.0,
+        .cabin_sink_water_on = 0.0,
+        .cabin_sink_flow_high = 0.0,
+        // Basin level 0..1 is integrated at runtime (see .sims); the surface rises from the floor
+        // to the overflow weir but is clamped there so it can never spill over the rim.
+        // The telescoping faucet rises +0.175m once the lid clears it, raising the spout well above the rim.
+        .cabin_sink_faucet_rise = "0.175 * smoothstep(0.20, 1.0, cabin_sink_unfolded)",
+        .cabin_sink_level = 0.0,
+        .cabin_sink_water_y = "0.892 + 0.060 * cabin_sink_level",
+        .cabin_sink_stream_len = "0.957 + cabin_sink_faucet_rise - cabin_sink_water_y",
+        .cabin_sink_full = "smoothstep(0.94, 0.995, cabin_sink_level)",
+        .cabin_sink_draining = "(1.0 - smoothstep(0.0, 0.5, cabin_sink_water_on)) * smoothstep(0.02, 0.30, cabin_sink_level)",
         .cabin_lights = 1.0,
+        .cabin_bedside_lamp = 1.0,
+        .cabin_bedside_lamp_pull = 0.0,
         .cabin_bath_door_open = 1.0,
+    },
+
+    // Runtime fill/drain pumps for the sink. High flow adds a second pump on top of the low-flow
+    // one, so the basin fills faster. Both clamp at 1.0 — the overflow drain holds the level there.
+    .sims = .{
+        .{ .name = "cabin_sink_level", .active_when = "cabin_sink_water_on", .rate = 0.055, .decay = 0.30, .min = 0.0, .max = 1.0 },
+        .{ .name = "cabin_sink_level", .active_when = "cabin_sink_water_on & cabin_sink_flow_high", .rate = 0.110, .decay = 0.0, .min = 0.0, .max = 1.0 },
+    },
+
+    .remotes = .{
+        .{
+            .name = "quincy_distant",
+            .label = "QUINCY FAR",
+            .scene = "quincy_lod_far.dfs",
+            .anchor = .planet,
+            .orbit_period_h = 10.7,
+            .orbit_radius_scale = 1.35,
+            .auto = true,
+            .min_load = 0.35,
+        },
     },
 
     .environment = .{
@@ -160,10 +334,11 @@
     },
 
     // 4 lights (corridor uses 8; the renderer budget is 12 point lights)
+    // Two independent living-area lighting circuits: overhead/task (`cabin_lights`) and warm mood (`cabin_bedside_lamp`).
     .lights = .{
-        .{ .name = "cabin_ceiling", .pos = .{ 0.0, 2.30, -1.80 }, .color = .{ 1.0, 0.86, 0.68 }, .intensity = "2.15 * cabin_lights", .radius = 4.60 },
-        .{ .name = "kitchen_undercabinet", .pos = .{ 0.80, 1.45, -2.65 }, .color = .{ 1.0, 0.92, 0.78 }, .intensity = "1.70 * cabin_lights", .radius = 2.80 },
-        .{ .name = "bedside_lamp", .pos = .{ -0.85, 1.05, -4.05 }, .color = .{ 1.0, 0.70, 0.36 }, .intensity = "1.75 * cabin_lights", .radius = 3.00 },
+        .{ .name = "cabin_ceiling", .pos = .{ 0.0, 2.30, -1.80 }, .color = .{ 1.0, 0.88, 0.72 }, .intensity = "2.15 * cabin_lights", .radius = 4.60 },
+        .{ .name = "kitchen_undercabinet", .pos = .{ 0.80, 1.45, -2.65 }, .color = .{ 1.0, 0.94, 0.82 }, .intensity = "1.70 * cabin_lights", .radius = 2.80 },
+        .{ .name = "bedside_lamp", .pos = .{ -0.82, 1.05, -4.05 }, .color = .{ 1.0, 0.64, 0.28 }, .intensity = "1.95 * cabin_bedside_lamp", .radius = 3.60 },
         .{ .name = "bathroom_light", .pos = .{ 0.0, 2.30, -5.45 }, .color = .{ 0.90, 0.95, 1.0 }, .intensity = 1.90, .radius = 3.00 },
     },
 
@@ -207,14 +382,20 @@
         .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.5, 1.85, 1.08 } },
         .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.2, .emission = .{ 1.9, 1.0, 0.24 } },
         .strip_cool = .{ .albedo = .{ 0.9, 0.95, 1.0 }, .roughness = 0.2, .emission = .{ 2.0, 2.2, 2.4 } },
-        // Lighting that follows the cabin light switch
-        .strip_cabin = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = "[2.5, 1.85, 1.08] * (0.10 + 0.90 * cabin_lights)" },
-        .lamp_shade = .{ .albedo = .{ 0.9, 0.78, 0.55 }, .roughness = 0.6, .emission = "[2.2, 1.45, 0.70] * (0.12 + 0.88 * cabin_lights)" },
+        // Two switchable cabin lighting circuits: overhead/task (`cabin_lights`) and warm bedside mood (`cabin_bedside_lamp`)
+        .strip_cabin = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = "[2.5, 1.85, 1.08] * (0.08 + 0.92 * cabin_lights)" },
+        .strip_bedside = .{ .albedo = .{ 1.0, 0.70, 0.28 }, .roughness = 0.2, .emission = "[2.2, 1.15, 0.32] * cabin_bedside_lamp" },
+        .lamp_shade = .{ .albedo = .{ 0.9, 0.78, 0.55 }, .roughness = 0.6, .emission = "[2.4, 1.35, 0.55] * (0.08 + 0.92 * cabin_bedside_lamp)" },
+        .led_door_lock = .{ .albedo = .{ 0.5, 0.5, 0.5 }, .roughness = 0.2, .emission = "[1.45, 0.24, 0.14] * cabin_door_locked + [0.25, 1.85, 0.55] * (1.0 - cabin_door_locked)" },
         .led_switch = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * cabin_lights + [0.9, 0.12, 0.08] * (1.0 - cabin_lights)" },
         // Hotplate burners + fridge interior light
         .burner = .{ .albedo = .{ 0.05, 0.05, 0.06 }, .roughness = 0.4, .metallic = 0.3, .emission = "[2.6, 0.55, 0.10] * smoothstep(0.0, 1.0, cabin_hotplate_on)" },
         .burner_led = .{ .albedo = .{ 0.9, 0.3, 0.1 }, .roughness = 0.2, .emission = "[2.2, 0.35, 0.10] * smoothstep(0.0, 1.0, cabin_hotplate_on)" },
         .fridge_lamp = .{ .albedo = .{ 1.0, 0.98, 0.9 }, .roughness = 0.2, .emission = "[2.4, 2.3, 2.0] * smoothstep(0.0, 1.0, cabin_fridge_open)" },
+        // Fold-out sink: running water, basin surface, and the little flow-status lamp
+        .water_stream = .{ .albedo = .{ 0.42, 0.78, 0.92 }, .roughness = 0.08, .metallic = 0.02, .emission = "[0.08, 0.34, 0.46] * smoothstep(0.0, 1.0, cabin_sink_water_on) * (0.55 + 0.75 * cabin_sink_flow_high)" },
+        .water_surface = .{ .albedo = .{ 0.22, 0.58, 0.74 }, .roughness = 0.10, .metallic = 0.04, .emission = "[0.03, 0.18, 0.26] * smoothstep(0.0, 1.0, cabin_sink_water_on) * (0.50 + 0.70 * cabin_sink_flow_high)" },
+        .sink_led = .{ .albedo = .{ 0.35, 0.90, 1.0 }, .roughness = 0.2, .emission = "[0.22, 1.55, 2.20] * smoothstep(0.0, 1.0, cabin_sink_water_on) * (0.45 + 0.55 * cabin_sink_flow_high)" },
     },
 
     .prefabs = .{
@@ -287,10 +468,10 @@
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.28, 0.20 }, .bevel = 0.008 } }, .pos = .{ 0.655, 1.14, -0.10 }, .material = .titanium },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.36, 0.05, 0.20 }, .bevel = 0.008 } }, .pos = .{ 0.0, 2.285, -0.10 }, .material = .titanium },
 
-                // Wainscot + ochre panels (living area), brass chair-rail along both side walls
+                // Wainscot + ochre panels (living area only — stops cleanly before the bathroom partition at z = -4.70)
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 0.78 }, .bevel = 0.008 } }, .pos = .{ 1.185, 0.50, -4.30 }, .material = .hull_cream },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.80, 0.30 }, .bevel = 0.010 } }, .pos = .{ -1.182, 1.60, -0.55 }, .material = .acoustic_ochre },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 1.90 }, .bevel = 0.008 } }, .pos = .{ -1.185, 0.50, -5.05 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 3.20 }, .bevel = 0.008 } }, .pos = .{ -1.185, 0.50, -3.05 }, .material = .hull_cream },
 
                 // Bathroom partition (z = -4.70) with a 0.90 doorway: left + right panels + header + door frame
                 .{ .shape = .{ .box = .{ .dim = .{ 0.75, 2.60, 0.08 } } }, .pos = .{ -0.825, 1.30, -4.70 }, .material = .wall_paint },
@@ -341,6 +522,56 @@
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.044, 0.07, 0.016 }, .bevel = 0.005 } }, .pos = .{ -0.85, 1.28, -0.225 }, .material = .accent_ochre },
                 .{ .shape = .{ .sphere = .{ .r = 0.008, .rings = 6, .sectors = 8 } }, .pos = .{ -0.85, 1.35, -0.225 }, .material = .led_switch },
 
+                // Door panel (right of the doorway, faces the cabin): status readout, close button, deadbolt thumb-turn
+                .{
+                    .name = "door_panel",
+                    .pos = .{ 0.90, 1.06, -0.205 },
+                    .rot = .{ 0, 180, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.40, 0.030 }, .bevel = 0.008 } }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.095, 0.018 }, .bevel = 0.005 } }, .pos = .{ 0.0, 0.135, 0.018 }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ 0.0, 0.135, 0.030 },
+                            .screen = .{
+                                .size = .{ 0.27, 0.07 },
+                                .theme = .green,
+                                .mode = .label,
+                                .font_scale = 1.1,
+                                .title = "DOOR OPEN",
+                                .states = .{
+                                    .{ .when = "cabin_door_closed", .theme = .plaque, .title = "DOOR CLOSED" },
+                                    .{ .when = "cabin_door_locked", .theme = .amber, .title = "LOCKED" },
+                                },
+                            },
+                        },
+                        // close / open button
+                        .{ .shape = .{ .cylinder = .{ .r = 0.050, .h = 0.020, .sides = 18 } }, .pos = .{ 0.0, 0.015, 0.024 }, .rot = .{ 90, 0, 0 }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.038, .h = 0.028, .sides = 18 } }, .pos = .{ 0.0, 0.015, 0.030 }, .rot = .{ 90, 0, 0 }, .material = .accent_ochre },
+                        // deadbolt thumb-turn (rotates 90 degrees when locked) + lock lamp
+                        .{ .shape = .{ .cylinder = .{ .r = 0.050, .h = 0.020, .sides = 18 } }, .pos = .{ 0.0, -0.125, 0.024 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                        .{
+                            .pos = .{ 0.0, -0.125, 0.040 },
+                            .rot = .{ 0.0, 0.0, "90.0 * smoothstep(0.0, 1.0, cabin_door_locked)" },
+                            .children = .{
+                                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.11, 0.026, 0.022 }, .bevel = 0.006 } }, .material = .titanium },
+                            },
+                        },
+                        .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.12, -0.125, 0.026 }, .material = .led_door_lock },
+                    },
+                },
+
+                // Standalone only: the door leaf itself lives in the corridor scene, so this stand-in hides
+                // (scales to nothing) once the cabin is hosted — the engine publishes cabin_b02_ready then.
+                .{
+                    .name = "standalone_door_leaf",
+                    .pos = .{ "1.25 * (1.0 - cabin_door_closed)", 0.0, 0.03 },
+                    .scale = .{ "max(1.0 - cabin_b02_ready, 0.0004)", "max(1.0 - cabin_b02_ready, 0.0004)", "max(1.0 - cabin_b02_ready, 0.0004)" },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.34, 2.18, 0.05 }, .bevel = 0.018 } }, .pos = .{ 0.0, 1.09, 0.0 }, .material = .titanium },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.20, 2.04, 0.020 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.06, -0.030 }, .material = .walnut },
+                    },
+                },
+
                 // Pinboard + notes on the right front wall panel
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.40, 0.020 }, .bevel = 0.006 } }, .pos = .{ 0.95, 1.55, -0.205 }, .material = .cork },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.54, 0.44, 0.016 }, .bevel = 0.008 } }, .pos = .{ 0.95, 1.55, -0.198 }, .material = .walnut },
@@ -365,13 +596,24 @@
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.13, 0.28 }, .bevel = 0.05 } }, .pos = .{ -0.52, 0.52, -3.97 }, .material = .linen },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.98, 0.62, 0.06 }, .bevel = 0.010 } }, .pos = .{ -0.70, 0.57, -4.19 }, .material = .walnut },
 
-                // Nightstand + bedside lamp
+                // Warm amber under-bed cove strip (follows bedside mood lamp circuit)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.018, 1.96 } } }, .pos = .{ -0.21, 0.025, -3.11 }, .material = .strip_bedside },
+
+                // Nightstand + bedside lamp (independent warm amber mood light with brass pull-chain)
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.40, 0.50, 0.34 }, .bevel = 0.010 } }, .pos = .{ -0.98, 0.25, -4.45 }, .material = .walnut },
                 .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.07, .sides = 8 } }, .pos = .{ -0.78, 0.30, -4.45 }, .rot = .{ 0, 0, 90 }, .material = .brass },
                 .{ .shape = .{ .cylinder = .{ .r = 0.05, .h = 0.020, .sides = 14 } }, .pos = .{ -0.98, 0.51, -4.45 }, .material = .brass },
                 .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.24, .sides = 8 } }, .pos = .{ -0.98, 0.64, -4.45 }, .material = .brass },
                 .{ .shape = .{ .cylinder = .{ .r_bottom = 0.10, .r_top = 0.065, .h = 0.15, .sides = 14 } }, .pos = .{ -0.98, 0.84, -4.45 }, .material = .lamp_shade },
-                .{ .pos = .{ -0.98, 0.84, -4.45 }, .glow = .{ .r = 0.32, .offset = .{ 0.0, 0.02, 0.0 }, .color = .{ 1.0, 0.72, 0.38 }, .intensity = "0.34 * cabin_lights" } },
+                .{
+                    .name = "bedside_lamp_pullchain",
+                    .pos = .{ -0.92, "0.75 - 0.022 * cabin_bedside_lamp_pull", -4.39 },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r = 0.0025, .h = 0.095, .sides = 6 } }, .pos = .{ 0.0, 0.02, 0.0 }, .material = .brass },
+                        .{ .shape = .{ .sphere = .{ .r = 0.009, .rings = 6, .sectors = 8 } }, .pos = .{ 0.0, -0.028, 0.0 }, .material = .brass },
+                    },
+                },
+                .{ .pos = .{ -0.98, 0.84, -4.45 }, .glow = .{ .r = 0.34, .offset = .{ 0.0, 0.02, 0.0 }, .color = .{ 1.0, 0.66, 0.28 }, .intensity = "0.38 * cabin_bedside_lamp" } },
 
                 // Stool + plant by the partition
                 .{ .shape = .{ .cylinder = .{ .r = 0.17, .h = 0.42, .sides = 18 } }, .pos = .{ 0.85, 0.21, -4.12 }, .material = .cognac_leather },
@@ -400,17 +642,169 @@
                 .{ .shape = .{ .cylinder = .{ .r = 0.008, .h = 0.12, .sides = 8 } }, .pos = .{ 0.56, 0.55, -3.25 }, .material = .brass },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.55, 0.08, 2.00 }, .bevel = 0.004 } }, .pos = .{ 0.86, 0.04, -2.65 }, .material = .gunmetal },
 
-                // Sink: titanium rim, dark basin, mixer tap
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.012, 0.54 }, .bevel = 0.004 } }, .pos = .{ 0.90, 0.886, -3.25 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.014, 0.46 }, .bevel = 0.004 } }, .pos = .{ 0.90, 0.893, -3.25 }, .material = .gunmetal },
-                .{ .shape = .{ .cylinder = .{ .r = 0.022, .h = 0.06, .sides = 12 } }, .pos = .{ 1.12, 0.91, -3.25 }, .material = .titanium },
-                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.26, .sides = 10 } }, .pos = .{ 1.12, 1.07, -3.25 }, .material = .titanium },
-                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.20, .sides = 10 } }, .pos = .{ 1.02, 1.19, -3.25 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
-                .{ .shape = .{ .cylinder = .{ .r = 0.009, .h = 0.07, .sides = 8 } }, .pos = .{ 1.12, 0.96, -3.18 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                // ---- Fixed sink under a fold-down cover: basin, low faucet, overflow weir ----
+                // The basin never moves. Only the cover lifts, and the faucet is tucked underneath it.
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.480, 0.012, 0.580 }, .bevel = 0.004 } }, .pos = .{ 0.860, 0.881, -3.25 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.020, 0.093, 0.620 }, .bevel = 0.004 } }, .pos = .{ 0.610, 0.9335, -3.25 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.020, 0.093, 0.620 }, .bevel = 0.004 } }, .pos = .{ 1.110, 0.9335, -3.25 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.480, 0.093, 0.020 }, .bevel = 0.004 } }, .pos = .{ 0.860, 0.9335, -3.550 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.480, 0.093, 0.020 }, .bevel = 0.004 } }, .pos = .{ 0.860, 0.9335, -2.950 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.012, 0.660 }, .bevel = 0.003 } }, .pos = .{ 0.6075, 0.986, -3.25 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.035, 0.012, 0.660 }, .bevel = 0.003 } }, .pos = .{ 1.1125, 0.986, -3.25 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.520, 0.012, 0.035 }, .bevel = 0.003 } }, .pos = .{ 0.860, 0.986, -3.5625 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.520, 0.012, 0.035 }, .bevel = 0.003 } }, .pos = .{ 0.860, 0.986, -2.9375 }, .material = .brass },
+                // floor drain + stopper
+                .{ .shape = .{ .cylinder = .{ .r = 0.030, .h = 0.004, .sides = 18 } }, .pos = .{ 0.860, 0.889, -3.25 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.010, .sides = 10 } }, .pos = .{ 0.860, 0.896, -3.25 }, .material = .brass },
+                // Overflow weir on the back wall, just below the rim: the drain that caps the fill level
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.008, 0.022, 0.200 }, .bevel = 0.002 } }, .pos = .{ 1.099, 0.952, -3.25 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.010, 0.004, 0.200 }, .bevel = 0.001 } }, .pos = .{ 1.096, 0.947, -3.25 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.010, 0.004, 0.200 }, .bevel = 0.001 } }, .pos = .{ 1.096, 0.957, -3.25 }, .material = .brass },
+                // Backsplash status readout, beside the lid swing: COVERED / READY / LOW / HIGH / FULL
+                .{
+                    .name = "sink_status_panel",
+                    .pos = .{ 1.174, 1.36, -2.70 },
+                    .rot = .{ 0.0, -90.0, 0.0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.37, 0.17, 0.014 }, .bevel = 0.005 } }, .material = .gunmetal },
+                        .{
+                            .pos = .{ 0.0, 0.0, 0.010 },
+                            .screen = .{
+                                .size = .{ 0.30, 0.09 },
+                                .theme = .cyan,
+                                .mode = .label,
+                                .font_scale = 1.0,
+                                .title = "SINK • COVERED",
+                                .states = .{
+                                    .{ .when = "!cabin_sink_unfolded", .theme = .amber, .title = "SINK • COVERED" },
+                                    .{ .when = "cabin_sink_unfolded", .theme = .green, .title = "SINK • READY" },
+                                    .{ .when = "cabin_sink_draining", .theme = .amber, .title = "BASIN • DRAINING" },
+                                    .{ .when = "cabin_sink_water_on & !cabin_sink_flow_high", .theme = .cyan, .title = "WATER • LOW" },
+                                    .{ .when = "cabin_sink_water_on & cabin_sink_flow_high", .theme = .cyan, .title = "WATER • HIGH" },
+                                    .{ .when = "cabin_sink_water_on & cabin_sink_full", .theme = .amber, .title = "OVERFLOW • DRAIN" },
+                                },
+                            },
+                        },
+                        .{ .shape = .{ .sphere = .{ .r = 0.008, .rings = 6, .sectors = 8 } }, .pos = .{ -0.155, -0.065, 0.010 }, .material = .sink_led },
+                    },
+                },
 
-                // Tile backsplash + brass rail + upper cabinets with under-cabinet light
+                // Fixed water surface. The basin does not move: this surface climbs from the floor
+                // to the overflow weir as cabin_sink_level rises, then holds at the drain.
+                .{
+                    .name = "sink_water_surface",
+                    .shape = .{ .box = .{ .dim = .{ 0.440, 0.004, 0.540 } } },
+                    .pos = .{ 0.860, "cabin_sink_water_y", -3.25 },
+                    .scale = .{
+                        "max(smoothstep(0.0, 0.012, cabin_sink_level), 0.0004)",
+                        "max(0.85 + 0.15 * smoothstep(0.0, 1.0, cabin_sink_full), 0.0004)",
+                        "max(smoothstep(0.0, 0.012, cabin_sink_level), 0.0004)",
+                    },
+                    .material = .water_surface,
+                },
+                // Splash ring where the falling stream meets the current water surface
+                .{
+                    .name = "sink_splash",
+                    .shape = .{ .torus = .{ .major = 0.050, .minor = 0.004, .sides = 18, .tube_sides = 6 } },
+                    .pos = .{ 0.890, "cabin_sink_water_y + 0.003", -3.25 },
+                    .rot = .{ 90.0, 0.0, 0.0 },
+                    .scale = .{
+                        "max(smoothstep(0.0, 1.0, cabin_sink_water_on) * (0.78 + 0.42 * cabin_sink_flow_high) * (0.94 + 0.06 * sin(t * 7.0)), 0.0004)",
+                        "max(smoothstep(0.0, 1.0, cabin_sink_water_on) * (0.78 + 0.42 * cabin_sink_flow_high) * (0.94 + 0.06 * sin(t * 7.0)), 0.0004)",
+                        "max(smoothstep(0.0, 1.0, cabin_sink_water_on), 0.0004)",
+                    },
+                    .material = .water_surface,
+                },
+                // Thin return trickle inside the overflow weir when the basin is at the drain level
+                .{
+                    .name = "sink_overflow_trickle",
+                    .pos = .{ 1.094, 0.922, -3.25 },
+                    .scale = .{
+                        "max(cabin_sink_full, 0.0004)",
+                        "max(0.050 * cabin_sink_full, 0.0004)",
+                        "max(cabin_sink_full, 0.0004)",
+                    },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r = 0.0035, .h = 1.0, .sides = 8 } }, .material = .water_stream },
+                    },
+                },
+
+                // The cover is the only moving part: hinged at the back rim, it caps the basin and hides
+                // the low faucet underneath when closed. Lifting it swings the lid up and tips it slightly
+                // forward, clearing the backsplash rail and the upper cabinets while exposing the basin.
+                .{
+                    .name = "sink_cover",
+                    .pos = .{ 1.115, 1.020, -3.25 },
+                    .rot = .{ 0.0, 0.0, "-80.0 * smoothstep(0.0, 1.0, cabin_sink_unfolded)" },
+                    .children = .{
+                        // lid panel + wrap-around skirt
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.500, 0.018, 0.640 }, .bevel = 0.006 } }, .pos = .{ -0.250, 0.0, 0.0 }, .material = .titanium },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.020, 0.030, 0.640 }, .bevel = 0.004 } }, .pos = .{ -0.490, -0.022, 0.0 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.500, 0.030, 0.020 }, .bevel = 0.004 } }, .pos = .{ -0.250, -0.022, 0.310 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.500, 0.030, 0.020 }, .bevel = 0.004 } }, .pos = .{ -0.250, -0.022, -0.310 }, .material = .gunmetal },
+                        // brass grab bar + orange finger pull on the leading edge
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.020, 0.018, 0.190 }, .bevel = 0.004 } }, .pos = .{ -0.470, 0.026, 0.0 }, .material = .brass },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.012, 0.008, 0.120 }, .bevel = 0.002 } }, .pos = .{ -0.466, 0.038, 0.0 }, .material = .accent_orange },
+                        // hinge barrels
+                        .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.070, .sides = 10 } }, .pos = .{ 0.0, 0.0, 0.295 }, .rot = .{ 90.0, 0.0, 0.0 }, .material = .brass },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.070, .sides = 10 } }, .pos = .{ 0.0, 0.0, -0.295 }, .rot = .{ 90.0, 0.0, 0.0 }, .material = .brass },
+                    },
+                },
+
+                // Fixed outer sleeve & base collar at the back of the basin (x = 1.055 keeps clean clearance
+                // in front of the tilted-open cover). The telescoping faucet rises out of this sleeve when
+                // the cover opens, bringing the spout well above the basin rim.
+                .{
+                    .name = "sink_faucet_base",
+                    .pos = .{ 1.055, 0.887, -3.25 },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r = 0.026, .h = 0.018, .sides = 14 } }, .pos = .{ 0.0, 0.009, 0.0 }, .material = .titanium },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 0.072, .sides = 14 } }, .pos = .{ 0.0, 0.044, 0.0 }, .material = .gunmetal },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.018, .h = 0.010, .sides = 14 } }, .pos = .{ 0.0, 0.078, 0.0 }, .material = .brass },
+                    },
+                },
+                // Telescoping faucet assembly: stowed under the closed cover (rise = 0), rises +0.175m
+                // when the cover lifts so the spout sits comfortably above the basin rim.
+                .{
+                    .name = "sink_faucet",
+                    .pos = .{ 1.055, "0.889 + cabin_sink_faucet_rise", -3.25 },
+                    .children = .{
+                        // Inner riser tube (long enough to stay seated inside the outer sleeve at full extension)
+                        .{ .shape = .{ .cylinder = .{ .r = 0.011, .h = 0.195, .sides = 12 } }, .pos = .{ 0.0, -0.001, 0.0 }, .material = .titanium },
+                        .{ .shape = .{ .sphere = .{ .r = 0.013, .rings = 7, .sectors = 10 } }, .pos = .{ 0.0, 0.096, 0.0 }, .material = .titanium },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.0085, .h = 0.165, .sides = 12 } }, .pos = .{ -0.0825, 0.096, 0.0 }, .rot = .{ 0.0, 0.0, 90.0 }, .material = .titanium },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.022, .sides = 10 } }, .pos = .{ -0.165, 0.079, 0.0 }, .material = .brass },
+                        // Flow lever mounted on the upper riser collar: upright at LOW, tipped at HIGH
+                        .{
+                            .name = "sink_flow_lever",
+                            .pos = .{ 0.0, 0.040, 0.024 },
+                            .rot = .{ 0.0, 0.0, "-35.0 * smoothstep(0.0, 1.0, cabin_sink_flow_high)" },
+                            .children = .{
+                                .{ .shape = .{ .cylinder = .{ .r = 0.0055, .h = 0.044, .sides = 8 } }, .pos = .{ 0.0, 0.022, 0.0 }, .material = .brass },
+                                .{ .shape = .{ .sphere = .{ .r = 0.009, .rings = 6, .sectors = 8 } }, .pos = .{ 0.0, 0.044, 0.0 }, .material = .accent_orange },
+                            },
+                        },
+                    },
+                },
+
+                // Falling stream: drops from the raised faucet aerator to the rising water surface.
+                .{
+                    .name = "sink_water_stream",
+                    .pos = .{ 0.890, "cabin_sink_water_y + 0.5 * cabin_sink_stream_len", -3.25 },
+                    .scale = .{
+                        "max(smoothstep(0.0, 1.0, cabin_sink_water_on) * (0.55 + 0.45 * cabin_sink_flow_high), 0.0004)",
+                        "max(cabin_sink_stream_len * smoothstep(0.0, 1.0, cabin_sink_water_on), 0.0004)",
+                        "max(smoothstep(0.0, 1.0, cabin_sink_water_on) * (0.55 + 0.45 * cabin_sink_flow_high), 0.0004)",
+                    },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r_bottom = 0.014, .r_top = 0.009, .h = 1.0, .sides = 12 } }, .material = .water_stream },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.004, .h = 1.002, .sides = 8 } }, .material = .sink_led },
+                    },
+                },
+
+                // Tile backsplash + brass utensil rail (hotplate side, clear of sink status panel) + upper cabinets
                 .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.62, 2.00 } } }, .pos = .{ 1.19, 1.20, -2.65 }, .material = .tile_wall },
-                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 1.70, .sides = 8 } }, .pos = .{ 1.12, 1.42, -2.65 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.72, .sides = 8 } }, .pos = .{ 1.13, 1.38, -2.14 }, .rot = .{ 90, 0, 0 }, .material = .brass },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.62, 2.00 }, .bevel = 0.010 } }, .pos = .{ 1.04, 1.84, -2.65 }, .material = .hull_cream },
                 .{ .use = .cabinet_door, .pos = .{ 0.875, 1.84, -1.90 } },
                 .{ .use = .cabinet_door, .pos = .{ 0.875, 1.84, -2.40 } },
@@ -549,19 +943,20 @@
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.62, 0.50 }, .bevel = 0.006 } }, .pos = .{ -1.155, 1.58, -5.05 }, .material = .mirror },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.03, 0.46 }, .bevel = 0.005 } }, .pos = .{ -1.15, 1.97, -5.05 }, .material = .strip_cool },
 
-                // Walk-in shower: tray, drain, frosted screen, riser + head + mixer
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.82, 0.07, 0.88 }, .bevel = 0.012 } }, .pos = .{ 0.78, 0.035, -5.72 }, .material = .porcelain },
-                .{ .shape = .{ .cylinder = .{ .r = 0.045, .h = 0.012, .sides = 16 } }, .pos = .{ 0.80, 0.072, -5.72 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 1.93, 0.80 }, .bevel = 0.006 } }, .pos = .{ 0.36, 1.035, -5.74 }, .material = .frosted_glass },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.0, 0.045 }, .bevel = 0.008 } }, .pos = .{ 0.36, 1.00, -5.33 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.0, 0.045 }, .bevel = 0.008 } }, .pos = .{ 0.36, 1.00, -6.15 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.045, 0.86 }, .bevel = 0.008 } }, .pos = .{ 0.36, 2.0, -5.74 }, .material = .titanium },
-                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 1.05, .sides = 10 } }, .pos = .{ 1.15, 1.50, -5.72 }, .material = .titanium },
-                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.26, .sides = 10 } }, .pos = .{ 1.03, 2.03, -5.72 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
-                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.085, .r_top = 0.03, .h = 0.05, .sides = 18 } }, .pos = .{ 0.90, 2.00, -5.72 }, .rot = .{ 0, 0, 12 }, .material = .titanium },
-                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.05, .sides = 14 } }, .pos = .{ 1.16, 1.15, -5.72 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.02, 0.10 }, .bevel = 0.004 } }, .pos = .{ 1.13, 1.15, -5.72 }, .material = .accent_orange },
-                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.10, .sides = 8 } }, .pos = .{ 1.15, 0.80, -5.72 }, .material = .titanium },
+                // Walk-in shower: tray, drain, frosted screen (sized so the crew avatar fits through the
+                // 0.69 m walk-in gap and inside the 0.785 m stall without clipping), riser + head + mixer
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.88, 0.07, 0.90 }, .bevel = 0.012 } }, .pos = .{ 0.76, 0.035, -5.73 }, .material = .porcelain },
+                .{ .shape = .{ .cylinder = .{ .r = 0.045, .h = 0.012, .sides = 16 } }, .pos = .{ 0.78, 0.072, -5.75 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 1.93, 0.68 }, .bevel = 0.006 } }, .pos = .{ 0.32, 1.035, -5.80 }, .material = .frosted_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.0, 0.045 }, .bevel = 0.008 } }, .pos = .{ 0.32, 1.00, -5.45 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 2.0, 0.045 }, .bevel = 0.008 } }, .pos = .{ 0.32, 1.00, -6.15 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.045, 0.74 }, .bevel = 0.008 } }, .pos = .{ 0.32, 2.0, -5.80 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 1.05, .sides = 10 } }, .pos = .{ 1.15, 1.52, -5.76 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.26, .sides = 10 } }, .pos = .{ 1.03, 2.05, -5.76 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.085, .r_top = 0.03, .h = 0.05, .sides = 18 } }, .pos = .{ 0.90, 2.02, -5.76 }, .rot = .{ 0, 0, 12 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.05, .sides = 14 } }, .pos = .{ 1.16, 1.15, -5.76 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.05, 0.02, 0.10 }, .bevel = 0.004 } }, .pos = .{ 1.13, 1.15, -5.76 }, .material = .accent_orange },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.10, .sides = 8 } }, .pos = .{ 1.15, 0.80, -5.76 }, .material = .titanium },
 
                 // Towel rail + towel on the far wall, extractor-fan switch plate
                 .{ .shape = .{ .cylinder = .{ .r = 0.011, .h = 0.52, .sides = 10 } }, .pos = .{ 0.05, 1.22, -6.14 }, .rot = .{ 0, 0, 90 }, .material = .titanium },

@@ -52,6 +52,14 @@ pub const PatternKind = enum(u8) {
     checker = 7,
     hazard = 8,
     foliage = 9,
+    facade_bazaar = 10,
+    facade_hab = 11,
+    facade_guild = 12,
+    facade_industrial = 13,
+    facade_warehouse = 14,
+    facade_neon = 15,
+    city_plaza = 16,
+    facade_dome = 17,
 };
 
 pub const Material = struct {
@@ -64,6 +72,13 @@ pub const Material = struct {
     pattern_scale: f32 = 1.0,
     pattern_strength: f32 = 0.18,
     sheen: f32 = 0.0,
+    /// 0 = opaque, 1 = fully transmissive (glass / canopy). Uses fresnel + env refraction cue.
+    transmission: f32 = 0.0,
+    /// Index of refraction used for glass fresnel (air≈1, glass≈1.45–1.55).
+    ior: f32 = 1.45,
+    /// Extra glossy clearcoat layer (0..1) for lacquered / wet / polished surfaces.
+    clearcoat: f32 = 0.0,
+    clearcoat_roughness: f32 = 0.08,
 };
 
 pub const ScreenTheme = enum(u8) {
@@ -224,6 +239,19 @@ pub const VarDef = struct {
     val: ScalarVal,
 };
 
+/// A small runtime integrator: while `active_when` holds, `name` climbs by `rate` per second;
+/// otherwise it falls by `decay` per second. The value is clamped to `min..max`, which makes it
+/// useful for things like a filling basin where an overflow drain must cap the level.
+pub const SimVar = struct {
+    name: []const u8 = "",
+    active_when: []const u8 = "",
+    rate: f32 = 0.0,
+    decay: f32 = 0.0,
+    min: f32 = 0.0,
+    max: f32 = 1.0,
+    initial: f32 = 0.0,
+};
+
 pub const GlanceDef = struct {
     name: []const u8,
     yaw_deg: f32,
@@ -251,6 +279,9 @@ pub const ControlKind = enum(u8) {
 
 pub const ControlDef = struct {
     name: []const u8 = "door_control",
+    /// Which stitched scene this control belongs to. Empty = the host scene.
+    /// Only controls in the player's current scope are shown or triggered.
+    scope: []const u8 = "",
     kind: ControlKind = .portal,
     label: []const u8 = "Door",
     prompt: []const u8 = "Enter",
@@ -275,6 +306,9 @@ pub const ControlDef = struct {
     set_var: []const u8 = "",
     set_value: f32 = 1.0,
     toggle_var: []const u8 = "",
+    /// Session-only state: the var this control sets/toggles is runtime state (never saved; reset when the
+    /// scene changes) — e.g. a door that is closed/locked from inside.
+    runtime: bool = false,
     default_value: ?f32 = null,
     off_label: []const u8 = "",
     /// Label of a stateful toggle while it is ON (default: `<label> • ON`).
@@ -371,12 +405,54 @@ pub const AddonLink = struct {
     /// Already part of the declaring scene (e.g. the deck the lift is currently docked at):
     /// reported as ready without loading anything.
     resident: bool = false,
+    /// Optional state var; while it is >= 0.5 the link's `.approach` lane is closed (e.g. a closed door),
+    /// so the player can't walk through it. The linked scene's own floor stays walkable.
+    closed_var: []const u8 = "",
     /// Minimum duration of the load stage (e.g. the car travelling to you), seconds.
     min_load_sec: f32 = 2.4,
+    /// Load and stitch as soon as the link is registered (the skiff cockpit, like a car that is already here).
+    auto: bool = false,
     /// Extra walkable floor (declaring scene's frame) that opens up once the link is stitched,
     /// bridging the host's walkable area to the linked scene's own `camera.bounds`.
     has_approach: bool = false,
     approach: WalkRect = .{ .min_x = 0, .max_x = 0, .min_z = 0, .max_z = 0 },
+};
+
+pub const RemoteAnchor = enum(u8) {
+    /// Fixed mount at `.pos` / `.rot` in the declaring scene.
+    fixed = 0,
+    /// Orbit a point along the scene's planet sky direction (window distant LOD).
+    planet = 1,
+};
+
+/// Distant / LOD scene props auto-loaded into a host (no summon pad, no walkable floors).
+/// Used for Quincy's Trading Post far LOD outside DEEP-89 windows.
+pub const RemoteDef = struct {
+    name: []const u8,
+    label: []const u8 = "",
+    scene: []const u8 = "",
+    pos: m.Vec3 = m.Vec3.zero,
+    rot: m.Vec3 = m.Vec3.zero,
+    anchor: RemoteAnchor = .fixed,
+    /// Orbital period in in-game hours (planet-anchored remotes).
+    orbit_period_h: f32 = 10.7,
+    /// Sky-space radius scale relative to a unit planet direction vector.
+    orbit_radius_scale: f32 = 1.35,
+    /// Vertical offset in sky-space units.
+    orbit_elevation: f32 = 0.08,
+    /// Begin loading as soon as the host scene is entered.
+    auto: bool = true,
+    min_load_sec: f32 = 0.4,
+};
+
+/// City tile-grid host metadata (Quincy's Trading Post hub).
+pub const TileGridDef = struct {
+    /// Filename prefix, e.g. "quincy" → `quincy-0-0.dfs`.
+    prefix: []const u8 = "",
+    /// Edge length of one square tile in metres.
+    tile_size: f32 = 80.0,
+    /// Half-extent of authored tiles (loads only files that exist).
+    max_abs: i32 = 8,
 };
 
 pub const Scene = struct {
@@ -394,8 +470,13 @@ pub const Scene = struct {
     /// furniture be walkable without a single big box. Also used when this scene is stitched in as an add-on.
     walkable: []const WalkRect = &.{},
     addons: []const AddonLink = &.{},
+    remotes: []const RemoteDef = &.{},
+    /// When set, the hub streams `prefix-<x>-<y>.dfs` tiles in a 3×3 ring around the player.
+    tile_grid: ?TileGridDef = null,
     glances: []const GlanceDef = &.{},
     vars: []const VarDef = &.{},
+    /// Runtime-only integrated variables (fill/drain pumps). Never persisted.
+    sims: []const SimVar = &.{},
     environment: Environment = .{},
     materials: []const Material = &.{},
     lights: []const PointLight = &.{},

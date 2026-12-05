@@ -407,6 +407,7 @@ DfPipeline df_gpu_create_mesh_pipeline(
     int vs_ub_vec4_count,
     int fs_ub_vec4_count,
     int sample_count,
+    int transparent,
     char* err_buf,
     size_t err_cap
 ) {
@@ -463,6 +464,22 @@ DfPipeline df_gpu_create_mesh_pipeline(
         .readonly = true,
         .glsl_binding_n = 1,
     };
+    // view[2] = Programmatically generated architectural facade RGBA8 atlas (fragment shader)
+    sdesc.views[2].texture = (sg_shader_texture_view){
+        .stage = SG_SHADERSTAGE_FRAGMENT,
+        .image_type = SG_IMAGETYPE_2D,
+        .sample_type = SG_IMAGESAMPLETYPE_FLOAT,
+    };
+    sdesc.samplers[0] = (sg_shader_sampler){
+        .stage = SG_SHADERSTAGE_FRAGMENT,
+        .sampler_type = SG_SAMPLERTYPE_FILTERING,
+    };
+    sdesc.texture_sampler_pairs[0] = (sg_shader_texture_sampler_pair){
+        .stage = SG_SHADERSTAGE_FRAGMENT,
+        .view_slot = 2,
+        .sampler_slot = 0,
+        .glsl_name = "u_facade_atlas",
+    };
 
     begin_err_capture(err_buf, err_cap);
     sg_shader shd = sg_make_shader(&sdesc);
@@ -484,19 +501,30 @@ DfPipeline df_gpu_create_mesh_pipeline(
         },
         .primitive_type = SG_PRIMITIVETYPE_TRIANGLES,
         .index_type = SG_INDEXTYPE_UINT32,
-        .cull_mode = SG_CULLMODE_BACK,
+        .cull_mode = transparent ? SG_CULLMODE_NONE : SG_CULLMODE_BACK,
         .face_winding = SG_FACEWINDING_CCW,
         .color_count = 1,
         .colors = {
-            [0] = { .pixel_format = SG_PIXELFORMAT_RGBA16F },
+            [0] = {
+                .pixel_format = SG_PIXELFORMAT_RGBA16F,
+                .blend = {
+                    .enabled = transparent ? true : false,
+                    .src_factor_rgb = SG_BLENDFACTOR_ONE,
+                    .dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+                    .op_rgb = SG_BLENDOP_ADD,
+                    .src_factor_alpha = SG_BLENDFACTOR_ONE,
+                    .dst_factor_alpha = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+                    .op_alpha = SG_BLENDOP_ADD,
+                },
+            },
         },
         .depth = {
             .pixel_format = SG_PIXELFORMAT_DEPTH,
             .compare = SG_COMPAREFUNC_LESS_EQUAL,
-            .write_enabled = true,
+            .write_enabled = transparent ? false : true,
         },
         .sample_count = (sample_count > 1) ? sample_count : 1,
-        .label = "mesh-pipeline",
+        .label = transparent ? "mesh-plasma-pipeline" : "mesh-pipeline",
     };
 
     begin_err_capture(err_buf, err_cap);

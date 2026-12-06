@@ -1,0 +1,289 @@
+// =====================================================================================================
+// QTP EMERGENCY FUEL DELIVERY DRONE // Unit D-09 (`fuel_drone.dfs`)
+//
+// Autonomous quad-thruster deuterium tanker dispatched from Quincy's Trading Post whenever a pilot
+// orders emergency fuel via the AeriesOS Bank app anywhere on Quincy.
+//
+// FRAME  Origin (0, 0, 0) = drone fuselage center.
+//        Local +X = starboard (points straight toward the skiff's port fuel port when docked).
+//        Local +Y = up. Local -Z = forward sensor head.
+//        Starboard refueling boom pivots at (0.34, -0.17, 0.0), angled -26.565 deg around Z,
+//        extending 1.185 m to couple cleanly at drone-local (+1.40, -0.70, 0.0).
+// =====================================================================================================
+.{
+    .space = 1,
+    .name = "QTP Emergency Fuel Drone // D-09",
+    .description = "Quincy's Trading Post autonomous deuterium tanker drone with quad vectored thrusters, pressurized sight-glass fuel tank, and magnetic coupling umbilical.",
+    .time = .{ .duration = 12.0, .loop = true },
+
+    .camera = .{
+        .mode = .orbit,
+        .seat_eye = .{ -2.0, 1.4, -2.6 },
+        .target = .{ 0.4, -0.1, 0.0 },
+        .distance = 3.2,
+        .yaw = -38.0,
+        .pitch = -14.0,
+        .fov = 56.0,
+        .bounds = .{ -4.0, 4.0, -4.0, 4.0 },
+    },
+
+    .vars = .{
+        .drone_thruster = 0.75,
+        .drone_hose_ext = 0.0,
+        .drone_clamp_lock = 0.0,
+        .drone_flow = 0.0,
+        .drone_flow_phase = 0.0,
+        .drone_tank_level = 0.88,
+        .drone_done = 0.0,
+        .pulse = "0.5 + 0.5 * sin(t * tau / 1.4)",
+        .fast_pulse = "0.5 + 0.5 * sin(t * tau / 0.55)",
+        .hose_scale = "0.14 + 0.86 * clamp(drone_hose_ext, 0.0, 1.0)",
+        .p0 = "fract(drone_flow_phase)",
+        .p1 = "fract(drone_flow_phase + 0.20)",
+        .p2 = "fract(drone_flow_phase + 0.40)",
+        .p3 = "fract(drone_flow_phase + 0.60)",
+        .p4 = "fract(drone_flow_phase + 0.80)",
+        .ring_s0 = "clamp(drone_flow, 0.0, 1.0) * sin(p0 * pi)",
+        .ring_s1 = "clamp(drone_flow, 0.0, 1.0) * sin(p1 * pi)",
+        .ring_s2 = "clamp(drone_flow, 0.0, 1.0) * sin(p2 * pi)",
+        .ring_s3 = "clamp(drone_flow, 0.0, 1.0) * sin(p3 * pi)",
+        .ring_s4 = "clamp(drone_flow, 0.0, 1.0) * sin(p4 * pi)",
+    },
+
+    .materials = .{
+        .hull_amber = .{ .albedo = .{ 0.90, 0.54, 0.12 }, .roughness = 0.34, .metallic = 0.26, .pattern = .hull_panel, .pattern_scale = 2.4, .pattern_strength = 0.22 },
+        .hull_dark = .{ .albedo = .{ 0.14, 0.16, 0.19 }, .roughness = 0.40, .metallic = 0.68, .pattern = .hull_panel, .pattern_scale = 2.0, .pattern_strength = 0.24 },
+        .titanium = .{ .albedo = .{ 0.64, 0.68, 0.72 }, .roughness = 0.24, .metallic = 0.86, .clearcoat = 0.28 },
+        .copper = .{ .albedo = .{ 0.78, 0.48, 0.26 }, .roughness = 0.26, .metallic = 0.84 },
+        .hazard = .{ .albedo = .{ 0.92, 0.68, 0.14 }, .roughness = 0.42, .pattern = .hazard, .pattern_scale = 5.5, .pattern_strength = 0.52 },
+        .hose_braid = .{ .albedo = .{ 0.12, 0.14, 0.16 }, .roughness = 0.66, .metallic = 0.24, .pattern = .grid, .pattern_scale = 8.0, .pattern_strength = 0.35 },
+        .sight_glass = .{ .albedo = .{ 0.66, 0.88, 0.96 }, .roughness = 0.06, .transmission = 0.72, .ior = 1.46, .clearcoat = 0.30 },
+        .tank_fuel = .{ .albedo = .{ 0.18, 0.88, 1.0 }, .roughness = 0.16, .emission = "[0.28, 1.55, 2.15] * (0.72 + 0.28 * pulse)" },
+        .flow_core = .{ .albedo = .{ 0.24, 0.94, 1.0 }, .roughness = 0.12, .emission = "[0.38, 1.95, 2.70] * drone_flow + [0.05, 0.14, 0.18] * (1.0 - drone_flow)" },
+        .flow_pulse = .{ .albedo = .{ 0.45, 0.98, 1.0 }, .roughness = 0.10, .emission = "[0.85, 2.95, 3.80] * drone_flow" },
+        .clamp_led = .{ .albedo = .{ 0.30, 0.96, 0.56 }, .roughness = 0.18, .emission = "[0.25, 2.40, 1.15] * drone_clamp_lock + [1.85, 0.90, 0.14] * (1.0 - drone_clamp_lock) * (0.45 + 0.55 * fast_pulse)" },
+        .sensor_eye = .{ .albedo = .{ 0.22, 0.88, 1.0 }, .roughness = 0.14, .emission = "[0.35, 1.75, 2.30] * (0.7 + 0.3 * pulse)" },
+        .beacon_amber = .{ .albedo = .{ 1.0, 0.62, 0.14 }, .roughness = 0.18, .emission = "[2.6, 1.25, 0.18] * (0.25 + 0.75 * fast_pulse)" },
+        .strobe_port = .{ .albedo = .{ 1.0, 0.22, 0.16 }, .roughness = 0.20, .emission = .{ 1.9, 0.22, 0.14 } },
+        .strobe_stbd = .{ .albedo = .{ 0.22, 1.0, 0.48 }, .roughness = 0.20, .emission = .{ 0.22, 1.9, 0.48 } },
+        .plume_hover = .{ .albedo = .{ 0.42, 0.90, 1.0 }, .roughness = 0.10, .emission = "[0.55, 2.15, 3.10] * clamp(drone_thruster, 0.0, 1.6)" },
+    },
+
+    .lights = .{
+        .{ .name = "drone_worklight", .pos = .{ 0.55, -0.35, -0.25 }, .color = .{ 0.62, 0.92, 1.0 }, .intensity = 2.4, .radius = 4.2 },
+        .{ .name = "drone_flow_glow", .pos = .{ 0.95, -0.45, 0.0 }, .color = .{ 0.24, 0.92, 1.0 }, .intensity = "2.6 * drone_flow", .radius = 3.2 },
+    },
+
+    .nodes = .{
+        .{
+            .name = "drone_root",
+            .children = .{
+                // =========================================================================
+                // 1. CENTRAL ARMORED UTILITY CHASSIS & TELEMETRY CROWN
+                // =========================================================================
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.68, 0.30, 0.76 }, .bevel = 0.036 } }, .pos = .{ 0.0, 0.08, 0.0 }, .material = .hull_amber },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.56, 0.14, 0.82 }, .bevel = 0.024 } }, .pos = .{ 0.0, -0.06, 0.0 }, .material = .hull_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.72, 0.06, 0.24 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.10, 0.0 }, .material = .hazard },
+                // Upper avionics crown + blinking QTP rescue beacon + twin whip antennas
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.10, 0.48 }, .bevel = 0.022 } }, .pos = .{ 0.0, 0.26, 0.02 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r = 0.07, .h = 0.05, .sides = 14 } }, .pos = .{ 0.0, 0.33, 0.02 }, .material = .titanium },
+                .{ .shape = .{ .sphere = .{ .r = 0.052, .rings = 7, .sectors = 12 } }, .pos = .{ 0.0, 0.38, 0.02 }, .material = .beacon_amber },
+                .{ .shape = .{ .cylinder = .{ .r = 0.008, .h = 0.28, .sides = 6 } }, .pos = .{ -0.14, 0.42, 0.18 }, .rot = .{ -12, 0, 8 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.008, .h = 0.22, .sides = 6 } }, .pos = .{ 0.14, 0.39, 0.18 }, .rot = .{ -12, 0, -8 }, .material = .titanium },
+
+                // Forward LIDAR / Optical Alignment Head (-Z nose)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.36, 0.18, 0.18 }, .bevel = 0.024 } }, .pos = .{ 0.0, 0.08, -0.42 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r = 0.048, .h = 0.05, .sides = 14 } }, .pos = .{ -0.07, 0.08, -0.51 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .sphere = .{ .r = 0.036, .rings = 6, .sectors = 10 } }, .pos = .{ -0.07, 0.08, -0.53 }, .material = .sensor_eye },
+                .{ .shape = .{ .cylinder = .{ .r = 0.030, .h = 0.04, .sides = 12 } }, .pos = .{ 0.09, 0.08, -0.51 }, .rot = .{ 90, 0, 0 }, .material = .copper },
+                .{ .shape = .{ .sphere = .{ .r = 0.022, .rings = 6, .sectors = 8 } }, .pos = .{ 0.09, 0.08, -0.53 }, .material = .clamp_led },
+
+                // Live 3D Status Screen facing forward-port (-Z, readable in close-up coupling shot!)
+                .{
+                    .pos = .{ 0.0, 0.20, -0.39 },
+                    .rot = .{ 0, 180, 0 },
+                    .screen = .{
+                        .size = .{ 0.42, 0.11 },
+                        .theme = .amber,
+                        .mode = .label,
+                        .title = "APPROACHING",
+                        .states = .{
+                            .{ .when = "drone_hose_ext & !drone_clamp_lock & !drone_done", .theme = .amber, .title = "COUPLING LINE" },
+                            .{ .when = "drone_clamp_lock & !drone_flow & !drone_done", .theme = .green, .title = "PORT LOCKED" },
+                            .{ .when = "drone_flow & !drone_done", .theme = .cyan, .title = "PUMPING D2" },
+                            .{ .when = "drone_done", .theme = .green, .title = "FUEL DELIVERED" },
+                        },
+                    },
+                },
+                // Side QTP D-09 plaque facing +X (readable from cockpit window!)
+                .{
+                    .pos = .{ 0.35, 0.14, -0.04 },
+                    .rot = .{ 0, 90, 0 },
+                    .screen = .{
+                        .size = .{ 0.42, 0.10 },
+                        .theme = .cyan,
+                        .mode = .label,
+                        .title = "QTP D-09 FUEL",
+                        .states = .{
+                            .{ .when = "drone_flow & !drone_done", .theme = .cyan, .title = "FLOWING D2" },
+                            .{ .when = "drone_done", .theme = .green, .title = "TRANSFER DONE" },
+                        },
+                    },
+                },
+
+                // =========================================================================
+                // 2. PRESSURIZED DEUTERIUM TANK & LIVE SIGHT-GLASS LEVEL GAUGE
+                // =========================================================================
+                .{ .shape = .{ .cylinder = .{ .r = 0.17, .h = 0.56, .sides = 16 } }, .pos = .{ -0.04, -0.22, 0.04 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .sphere = .{ .r = 0.17, .rings = 8, .sectors = 14 } }, .pos = .{ -0.04, -0.22, -0.24 }, .material = .copper },
+                .{ .shape = .{ .sphere = .{ .r = 0.17, .rings = 8, .sectors = 14 } }, .pos = .{ -0.04, -0.22, 0.32 }, .material = .copper },
+                .{ .shape = .{ .torus = .{ .major = 0.178, .minor = 0.014, .sides = 16, .tube_sides = 6 } }, .pos = .{ -0.04, -0.22, -0.10 }, .material = .hull_dark },
+                .{ .shape = .{ .torus = .{ .major = 0.178, .minor = 0.014, .sides = 16, .tube_sides = 6 } }, .pos = .{ -0.04, -0.22, 0.18 }, .material = .hull_dark },
+                // External glowing sight-glass deuterium column (visibly drains as fuel transfers!)
+                .{ .shape = .{ .cylinder = .{ .r = 0.046, .h = 0.36, .sides = 12 } }, .pos = .{ 0.14, -0.21, -0.08 }, .rot = .{ 90, 0, 0 }, .material = .sight_glass },
+                .{
+                    .name = "tank_sight_column",
+                    .pos = .{ 0.14, -0.21, -0.08 },
+                    .rot = .{ 90, 0, 0 },
+                    .scale = .{ 1.0, "clamp(drone_tank_level, 0.18, 1.0)", 1.0 },
+                    .children = .{
+                        .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.32, .sides = 10 } }, .material = .tank_fuel },
+                    },
+                },
+                // Copper transfer manifold on starboard belly
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.14, 0.18 }, .bevel = 0.018 } }, .pos = .{ 0.28, -0.17, 0.0 }, .material = .copper },
+
+                // =========================================================================
+                // 3. QUAD VECTORED DUCTED HOVER THRUSTERS & PLASMA PLUMES
+                // =========================================================================
+                // Outrigger arms
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.06, 0.08 }, .bevel = 0.012 } }, .pos = .{ -0.34, 0.06, -0.30 }, .rot = .{ 0, 38, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.06, 0.08 }, .bevel = 0.012 } }, .pos = .{ 0.34, 0.06, -0.30 }, .rot = .{ 0, -38, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.06, 0.08 }, .bevel = 0.012 } }, .pos = .{ -0.34, 0.06, 0.30 }, .rot = .{ 0, -38, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.06, 0.08 }, .bevel = 0.012 } }, .pos = .{ 0.34, 0.06, 0.30 }, .rot = .{ 0, 38, 0 }, .material = .hull_dark },
+
+                // Front-Left Thruster Pod
+                .{ .shape = .{ .torus = .{ .major = 0.15, .minor = 0.032, .sides = 16, .tube_sides = 8 } }, .pos = .{ -0.52, 0.06, -0.44 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.10, .sides = 10 } }, .pos = .{ -0.52, 0.06, -0.44 }, .material = .hull_dark },
+                .{ .shape = .{ .sphere = .{ .r = 0.028, .rings = 5, .sectors = 8 } }, .pos = .{ -0.66, 0.08, -0.44 }, .material = .strobe_port },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.056, 0.16, 0.056 }, .rings = 6, .sectors = 10 } }, .pos = .{ -0.52, "-0.06 - 0.07 * drone_thruster", -0.44 }, .scale = .{ "clamp(drone_thruster, 0.0, 1.25)", "clamp(drone_thruster, 0.0, 1.35)", "clamp(drone_thruster, 0.0, 1.25)" }, .material = .plume_hover },
+
+                // Front-Right Thruster Pod
+                .{ .shape = .{ .torus = .{ .major = 0.15, .minor = 0.032, .sides = 16, .tube_sides = 8 } }, .pos = .{ 0.52, 0.06, -0.44 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.10, .sides = 10 } }, .pos = .{ 0.52, 0.06, -0.44 }, .material = .hull_dark },
+                .{ .shape = .{ .sphere = .{ .r = 0.028, .rings = 5, .sectors = 8 } }, .pos = .{ 0.66, 0.08, -0.44 }, .material = .strobe_stbd },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.056, 0.16, 0.056 }, .rings = 6, .sectors = 10 } }, .pos = .{ 0.52, "-0.06 - 0.07 * drone_thruster", -0.44 }, .scale = .{ "clamp(drone_thruster, 0.0, 1.25)", "clamp(drone_thruster, 0.0, 1.35)", "clamp(drone_thruster, 0.0, 1.25)" }, .material = .plume_hover },
+
+                // Aft-Left Thruster Pod
+                .{ .shape = .{ .torus = .{ .major = 0.15, .minor = 0.032, .sides = 16, .tube_sides = 8 } }, .pos = .{ -0.52, 0.06, 0.44 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.10, .sides = 10 } }, .pos = .{ -0.52, 0.06, 0.44 }, .material = .hull_dark },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.056, 0.16, 0.056 }, .rings = 6, .sectors = 10 } }, .pos = .{ -0.52, "-0.06 - 0.07 * drone_thruster", 0.44 }, .scale = .{ "clamp(drone_thruster, 0.0, 1.25)", "clamp(drone_thruster, 0.0, 1.35)", "clamp(drone_thruster, 0.0, 1.25)" }, .material = .plume_hover },
+
+                // Aft-Right Thruster Pod
+                .{ .shape = .{ .torus = .{ .major = 0.15, .minor = 0.032, .sides = 16, .tube_sides = 8 } }, .pos = .{ 0.52, 0.06, 0.44 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.10, .sides = 10 } }, .pos = .{ 0.52, 0.06, 0.44 }, .material = .hull_dark },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.056, 0.16, 0.056 }, .rings = 6, .sectors = 10 } }, .pos = .{ 0.52, "-0.06 - 0.07 * drone_thruster", 0.44 }, .scale = .{ "clamp(drone_thruster, 0.0, 1.25)", "clamp(drone_thruster, 0.0, 1.35)", "clamp(drone_thruster, 0.0, 1.25)" }, .material = .plume_hover },
+
+                // =========================================================================
+                // 4. ARTICULATED STARBOARD REFUELING BOOM, HOSE & DEUTERIUM FLOW PULSES
+                //    Pivots at (0.34, -0.17, 0.0), angled -26.565 deg around Z so local +X
+                //    reaches straight to the skiff's port fuel intake at (+1.40, -0.70, 0.0)!
+                // =========================================================================
+                .{
+                    .name = "refuel_boom",
+                    .pos = .{ 0.34, -0.17, 0.0 },
+                    .rot = .{ 0.0, 0.0, -26.565 },
+                    .children = .{
+                        // Fixed boom gimbal collar
+                        .{ .shape = .{ .cylinder = .{ .r = 0.062, .h = 0.14, .sides = 14 } }, .pos = .{ 0.04, 0.0, 0.0 }, .rot = .{ 0, 0, 90 }, .material = .hull_dark },
+                        .{ .shape = .{ .torus = .{ .major = 0.065, .minor = 0.012, .sides = 14, .tube_sides = 6 } }, .pos = .{ 0.11, 0.0, 0.0 }, .rot = .{ 0, 90, 0 }, .material = .copper },
+
+                        // Telescoping braided hose + inner glowing deuterium conduit (scales cleanly along +X from x=0!)
+                        .{
+                            .name = "hose_span",
+                            .scale = .{ "hose_scale", 1.0, 1.0 },
+                            .children = .{
+                                .{ .shape = .{ .cylinder = .{ .r = 0.026, .h = 1.12, .sides = 12 } }, .pos = .{ 0.58, 0.0, 0.0 }, .rot = .{ 0, 0, 90 }, .material = .hose_braid },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 1.08, .sides = 12 } }, .pos = .{ 0.58, 0.0, 0.0 }, .rot = .{ 0, 0, 90 }, .material = .flow_core },
+                                // Twin telescoping guide rails flanking the hose
+                                .{ .shape = .{ .cylinder = .{ .r = 0.009, .h = 1.12, .sides = 8 } }, .pos = .{ 0.58, 0.042, 0.0 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.009, .h = 1.12, .sides = 8 } }, .pos = .{ 0.58, -0.042, 0.0 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                            },
+                        },
+
+                        // 5 Animated Glowing Cyan Deuterium Flow Pulses racing down the hose into the skiff!
+                        .{
+                            .name = "flow_ring_0",
+                            .pos = .{ "0.14 + 0.98 * p0", 0.0, 0.0 },
+                            .scale = .{ "ring_s0", "ring_s0", "ring_s0" },
+                            .children = .{
+                                .{ .shape = .{ .torus = .{ .major = 0.046, .minor = 0.014, .sides = 14, .tube_sides = 6 } }, .rot = .{ 0, 90, 0 }, .material = .flow_pulse },
+                            },
+                        },
+                        .{
+                            .name = "flow_ring_1",
+                            .pos = .{ "0.14 + 0.98 * p1", 0.0, 0.0 },
+                            .scale = .{ "ring_s1", "ring_s1", "ring_s1" },
+                            .children = .{
+                                .{ .shape = .{ .torus = .{ .major = 0.046, .minor = 0.014, .sides = 14, .tube_sides = 6 } }, .rot = .{ 0, 90, 0 }, .material = .flow_pulse },
+                            },
+                        },
+                        .{
+                            .name = "flow_ring_2",
+                            .pos = .{ "0.14 + 0.98 * p2", 0.0, 0.0 },
+                            .scale = .{ "ring_s2", "ring_s2", "ring_s2" },
+                            .children = .{
+                                .{ .shape = .{ .torus = .{ .major = 0.046, .minor = 0.014, .sides = 14, .tube_sides = 6 } }, .rot = .{ 0, 90, 0 }, .material = .flow_pulse },
+                            },
+                        },
+                        .{
+                            .name = "flow_ring_3",
+                            .pos = .{ "0.14 + 0.98 * p3", 0.0, 0.0 },
+                            .scale = .{ "ring_s3", "ring_s3", "ring_s3" },
+                            .children = .{
+                                .{ .shape = .{ .torus = .{ .major = 0.046, .minor = 0.014, .sides = 14, .tube_sides = 6 } }, .rot = .{ 0, 90, 0 }, .material = .flow_pulse },
+                            },
+                        },
+                        .{
+                            .name = "flow_ring_4",
+                            .pos = .{ "0.14 + 0.98 * p4", 0.0, 0.0 },
+                            .scale = .{ "ring_s4", "ring_s4", "ring_s4" },
+                            .children = .{
+                                .{ .shape = .{ .torus = .{ .major = 0.046, .minor = 0.014, .sides = 14, .tube_sides = 6 } }, .rot = .{ 0, 90, 0 }, .material = .flow_pulse },
+                            },
+                        },
+
+                        // Magnetic Quick-Disconnect Nozzle Head + Articulated Clamp Jaws
+                        .{
+                            .name = "nozzle_head",
+                            .pos = .{ "0.16 + 1.00 * clamp(drone_hose_ext, 0.0, 1.0)", 0.0, 0.0 },
+                            .children = .{
+                                .{ .shape = .{ .cylinder = .{ .r = 0.048, .h = 0.11, .sides = 14 } }, .pos = .{ 0.0, 0.0, 0.0 }, .rot = .{ 0, 0, 90 }, .material = .titanium },
+                                .{ .shape = .{ .cylinder = .{ .r = 0.034, .h = 0.07, .sides = 12 } }, .pos = .{ 0.06, 0.0, 0.0 }, .rot = .{ 0, 0, 90 }, .material = .copper },
+                                // Status lock ring (pulses amber while extending, locks bright green when clamped!)
+                                .{ .shape = .{ .torus = .{ .major = 0.056, .minor = 0.011, .sides = 16, .tube_sides = 6 } }, .pos = .{ 0.02, 0.0, 0.0 }, .rot = .{ 0, 90, 0 }, .material = .clamp_led },
+                                // Top & bottom magnetic clamp jaws that snap shut on lock!
+                                .{
+                                    .name = "clamp_jaw_top",
+                                    .pos = .{ 0.02, "0.072 - 0.022 * drone_clamp_lock", 0.0 },
+                                    .rot = .{ 0.0, 0.0, "-18.0 + 18.0 * drone_clamp_lock" },
+                                    .children = .{
+                                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.11, 0.022, 0.036 }, .bevel = 0.004 } }, .pos = .{ 0.03, 0.0, 0.0 }, .material = .hazard },
+                                    },
+                                },
+                                .{
+                                    .name = "clamp_jaw_bot",
+                                    .pos = .{ 0.02, "-0.072 + 0.022 * drone_clamp_lock", 0.0 },
+                                    .rot = .{ 0.0, 0.0, "18.0 - 18.0 * drone_clamp_lock" },
+                                    .children = .{
+                                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.11, 0.022, 0.036 }, .bevel = 0.004 } }, .pos = .{ 0.03, 0.0, 0.0 }, .material = .hazard },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

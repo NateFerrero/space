@@ -11,6 +11,7 @@ pub const eink = @import("eink.zig");
 pub const vm_mod = @import("vm.zig");
 pub const aeries_os = @import("aeries_os.zig");
 pub const bank_ui_mod = @import("bank_ui.zig");
+pub const map_ui_mod = @import("map_ui.zig");
 const bank_mod = @import("../bank.zig");
 const state_mod = @import("../scene/state.zig");
 
@@ -38,6 +39,7 @@ pub const Tablet = struct {
     pointer_on_os: bool = false,
     hover_steady: f32 = 0.0,
     bank_ui: bank_ui_mod.BankUi = .{},
+    map_ui: map_ui_mod.MapUi = .{},
     prev_app: u8 = 0,
 
     pub fn create(gpa: Allocator) !*Tablet {
@@ -147,6 +149,20 @@ pub const Tablet = struct {
         }
         self.prev_app = app;
         return persist;
+    }
+
+    /// After the VM frame: host-paint Nav Map when that app is active.
+    pub fn syncMap(self: *Tablet, snap: *const map_ui_mod.MapSnapshot) void {
+        if (!self.loaded or !self.vm.powered) return;
+        const app = self.vm.ram[self.rom.syms.g_app];
+        if (app == @as(u8, @intCast(aeries_os.AppId.map))) {
+            if (!self.map_ui.active) {
+                self.map_ui.onEnter(snap);
+            }
+            self.map_ui.frame(&self.vm.display, &self.vm, snap);
+        } else if (self.map_ui.active) {
+            self.map_ui.onLeave();
+        }
     }
 
     pub fn rgbaFrame(self: *Tablet) ?[]const u8 {

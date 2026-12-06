@@ -1,0 +1,749 @@
+// =====================================================================================================
+// TNS VANGUARD // 112m Capital Dreadnaught-Class Destroyer & Panoramic Command Bridge
+//
+// FRAME  Origin (0, 0, 0) = ventral keel cradle reference point on the Spaceport conveyor sled.
+//        Local -Z = forward bow prow (extends to z = -96.0m; aft drive bells at z = +18.0m -> 114m overall,
+//        112m hull waterline).
+//        Local +-X = 38.0m beam across broadside armor sponsons; height = 30.0m keel-to-mast.
+//        Pilot 1st-person eye = (0.0, 14.8, -18.0) inside the elevated armored Command Bridge, looking
+//        forward (-Z) through panoramic bridge windows over superfiring twin railgun batteries and the
+//        stepped destroyer prow.
+//
+// CONTROLS  W/S pitch, A/D roll, E/Q main & retro fusion telegraphs, V toggles 1st-person Bridge /
+//           3rd-person Capital Chase Camera (zoomable 28m..195m).
+// =====================================================================================================
+.{
+    .space = 1,
+    .name = "Dreadnaught Destroyer // Command Bridge",
+    .description = "112-meter Dreadnaught-class orbital destroyer with panoramic multi-station Command Bridge, superfiring twin railgun batteries, VLS missile deck, grapple hardpoints, and quad fusion drive bells.",
+    .time = .{ .duration = 24.0, .loop = true },
+
+    .camera = .{
+        .mode = .seated,
+        .seat_eye = .{ 0.0, 14.8, -18.0 },
+        .target = .{ 0.0, 14.0, -36.0 },
+        .distance = 96.0,
+        .yaw = 0.0,
+        .pitch = -4.5,
+        .fov = 62.0,
+        .far = 6000.0,
+        .walk_speed = 0.0,
+        .bounds = .{ -1.2, 1.2, -18.6, -17.2 },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .pulse_fast = "0.5 + 0.5 * sin(t * tau * 2.2)",
+        .dreadnaught_boarded = 1.0,
+        .qtp_clearance = 1.0,
+        .sp_conv_active = 0.0,
+        .sp_player_on_conv = 0.0,
+        .sp_arm_held = 0.0,
+        .sp_arm_clamp = 0.0,
+        .sp_barricade = 0.0,
+        .sp_alert = 0.0,
+        .sp_return_active = 0.0,
+        .sp_assign_dock_0 = 0.0,
+        .sp_assign_dock_1 = 0.0,
+        .sp_assign_dock_2 = 0.0,
+        .sp_assign_dock_3 = 0.0,
+        .sp_assign_dock_4 = 0.0,
+        .sp_assign_dock_5 = 0.0,
+        .sp_assign_dock_6 = 0.0,
+        .sp_assign_dock_7 = 0.0,
+        .sp_wrong_bay_alert = 0.0,
+        .sp_nose_in_alert = 0.0,
+        .sp_backup_in_range = 0.0,
+        .sp_backup_aligned = 0.0,
+        .skiff_speed = 0.0,
+        .skiff_speed_norm = 0.0,
+        .skiff_throttle = 0.0,
+        .skiff_reverse = 0.0,
+        .skiff_main_jet = 0.0,
+        .skiff_retro_jet = 0.0,
+        .skiff_rcs_pitch_up = 0.0,
+        .skiff_rcs_pitch_dn = 0.0,
+        .skiff_rcs_roll_r = 0.0,
+        .skiff_rcs_roll_l = 0.0,
+        .skiff_third_person = 0.0,
+        .skiff_pitch_deg = 0.0,
+        .skiff_roll_deg = 0.0,
+        .skiff_yaw_deg = 0.0,
+        .skiff_beacon_x = 0.0,
+        .skiff_beacon_y = 0.0,
+        .fwd_thrust = "max(skiff_main_jet, clamp(skiff_throttle, 0.0, 1.0))",
+        .rev_thrust = "max(skiff_retro_jet, clamp(-skiff_throttle * 2.2, 0.0, 1.0))",
+        .rcs_any = "clamp(skiff_rcs_pitch_up + skiff_rcs_pitch_dn + skiff_rcs_roll_r + skiff_rcs_roll_l, 0.0, 1.0)",
+        .radar_spin = "t * 360.0 / 12.0",
+    },
+
+    .controls = .{
+        .{
+            .name = "disembark_dreadnaught",
+            .scope = .dreadnaught_bridge,
+            .label = "Bridge Gantry Hatch",
+            .set_var = .dread_hatch_ping,
+            .runtime = true,
+            .prompt = "Step onto Gantry",
+            .hint = "Warehouse berth only",
+            .instructions = "Disembark from the Dreadnaught Command Bridge onto the Spaceport boarding gantry when parked inside a warehouse cartridge berth.",
+            .pos = .{ -0.62, 14.12, -18.52 },
+            .normal = .{ 0.22, 0.38, 0.90 },
+            .max_distance = 2.6,
+        },
+        .{
+            .name = "engage_conveyor_launch",
+            .scope = .dreadnaught_bridge,
+            .label = "Conveyor Outbound",
+            .set_var = .sp_cmd_conv_out,
+            .runtime = true,
+            .prompt = "Roll to Edge Dock",
+            .hint = "Conveyor -> Rim Arms",
+            .instructions = "Engages the heavy tracked conveyor belt beneath the keel to carry this 112m Dreadnaught out to a clear Edge-of-City Robotic Launch Arm.",
+            .pos = .{ -0.20, 14.14, -18.66 },
+            .normal = .{ 0.0, 0.40, 0.92 },
+            .max_distance = 2.6,
+        },
+        .{
+            .name = "retract_conveyor_berth",
+            .scope = .dreadnaught_bridge,
+            .label = "Conveyor Inbound",
+            .set_var = .sp_cmd_conv_in,
+            .runtime = true,
+            .prompt = "Retract into Bay",
+            .hint = "Rim Arms -> Warehouse",
+            .instructions = "When caught and held by the Edge-of-City Robotic Arms, retracts the conveyor cradle back inside an available Megawarehouse cartridge berth.",
+            .pos = .{ 0.20, 14.14, -18.66 },
+            .normal = .{ 0.0, 0.40, 0.92 },
+            .max_distance = 2.6,
+        },
+        .{
+            .name = "hail_spaceport_clear",
+            .scope = .dreadnaught_bridge,
+            .label = "QTP-SPACEPORT Radio",
+            .set_var = .qtp_clearance,
+            .prompt = "Hail Spaceport / Reset",
+            .done_label = "Spaceport Link • ACTIVE",
+            .done_prompt = "Hail / Reset Lockdown",
+            .hint = "Clearance & Barricade reset",
+            .instructions = "Hails QTP-SPACEPORT for dome/dock clearance and resets any Crash-Defense Barricade lockdown once at safe stand-off.",
+            .pos = .{ 0.62, 14.12, -18.52 },
+            .normal = .{ -0.22, 0.38, 0.90 },
+            .max_distance = 2.6,
+        },
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.002, 0.004, 0.014 },
+        .sky_horizon = .{ 0.016, 0.040, 0.082 },
+        .sky_bottom = .{ 0.004, 0.006, 0.012 },
+        .planet_dir = .{ 0.10, -0.60, -0.79 },
+        .planet_color = .{ 0.86, 0.65, 0.42 },
+        .planet_radius = 0.34,
+        .star_density = 1.5,
+        .sun_dir = .{ -0.45, 0.62, -0.64 },
+        .sun_intensity = 1.02,
+        .ambient = 0.34,
+        .fog_density = 0.0002,
+    },
+
+    .lights = .{
+        .{ .name = "bridge_warm", .pos = .{ 0.0, 16.8, -17.8 }, .color = .{ 1.0, 0.86, 0.66 }, .intensity = 2.2, .radius = 9.5 },
+        .{ .name = "helm_glow", .pos = .{ 0.0, 14.6, -18.7 }, .color = .{ 0.32, 0.88, 1.0 }, .intensity = 1.5, .radius = 5.0 },
+        .{ .name = "foredeck_spot", .pos = .{ 0.0, 15.8, -26.0 }, .color = .{ 0.72, 0.86, 1.0 }, .intensity = 1.8, .radius = 48.0 },
+    },
+
+    .materials = .{
+        .armor_main = .{ .albedo = .{ 0.28, 0.31, 0.37 }, .roughness = 0.38, .metallic = 0.72, .pattern = .hull_panel, .pattern_scale = 0.22, .pattern_strength = 0.42 },
+        .armor_dark = .{ .albedo = .{ 0.11, 0.13, 0.16 }, .roughness = 0.42, .metallic = 0.78, .pattern = .hull_panel, .pattern_scale = 0.32, .pattern_strength = 0.36 },
+        .hull_slate = .{ .albedo = .{ 0.22, 0.26, 0.32 }, .roughness = 0.46, .metallic = 0.58, .pattern = .hull_panel, .pattern_scale = 0.45, .pattern_strength = 0.30 },
+        .armor_trim = .{ .albedo = .{ 0.54, 0.57, 0.63 }, .roughness = 0.26, .metallic = 0.84, .pattern = .brushed_metal, .pattern_scale = 0.8, .pattern_strength = 0.24 },
+        .brass = .{ .albedo = .{ 0.82, 0.62, 0.28 }, .roughness = 0.24, .metallic = 0.86 },
+        .copper = .{ .albedo = .{ 0.74, 0.44, 0.26 }, .roughness = 0.28, .metallic = 0.82 },
+        .radiator_copper = .{ .albedo = .{ 0.68, 0.38, 0.22 }, .roughness = 0.32, .metallic = 0.80, .pattern = .grid, .pattern_scale = 1.6, .pattern_strength = 0.45 },
+        .hazard = .{ .albedo = .{ 0.88, 0.62, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 0.9, .pattern_strength = 0.48 },
+        .pennant_red = .{ .albedo = .{ 0.74, 0.17, 0.14 }, .roughness = 0.40, .metallic = 0.28 },
+        .bridge_glass = .{ .albedo = .{ 0.68, 0.86, 0.95 }, .roughness = 0.04, .transmission = 0.72, .ior = 1.48, .clearcoat = 0.25, .clearcoat_roughness = 0.05 },
+
+        // Interior Command Bridge materials
+        .deck_grate = .{ .albedo = .{ 0.14, 0.15, 0.18 }, .roughness = 0.66, .metallic = 0.48, .pattern = .grid, .pattern_scale = 2.8, .pattern_strength = 0.34 },
+        .console_slate = .{ .albedo = .{ 0.10, 0.11, 0.14 }, .roughness = 0.44, .metallic = 0.45 },
+        .console_putty = .{ .albedo = .{ 0.42, 0.43, 0.45 }, .roughness = 0.48, .metallic = 0.22 },
+        .bezel_dark = .{ .albedo = .{ 0.05, 0.055, 0.065 }, .roughness = 0.26, .metallic = 0.55 },
+        .leather = .{ .albedo = .{ 0.36, 0.18, 0.11 }, .roughness = 0.66, .sheen = 0.28, .pattern = .fabric, .pattern_scale = 3.2, .pattern_strength = 0.22 },
+        .linen = .{ .albedo = .{ 0.80, 0.78, 0.72 }, .roughness = 0.88, .pattern = .fabric, .pattern_scale = 5.0, .pattern_strength = 0.10, .sheen = 0.30 },
+
+        // Emissives & Drive Plumes
+        .fusion_core = .{ .albedo = .{ 0.10, 0.20, 0.28 }, .roughness = 0.22, .metallic = 0.45, .emission = "[0.08, 0.28, 0.48] + [0.46, 1.85, 2.9] * fwd_thrust" },
+        .fusion_plume = .{ .albedo = .{ 0.55, 0.92, 1.0 }, .roughness = 0.08, .emission = "[0.7, 2.4, 3.6] * fwd_thrust", .transmission = 0.65, .ior = 1.1 },
+        .retro_glow = .{ .albedo = .{ 0.14, 0.09, 0.05 }, .roughness = 0.24, .metallic = 0.35, .emission = "[3.8, 1.55, 0.30] * rev_thrust" },
+        .retro_plume = .{ .albedo = .{ 1.0, 0.62, 0.22 }, .roughness = 0.08, .emission = "[4.2, 1.70, 0.32] * rev_thrust", .transmission = 0.60, .ior = 1.1 },
+        .rcs_glow = .{ .albedo = .{ 0.07, 0.10, 0.12 }, .roughness = 0.30, .metallic = 0.42, .emission = "[1.2, 2.2, 2.8] * rcs_any" },
+        .nav_port = .{ .albedo = .{ 1.0, 0.20, 0.16 }, .roughness = 0.2, .emission = .{ 2.4, 0.25, 0.18 } },
+        .nav_stbd = .{ .albedo = .{ 0.20, 1.0, 0.45 }, .roughness = 0.2, .emission = .{ 0.22, 2.4, 0.65 } },
+        .beacon_amber = .{ .albedo = .{ 1.0, 0.68, 0.20 }, .roughness = 0.2, .emission = "[2.5, 1.35, 0.25] * (0.4 + 0.6 * pulse)" },
+        .strip_cyan = .{ .albedo = .{ 0.35, 0.92, 1.0 }, .roughness = 0.18, .emission = .{ 0.45, 1.85, 2.4 } },
+        .strip_warm = .{ .albedo = .{ 1.0, 0.88, 0.68 }, .roughness = 0.20, .emission = .{ 2.0, 1.55, 0.95 } },
+        .status_led = .{ .albedo = .{ 0.2, 0.9, 0.5 }, .roughness = 0.2, .emission = "[2.6, 0.25, 0.18] * sp_alert + [0.25, 2.2, 0.85] * (1.0 - sp_alert)" },
+    },
+
+    .prefabs = .{
+        // Heavy Twin-Barrel Electromagnetic Railgun Battery with brass recoil recuperators & rangefinder hood
+        .railgun_turret = .{
+            .children = .{
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 3.5, .r_top = 2.9, .h = 1.4, .sides = 14 } }, .pos = .{ 0, 0.7, 0 }, .material = .armor_dark },
+                .{ .shape = .{ .torus = .{ .major = 3.2, .minor = 0.18, .sides = 14, .tube_sides = 6 } }, .pos = .{ 0, 0.25, 0 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.8, 1.75, 5.8 }, .bevel = 0.18 } }, .pos = .{ 0, 2.05, 0.4 }, .material = .armor_trim },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 4.4, 1.15, 2.6 } } }, .pos = .{ 0, 2.15, -3.4 }, .material = .armor_main },
+                // Port & Starboard Rangefinder Ears + Dorsal Optics Hood
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 6.2, 0.68, 1.2 }, .bevel = 0.08 } }, .pos = .{ 0, 2.35, 1.2 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.8, 0.55, 2.2 }, .bevel = 0.06 } }, .pos = .{ 0, 3.12, 0.8 }, .material = .brass },
+                // Twin Brass Recoil Sleeves + 10.5m Magnetic Accelerator Rails
+                .{ .shape = .{ .cylinder = .{ .r = 0.42, .h = 2.8, .sides = 10 } }, .pos = .{ -1.12, 2.20, -3.2 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.42, .h = 2.8, .sides = 10 } }, .pos = .{ 1.12, 2.20, -3.2 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 0.62, 10.4 }, .bevel = 0.06 } }, .pos = .{ -1.12, 2.20, -6.8 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 0.62, 10.4 }, .bevel = 0.06 } }, .pos = .{ 1.12, 2.20, -6.8 }, .material = .armor_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.16, 9.4 } } }, .pos = .{ -1.12, 2.56, -6.9 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.16, 9.4 } } }, .pos = .{ 1.12, 2.56, -6.9 }, .material = .strip_cyan },
+            },
+        },
+        // Flared Hollow Deuterium-Fusion Meganozzle Bell with deep chamber interior, radial stator vanes,
+        // central aerospike meganozzle, 16 inner pre-burner injectors & 32 canted perimeter micro-nozzles!
+        .fusion_bell = .{
+            .children = .{
+                // Forward Turbopump Neck & Exterior Cryo/Gimbal Rings
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 1.90, .r_top = 2.35, .h = 2.6, .sides = 16 } }, .pos = .{ 0, 0, -2.2 }, .rot = .{ 90, 0, 0 }, .material = .hull_slate },
+                // Hollow Outer Flared Drive Bell (cup_wall opens deep 6.8m recessed interior chamber!)
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 2.18, .r_top = 3.25, .h = 6.8, .sides = 24, .cup_wall = 0.30 } }, .pos = .{ 0, 0, 1.4 }, .rot = .{ 90, 0, 0 }, .material = .armor_dark },
+                .{ .shape = .{ .torus = .{ .major = 2.65, .minor = 0.20, .sides = 20, .tube_sides = 6 } }, .pos = .{ 0, 0, 0.6 }, .material = .copper },
+                .{ .shape = .{ .torus = .{ .major = 3.12, .minor = 0.22, .sides = 22, .tube_sides = 6 } }, .pos = .{ 0, 0, 3.55 }, .material = .brass },
+
+                // Recessed Inner Magnetic Containment Ribs & Cooling Liner Rings inside the Hollow Cavity
+                .{ .shape = .{ .torus = .{ .major = 2.04, .minor = 0.10, .sides = 18, .tube_sides = 6 } }, .pos = .{ 0, 0, -0.25 }, .material = .copper },
+                .{ .shape = .{ .torus = .{ .major = 2.30, .minor = 0.09, .sides = 20, .tube_sides = 6 } }, .pos = .{ 0, 0, 1.05 }, .material = .armor_trim },
+                .{ .shape = .{ .torus = .{ .major = 2.56, .minor = 0.10, .sides = 20, .tube_sides = 6 } }, .pos = .{ 0, 0, 2.35 }, .material = .copper },
+                .{ .shape = .{ .torus = .{ .major = 2.84, .minor = 0.11, .sides = 22, .tube_sides = 6 } }, .pos = .{ 0, 0, 3.65 }, .material = .brass },
+
+                // 8 Radial Magnetic-Flux Stator Vanes / Baffle Struts bridging outer bell wall to central meganozzle
+                .{
+                    .repeat = .{ .count = 8, .rot_step = .{ 0, 0, 45.0 } },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.20, 1.18, 2.40 }, .bevel = 0.04 } }, .pos = .{ 0.0, 1.94, 0.85 }, .material = .armor_trim },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.09, 1.05, 0.22 } } }, .pos = .{ 0.0, 1.94, 2.05 }, .material = .copper },
+                    },
+                },
+
+                // Central Primary Meganozzle Chamber, Aerospike Pintle Core & Glowing Plasma Throat
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.86, .r_top = 1.50, .h = 4.2, .sides = 18, .cup_wall = 0.15 } }, .pos = .{ 0, 0, 1.55 }, .rot = .{ 90, 0, 0 }, .material = .armor_trim },
+                .{ .shape = .{ .torus = .{ .major = 1.44, .minor = 0.08, .sides = 18, .tube_sides = 6 } }, .pos = .{ 0, 0, 3.62 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.60, .r_top = 0.09, .h = 3.5, .sides = 14 } }, .pos = .{ 0, 0, 1.85 }, .rot = .{ 90, 0, 0 }, .material = .copper },
+                .{ .shape = .{ .torus = .{ .major = 0.72, .minor = 0.11, .sides = 14, .tube_sides = 6 } }, .pos = .{ 0, 0, 0.45 }, .material = .fusion_core },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.66, .r_top = 1.12, .h = 1.2, .sides = 14 } }, .pos = .{ 0, 0, 0.15 }, .rot = .{ 90, 0, 0 }, .material = .fusion_core },
+
+                // Inner Ring of 16 Hollow Pre-Burner Micro-Injectors (angled -18 deg toward central meganozzle!)
+                .{ .shape = .{ .nozzle_ring = .{ .ring_r = 2.02, .count = 16, .r_bottom = 0.13, .r_top = 0.22, .h = 1.55, .cup_wall = 0.038, .cant_deg = -18.0, .sides = 8 } }, .pos = .{ 0, 0, 2.85 }, .rot = .{ 90, 0, 0 }, .material = .copper },
+                .{ .shape = .{ .nozzle_ring = .{ .ring_r = 2.09, .count = 16, .r_bottom = 0.09, .r_top = 0.12, .h = 0.52, .cup_wall = 0.0, .cant_deg = -18.0, .sides = 6 } }, .pos = .{ 0, 0, 2.52 }, .rot = .{ 90, 0, 0 }, .material = .fusion_core },
+
+                // Outer Ring of 32 Hollow Canted Micro-Nozzles around the Bell Lip (contributing to the central meganozzle!)
+                .{ .shape = .{ .nozzle_ring = .{ .ring_r = 2.82, .count = 32, .r_bottom = 0.11, .r_top = 0.195, .h = 1.32, .cup_wall = 0.032, .cant_deg = -15.0, .sides = 8 } }, .pos = .{ 0, 0, 4.35 }, .rot = .{ 90, 0, 0 }, .material = .armor_trim },
+                .{ .shape = .{ .nozzle_ring = .{ .ring_r = 2.88, .count = 32, .r_bottom = 0.078, .r_top = 0.105, .h = 0.45, .cup_wall = 0.0, .cant_deg = -15.0, .sides = 6 } }, .pos = .{ 0, 0, 4.02 }, .rot = .{ 90, 0, 0 }, .material = .fusion_core },
+
+                // Converging Perimeter Micro-Plumes (anchored dead-on at r=2.82m micro-nozzle lips, converging inward to r=1.68m into main meganozzle!)
+                .{ .shape = .{ .nozzle_ring = .{ .ring_r = 2.25, .count = 32, .r_bottom = 0.14, .r_top = 0.03, .h = 5.0, .cup_wall = 0.0, .cant_deg = -13.2, .sides = 6 } }, .pos = .{ 0, 0, "4.95 + 2.4 * fwd_thrust" }, .scale = .{ "smoothstep(0.01, 0.08, fwd_thrust)", "fwd_thrust", "smoothstep(0.01, 0.08, fwd_thrust)" }, .rot = .{ 90, 0, 0 }, .material = .fusion_plume },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 2.35, .r_top = 0.38, .h = 19.0, .sides = 14 } }, .pos = .{ 0, 0, "5.2 + 8.8 * fwd_thrust" }, .scale = .{ "fwd_thrust", "fwd_thrust", "fwd_thrust" }, .rot = .{ 90, 0, 0 }, .material = .fusion_plume },
+            },
+        },
+        // Armored VLS Missile Cell Pair along foredeck/midships spine
+        .vls_cell_pair = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.1, 0.32, 2.1 }, .bevel = 0.05 } }, .pos = .{ -5.4, 0.0, 0.0 }, .material = .armor_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.65, 0.36, 1.65 } } }, .pos = .{ -5.4, 0.04, 0.0 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.1, 0.32, 2.1 }, .bevel = 0.05 } }, .pos = .{ 5.4, 0.0, 0.0 }, .material = .armor_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.65, 0.36, 1.65 } } }, .pos = .{ 5.4, 0.04, 0.0 }, .material = .armor_dark },
+            },
+        },
+        // Interior Bridge Structural Rib Arch
+        .bridge_rib = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 3.95, 0.26 }, .bevel = 0.03 } }, .pos = .{ -4.38, 15.20, 0.0 }, .material = .armor_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 3.95, 0.26 }, .bevel = 0.03 } }, .pos = .{ 4.38, 15.20, 0.0 }, .material = .armor_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 8.95, 0.24, 0.28 }, .bevel = 0.03 } }, .pos = .{ 0.0, 17.22, 0.0 }, .material = .armor_trim },
+            },
+        },
+        // Swivel Naval Bridge Officer Chair
+        .officer_chair = .{
+            .children = .{
+                .{ .shape = .{ .cylinder = .{ .r = 0.26, .h = 0.06, .sides = 12 } }, .pos = .{ 0.0, 0.03, 0.0 }, .material = .armor_dark },
+                .{ .shape = .{ .cylinder = .{ .r = 0.09, .h = 0.48, .sides = 10 } }, .pos = .{ 0.0, 0.27, 0.0 }, .material = .armor_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 0.12, 0.56 }, .bevel = 0.03 } }, .pos = .{ 0.0, 0.54, 0.0 }, .material = .leather },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.54, 0.74, 0.12 }, .bevel = 0.03 } }, .pos = .{ 0.0, 0.94, 0.24 }, .material = .leather },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.06, 0.44 }, .bevel = 0.02 } }, .pos = .{ -0.31, 0.72, 0.02 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.06, 0.44 }, .bevel = 0.02 } }, .pos = .{ 0.31, 0.72, 0.02 }, .material = .brass },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =================================================================================
+        // 1. 112m CAPITAL DREADNAUGHT EXTERIOR HULL (keel y = 0 .. mast y = 30m)
+        // =================================================================================
+        .{
+            .name = "dreadnaught_hull",
+            .children = .{
+                // This 112m hull acquires its physical conveyor cartridge cradle
+                // only during a transfer; parked / flight scenes have no phantom sled.
+                .{
+                    .name = "active_cartridge_cradle",
+                    .scale = .{ "sp_player_on_conv", "sp_player_on_conv", "sp_player_on_conv" },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 24.0, 1.8, 74.0 }, .bevel = 0.18 } }, .pos = .{ 0.0, -0.8, -22.0 }, .material = .hazard },
+                        .{ .shape = .{ .box = .{ .dim = .{ 18.0, 0.45, 70.0 } } }, .pos = .{ 0.0, -1.92, -22.0 }, .material = .armor_dark },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.55, 0.25, 68.0 } } }, .pos = .{ -10.0, 0.12, -22.0 }, .material = .brass },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.55, 0.25, 68.0 } } }, .pos = .{ 10.0, 0.12, -22.0 }, .material = .brass },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.42, .h = 70.0, .sides = 10 } }, .pos = .{ -9.0, -1.7, -22.0 }, .rot = .{ 90, 0, 0 }, .material = .armor_trim },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.42, .h = 70.0, .sides = 10 } }, .pos = .{ 9.0, -1.7, -22.0 }, .rot = .{ 90, 0, 0 }, .material = .armor_trim },
+                    },
+                },
+                // Ventral Heavy Armored Keel Spine & Docking Rail Shoe (y = 0.0 .. 3.4m)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 11.6, 2.8, 92.0 }, .bevel = 0.32 } }, .pos = .{ 0.0, 1.4, -30.0 }, .material = .armor_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 12.4, 0.45, 76.0 } } }, .pos = .{ 0.0, 0.25, -24.0 }, .material = .brass },
+
+                // Layered Main Armored Hull Casemate (two-tone naval plating, z = +15 .. -72)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 18.6, 6.2, 86.0 }, .bevel = 0.42 } }, .pos = .{ 0.0, 5.4, -28.0 }, .material = .armor_main },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 16.2, 3.6, 78.0 }, .bevel = 0.32 } }, .pos = .{ 0.0, 9.2, -26.0 }, .material = .hull_slate },
+
+                // Sculpted Knife-Edge Destroyer Prow & Stepped Bow Glacis (z = -68 .. -94)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 12.6, 6.2, 26.0 }, .bevel = 0.35 } }, .pos = .{ 0.0, 5.4, -78.0 }, .material = .armor_main },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 8.2, 4.8, 12.0 }, .bevel = 0.28 } }, .pos = .{ 0.0, 5.6, -90.0 }, .material = .hull_slate },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 11.8, 3.6, 24.0 } } }, .pos = .{ 0.0, 9.6, -75.0 }, .material = .armor_trim },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 7.6, 2.4, 14.0 } } }, .pos = .{ 0.0, 8.8, -89.0 }, .material = .armor_main },
+
+                // Forward Calibration Sensor Lance & Fleet Pennant Markings (clearly visible from Bridge!)
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.52, .r_top = 0.14, .h = 13.5, .sides = 10 } }, .pos = .{ 0.0, 6.6, -98.5 }, .rot = .{ 90, 0, 0 }, .material = .armor_trim },
+                .{ .shape = .{ .torus = .{ .major = 0.62, .minor = 0.10, .sides = 10, .tube_sides = 6 } }, .pos = .{ 0.0, 6.6, -94.5 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 12.8, 0.55, 3.6 } } }, .pos = .{ 0.0, 8.85, -69.0 }, .material = .pennant_red },
+                .{ .shape = .{ .box = .{ .dim = .{ 12.8, 0.38, 1.6 } } }, .pos = .{ 0.0, 8.88, -65.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.1, 0.25, 44.0 } } }, .pos = .{ 0.0, 11.12, -48.0 }, .material = .armor_trim },
+
+                // Foredeck Armored Weather Deck, VLS Cells & SUPERFIRING Twin Heavy Railgun Batteries!
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 14.4, 1.6, 48.0 }, .bevel = 0.22 } }, .pos = .{ 0.0, 9.7, -46.0 }, .material = .armor_dark },
+                // Turret A (Forward Low Position at z = -60m, y = 10.4m)
+                .{ .prefab = .railgun_turret, .pos = .{ 0.0, 10.4, -60.0 } },
+                // Turret B Armored Superfiring Barbette + Turret B (Elevated at z = -40m, y = 11.55m -> superfires over A while keeping Bridge sightline clear!)
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 4.2, .r_top = 3.8, .h = 1.4, .sides = 14 } }, .pos = .{ 0.0, 11.0, -40.0 }, .material = .hull_slate },
+                .{ .prefab = .railgun_turret, .pos = .{ 0.0, 11.55, -40.0 } },
+                // Recessed VLS Missile Launch Cells flanking the foredeck spine
+                .{ .prefab = .vls_cell_pair, .pos = .{ 0.0, 10.55, -30.0 }, .repeat = .{ .count = 4, .step = .{ 0.0, 0.0, -6.5 } } },
+
+                // Port & Starboard Sculpted Broadside Sponsons, Copper Radiator Louvres & Grapple Hardpoints (beam = 38.0m)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 10.2, 6.4, 64.0 }, .bevel = 0.38 } }, .pos = .{ -13.9, 5.2, -22.0 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 10.2, 6.4, 64.0 }, .bevel = 0.38 } }, .pos = .{ 13.9, 5.2, -22.0 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 7.8, 2.2, 54.0 }, .bevel = 0.24 } }, .pos = .{ -13.2, 9.0, -21.0 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 7.8, 2.2, 54.0 }, .bevel = 0.24 } }, .pos = .{ 13.2, 9.0, -21.0 }, .material = .hull_slate },
+                // Midships Thermal Radiator Banks
+                .{ .shape = .{ .box = .{ .dim = .{ 1.4, 2.6, 36.0 } } }, .pos = .{ -9.4, 8.8, -18.0 }, .material = .radiator_copper },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.4, 2.6, 36.0 } } }, .pos = .{ 9.4, 8.8, -18.0 }, .material = .radiator_copper },
+
+                // Engineered Magnetic Grapple Hardpoints (z = -18.0 & z = -40.0, matching Spaceport Robotic Arm Jaws!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.3, 5.6, 5.8 }, .bevel = 0.12 } }, .pos = .{ -19.0, 5.4, -18.0 }, .material = .hazard },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.3, 5.6, 5.8 }, .bevel = 0.12 } }, .pos = .{ 19.0, 5.4, -18.0 }, .material = .hazard },
+                .{ .shape = .{ .torus = .{ .major = 1.45, .minor = 0.18, .sides = 12, .tube_sides = 6 } }, .pos = .{ -19.55, 5.4, -18.0 }, .rot = .{ 0, 90, 0 }, .material = .brass },
+                .{ .shape = .{ .torus = .{ .major = 1.45, .minor = 0.18, .sides = 12, .tube_sides = 6 } }, .pos = .{ 19.55, 5.4, -18.0 }, .rot = .{ 0, 90, 0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.3, 5.6, 5.8 }, .bevel = 0.12 } }, .pos = .{ -19.0, 5.4, -40.0 }, .material = .hazard },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.3, 5.6, 5.8 }, .bevel = 0.12 } }, .pos = .{ 19.0, 5.4, -40.0 }, .material = .hazard },
+
+                // Forward Braking Retro-Thruster Cones & Plumes on Sponson Brows
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 1.55, .r_top = 1.15, .h = 1.6, .sides = 12 } }, .pos = .{ -14.0, 5.2, -54.2 }, .rot = .{ 90, 0, 0 }, .material = .armor_trim },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 1.55, .r_top = 1.15, .h = 1.6, .sides = 12 } }, .pos = .{ 14.0, 5.2, -54.2 }, .rot = .{ 90, 0, 0 }, .material = .armor_trim },
+                .{ .shape = .{ .sphere = .{ .r = 1.05, .rings = 6, .sectors = 10 } }, .pos = .{ -14.0, 5.2, -54.6 }, .material = .retro_glow },
+                .{ .shape = .{ .sphere = .{ .r = 1.05, .rings = 6, .sectors = 10 } }, .pos = .{ 14.0, 5.2, -54.6 }, .material = .retro_glow },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 1.45, .r_top = 0.28, .h = 12.0, .sides = 10 } }, .pos = .{ -14.0, 5.2, "-56.0 - 5.2 * rev_thrust" }, .scale = .{ "rev_thrust", "rev_thrust", "rev_thrust" }, .rot = .{ 90, 0, 0 }, .material = .retro_plume },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 1.45, .r_top = 0.28, .h = 12.0, .sides = 10 } }, .pos = .{ 14.0, 5.2, "-56.0 - 5.2 * rev_thrust" }, .scale = .{ "rev_thrust", "rev_thrust", "rev_thrust" }, .rot = .{ 90, 0, 0 }, .material = .retro_plume },
+
+                // Dorsal Bow Retro-Thruster Pods (visible through Bridge windows when reversing with Q!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.1, 1.5, 4.2 }, .bevel = 0.14 } }, .pos = .{ -9.2, 11.4, -35.0 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.1, 1.5, 4.2 }, .bevel = 0.14 } }, .pos = .{ 9.2, 11.4, -35.0 }, .material = .armor_dark },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.92, .r_top = 0.72, .h = 1.2, .sides = 10 } }, .pos = .{ -9.2, 11.4, -37.2 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.92, .r_top = 0.72, .h = 1.2, .sides = 10 } }, .pos = .{ 9.2, 11.4, -37.2 }, .rot = .{ 90, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .sphere = .{ .r = 0.72, .rings = 6, .sectors = 8 } }, .pos = .{ -9.2, 11.4, -37.6 }, .material = .retro_glow },
+                .{ .shape = .{ .sphere = .{ .r = 0.72, .rings = 6, .sectors = 8 } }, .pos = .{ 9.2, 11.4, -37.6 }, .material = .retro_glow },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.95, .r_top = 0.20, .h = 9.5, .sides = 10 } }, .pos = .{ -9.2, 11.4, "-38.8 - 4.0 * rev_thrust" }, .scale = .{ "rev_thrust", "rev_thrust", "rev_thrust" }, .rot = .{ 90, 0, 0 }, .material = .retro_plume },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.95, .r_top = 0.20, .h = 9.5, .sides = 10 } }, .pos = .{ 9.2, 11.4, "-38.8 - 4.0 * rev_thrust" }, .scale = .{ "rev_thrust", "rev_thrust", "rev_thrust" }, .rot = .{ 90, 0, 0 }, .material = .retro_plume },
+
+                // Aft Stern Thrust-Reverser Deflector Pods (clearly framed in lower-left & lower-right of Backup Camera!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.6, 2.0, 4.6 }, .bevel = 0.16 } }, .pos = .{ -9.2, 13.6, 15.8 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.6, 2.0, 4.6 }, .bevel = 0.16 } }, .pos = .{ 9.2, 13.6, 15.8 }, .material = .armor_dark },
+                .{ .shape = .{ .torus = .{ .major = 1.15, .minor = 0.18, .sides = 12, .tube_sides = 6 } }, .pos = .{ -10.2, 13.6, 16.4 }, .rot = .{ 0, 52, 0 }, .material = .brass },
+                .{ .shape = .{ .torus = .{ .major = 1.15, .minor = 0.18, .sides = 12, .tube_sides = 6 } }, .pos = .{ 10.2, 13.6, 16.4 }, .rot = .{ 0, -52, 0 }, .material = .brass },
+                .{ .shape = .{ .sphere = .{ .r = 1.05, .rings = 6, .sectors = 10 } }, .pos = .{ -10.4, 13.6, 16.6 }, .material = .retro_glow },
+                .{ .shape = .{ .sphere = .{ .r = 1.05, .rings = 6, .sectors = 10 } }, .pos = .{ 10.4, 13.6, 16.6 }, .material = .retro_glow },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 1.20, .r_top = 0.24, .h = 9.2, .sides = 10 } }, .pos = .{ "-11.4 - 3.6 * rev_thrust", 13.6, "16.6 - 1.6 * rev_thrust" }, .scale = .{ "rev_thrust", "rev_thrust", "rev_thrust" }, .rot = .{ 90, 62, 0 }, .material = .retro_plume },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 1.20, .r_top = 0.24, .h = 9.2, .sides = 10 } }, .pos = .{ "11.4 + 3.6 * rev_thrust", 13.6, "16.6 - 1.6 * rev_thrust" }, .scale = .{ "rev_thrust", "rev_thrust", "rev_thrust" }, .rot = .{ 90, -62, 0 }, .material = .retro_plume },
+                // Aft Stern Optical Backup Camera Pod (mounted beneath camera lens at z = +5.2m)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.6, 0.8, 1.6 }, .bevel = 0.10 } }, .pos = .{ 0.0, 16.4, 5.2 }, .material = .armor_trim },
+                .{ .shape = .{ .sphere = .{ .r = 0.36, .rings = 6, .sectors = 8 } }, .pos = .{ 0.0, 16.4, 6.0 }, .material = .strip_cyan },
+
+                // Navigation Wingtip Strobes & RCS Vernier Pods
+                .{ .shape = .{ .sphere = .{ .r = 0.68, .rings = 6, .sectors = 8 } }, .pos = .{ -19.2, 8.8, -51.0 }, .material = .nav_port },
+                .{ .shape = .{ .sphere = .{ .r = 0.68, .rings = 6, .sectors = 8 } }, .pos = .{ 19.2, 8.8, -51.0 }, .material = .nav_stbd },
+                .{ .shape = .{ .sphere = .{ .r = 0.55, .rings = 6, .sectors = 8 } }, .pos = .{ -18.8, 9.2, 6.0 }, .material = .rcs_glow },
+                .{ .shape = .{ .sphere = .{ .r = 0.55, .rings = 6, .sectors = 8 } }, .pos = .{ 18.8, 9.2, 6.0 }, .material = .rcs_glow },
+
+                // Tiered Naval Citadel Superstructure & Bridge Wing Walkways (z = -23 .. +10)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 14.2, 4.2, 30.0 }, .bevel = 0.28 } }, .pos = .{ 0.0, 11.4, -8.0 }, .material = .armor_main },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 11.8, 1.4, 14.0 }, .bevel = 0.18 } }, .pos = .{ 0.0, 13.0, -16.0 }, .material = .armor_trim },
+                // Exterior Port & Starboard Bridge Airlock Collar Rings (at z = -18.0 where Spaceport Jetbridges dock!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.45, 2.55, 2.15 }, .bevel = 0.08 } }, .pos = .{ -4.78, 14.45, -18.0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.45, 2.55, 2.15 }, .bevel = 0.08 } }, .pos = .{ 4.78, 14.45, -18.0 }, .material = .brass },
+
+                // Aft Reactor Cowling, Twin Radomes & Dorsal Sensor Mast (reaches y = 29.6m)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 23.0, 11.4, 21.0 }, .bevel = 0.38 } }, .pos = .{ 0.0, 7.2, 6.2 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 16.4, 3.2, 16.0 }, .bevel = 0.24 } }, .pos = .{ 0.0, 14.2, 3.0 }, .material = .hull_slate },
+                .{ .shape = .{ .sphere = .{ .r = 1.65, .rings = 8, .sectors = 12 } }, .pos = .{ -4.6, 16.8, -6.5 }, .material = .linen },
+                .{ .shape = .{ .sphere = .{ .r = 1.65, .rings = 8, .sectors = 12 } }, .pos = .{ 4.6, 16.8, -6.5 }, .material = .linen },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.6, 4.8, 4.4 }, .bevel = 0.16 } }, .pos = .{ 0.0, 19.6, -13.5 }, .material = .armor_main },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.85, .r_top = 0.28, .h = 8.4, .sides = 10 } }, .pos = .{ 0.0, 25.0, -13.5 }, .material = .armor_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 9.2, 0.42, 0.22 } } }, .pos = .{ 0.0, 22.8, -13.5 }, .material = .armor_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 8.6, 0.85, 0.45 } } }, .pos = .{ 0.0, 27.2, -13.5 }, .rot = .{ 0, "radar_spin", 0 }, .material = .copper },
+                .{ .shape = .{ .sphere = .{ .r = 0.68, .rings = 6, .sectors = 8 } }, .pos = .{ 0.0, 29.4, -13.5 }, .material = .beacon_amber },
+
+                // Quad Aft Deuterium-Fusion Drive Bells at z = +16.8 (cleanly separated vertically & laterally!)
+                .{ .prefab = .fusion_bell, .pos = .{ -7.4, 9.6, 16.8 } },
+                .{ .prefab = .fusion_bell, .pos = .{ 7.4, 9.6, 16.8 } },
+                .{ .prefab = .fusion_bell, .pos = .{ -7.4, 2.7, 16.8 } },
+                .{ .prefab = .fusion_bell, .pos = .{ 7.4, 2.7, 16.8 } },
+            },
+        },
+
+        // =================================================================================
+        // 2. PANORAMIC ARMORED COMMAND BRIDGE INTERIOR (pilot eye at 0.0, 14.8, -18.0)
+        // =================================================================================
+        .{
+            .name = "command_bridge_cabin",
+            .children = .{
+                // Bridge Deck Floor (y = 13.22 -> 1.58m below eye), Raised Conning Dais & Vaulted Armored Canopy
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 9.4, 0.36, 7.8 }, .bevel = 0.06 } }, .pos = .{ 0.0, 13.04, -18.0 }, .material = .deck_grate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.4, 0.08, 2.8 }, .bevel = 0.03 } }, .pos = .{ 0.0, 13.25, -18.1 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 9.8, 0.48, 8.2 }, .bevel = 0.12 } }, .pos = .{ 0.0, 17.58, -18.0 }, .material = .armor_dark },
+                // Armored Brow Visor projecting ahead of windshield
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 9.8, 0.36, 1.6 }, .bevel = 0.08 } }, .pos = .{ 0.0, 17.32, -21.9 }, .rot = .{ 10, 0, 0 }, .material = .armor_main },
+
+                // Structural Rib Arches inside Bridge
+                .{ .prefab = .bridge_rib, .pos = .{ 0.0, 0.0, -15.8 } },
+                .{ .prefab = .bridge_rib, .pos = .{ 0.0, 0.0, -19.8 } },
+
+                // Aft Pressure Bulkhead + Central Turbolift Door + Port/Starboard Jetbridge Airlock Hatches
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 9.4, 4.2, 0.42 }, .bevel = 0.06 } }, .pos = .{ 0.0, 15.25, -14.2 }, .material = .armor_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.55, 2.35, 0.16 }, .bevel = 0.04 } }, .pos = .{ 0.0, 14.42, -14.42 }, .material = .armor_trim },
+                .{ .shape = .{ .torus = .{ .major = 0.22, .minor = 0.035, .sides = 12, .tube_sides = 6 } }, .pos = .{ 0.0, 14.48, -14.52 }, .material = .brass },
+                // Side Kneewalls + Framed Gantry Boarding Airlock Doors at z = -18.0
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 1.32, 7.6 }, .bevel = 0.04 } }, .pos = .{ -4.55, 13.84, -18.0 }, .material = .armor_main },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 1.32, 7.6 }, .bevel = 0.04 } }, .pos = .{ 4.55, 13.84, -18.0 }, .material = .armor_main },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 2.28, 1.52 }, .bevel = 0.04 } }, .pos = .{ -4.46, 14.38, -18.0 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 2.28, 1.52 }, .bevel = 0.04 } }, .pos = .{ 4.46, 14.38, -18.0 }, .material = .hull_slate },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.08, 1.35 } } }, .pos = .{ -4.34, 15.60, -18.0 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.08, 1.35 } } }, .pos = .{ 4.34, 15.60, -18.0 }, .material = .strip_cyan },
+
+                // Angled Structural Window Mullions & Low Forward Glare Sill (wide-open sightline to both railgun turrets!)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 3.25, 0.22 } } }, .pos = .{ -2.55, 15.55, -21.55 }, .rot = .{ -12, 0, 0 }, .material = .armor_trim },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 3.25, 0.22 } } }, .pos = .{ 2.55, 15.55, -21.55 }, .rot = .{ -12, 0, 0 }, .material = .armor_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 9.4, 0.68, 0.42 }, .bevel = 0.04 } }, .pos = .{ 0.0, 13.46, -21.65 }, .material = .armor_dark },
+                // Panoramic Bridge Glazing (transmission = 0.72 -> crisp non-plasma glass pass)
+                .{ .shape = .{ .box = .{ .dim = .{ 9.1, 3.32, 0.05 } } }, .pos = .{ 0.0, 15.44, -21.60 }, .rot = .{ -10, 0, 0 }, .material = .bridge_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.05, 2.65, 2.4 } } }, .pos = .{ -4.55, 15.65, -20.2 }, .material = .bridge_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.05, 2.65, 2.4 } } }, .pos = .{ 4.55, 15.65, -20.2 }, .material = .bridge_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.05, 2.65, 2.2 } } }, .pos = .{ -4.55, 15.65, -15.6 }, .material = .bridge_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.05, 2.65, 2.2 } } }, .pos = .{ 4.55, 15.65, -15.6 }, .material = .bridge_glass },
+
+                // Overhead Bridge Lighting Strips, Conduit Pipes & Alert Status Bar
+                .{ .shape = .{ .box = .{ .dim = .{ 5.8, 0.06, 0.18 } } }, .pos = .{ 0.0, 17.26, -17.8 }, .material = .strip_warm },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.4, 0.08, 0.14 } } }, .pos = .{ 0.0, 17.22, -20.9 }, .material = .status_led },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 7.4, .sides = 8 } }, .pos = .{ -3.95, 17.05, -18.0 }, .rot = .{ 90, 0, 0 }, .material = .copper },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 7.4, .sides = 8 } }, .pos = .{ 3.95, 17.05, -18.0 }, .rot = .{ 90, 0, 0 }, .material = .copper },
+
+                // Captain / Helm Command Chair (at z = -17.75) + Port & Starboard Officer Stations!
+                .{ .prefab = .officer_chair, .pos = .{ 0.0, 13.28, -17.72 } },
+                .{ .prefab = .officer_chair, .pos = .{ -2.55, 13.22, -18.35 }, .rot = .{ 0, 18, 0 } },
+                .{ .prefab = .officer_chair, .pos = .{ 2.55, 13.22, -18.35 }, .rot = .{ 0, -18, 0 } },
+
+                // Port Navigation & Cartridge Telemetry Wing Console
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.55, 0.76, 0.68 }, .bevel = 0.04 } }, .pos = .{ -2.75, 13.60, -19.25 }, .rot = .{ 0, 20, 0 }, .material = .console_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.58, 0.10, 0.72 }, .bevel = 0.02 } }, .pos = .{ -2.75, 14.00, -19.24 }, .rot = .{ 16, 20, 0 }, .material = .console_putty },
+                .{
+                    .pos = .{ -2.72, 14.24, -19.38 },
+                    .rot = .{ -20, 20, 0 },
+                    .screen = .{
+                        .size = .{ 0.68, 0.34 },
+                        .theme = .cyan,
+                        .mode = .terminal,
+                        .title = "ASTROGATION // TAU-9",
+                        .lines = .{
+                            "BEARING : QUINCY FREEPORT",
+                            "SHIELD  : TWIN DOME CLEAR",
+                            "CARTRIDGE: 16-BERTH RACK",
+                        },
+                    },
+                },
+
+                // Starboard Tactical & Railgun Fire-Control Wing Console
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.55, 0.76, 0.68 }, .bevel = 0.04 } }, .pos = .{ 2.75, 13.60, -19.25 }, .rot = .{ 0, -20, 0 }, .material = .console_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.58, 0.10, 0.72 }, .bevel = 0.02 } }, .pos = .{ 2.75, 14.00, -19.24 }, .rot = .{ 16, -20, 0 }, .material = .console_putty },
+                .{
+                    .pos = .{ 2.72, 14.24, -19.38 },
+                    .rot = .{ -20, -20, 0 },
+                    .screen = .{
+                        .size = .{ 0.68, 0.34 },
+                        .theme = .amber,
+                        .mode = .terminal,
+                        .title = "ORDNANCE // BATTERIES A-B",
+                        .lines = .{
+                            "TURRET A : TWIN RAIL SAFE",
+                            "TURRET B : SUPERFIRE SAFE",
+                            "VLS DECK : 16 CELLS SEALED",
+                        },
+                    },
+                },
+
+                // Central Sculpted Helm & Spaceport Telemetry Binnacle (z = -18.78)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.28, 0.76, 0.76 }, .bevel = 0.04 } }, .pos = .{ 0.0, 13.62, -18.78 }, .material = .console_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.34, 0.11, 0.80 }, .bevel = 0.025 } }, .pos = .{ 0.0, 14.04, -18.76 }, .rot = .{ 18, 0, 0 }, .material = .bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.56, 0.035, 0.14 }, .bevel = 0.008 } }, .pos = .{ 0.0, 14.05, -18.44 }, .rot = .{ 18, 0, 0 }, .material = .console_putty },
+                // Tactile Keycap Row along front lip of helm desk
+                .{
+                    .shape = .{ .bevel_box = .{ .dim = .{ 0.026, 0.016, 0.026 }, .bevel = 0.003 } },
+                    .pos = .{ -0.34, 14.075, -18.43 },
+                    .rot = .{ 18, 0, 0 },
+                    .repeat = .{ .count = 18, .step = .{ 0.04, 0.0, 0.0 } },
+                    .material = .linen,
+                },
+
+                // Twin Brass Engine Telegraph Levers (pivot forward/aft with skiff_throttle!)
+                .{
+                    .pos = .{ -0.92, 14.12, -18.62 },
+                    .rot = .{ "-38.0 * skiff_throttle", 0, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.05, 0.16 }, .bevel = 0.01 } }, .material = .brass },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 0.22, .sides = 8 } }, .pos = .{ 0, 0.10, 0 }, .material = .brass },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.045, 0.045 }, .bevel = 0.01 } }, .pos = .{ 0, 0.21, 0 }, .material = .copper },
+                    },
+                },
+                .{
+                    .pos = .{ 0.92, 14.12, -18.62 },
+                    .rot = .{ "-38.0 * skiff_throttle", 0, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.05, 0.16 }, .bevel = 0.01 } }, .material = .brass },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 0.22, .sides = 8 } }, .pos = .{ 0, 0.10, 0 }, .material = .brass },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.045, 0.045 }, .bevel = 0.01 } }, .pos = .{ 0, 0.21, 0 }, .material = .copper },
+                    },
+                },
+
+                // 4 Illuminated Tactile Bridge Control Bezels & Keycaps (matching .controls anchors)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.05, 0.12 }, .bevel = 0.01 } }, .pos = .{ -0.62, 14.10, -18.54 }, .rot = .{ 18, 0, 0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.05, 0.12 }, .bevel = 0.01 } }, .pos = .{ -0.20, 14.12, -18.68 }, .rot = .{ 18, 0, 0 }, .material = .strip_cyan },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.05, 0.12 }, .bevel = 0.01 } }, .pos = .{ 0.20, 14.12, -18.68 }, .rot = .{ 18, 0, 0 }, .material = .strip_warm },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.05, 0.12 }, .bevel = 0.01 } }, .pos = .{ 0.62, 14.10, -18.54 }, .rot = .{ 18, 0, 0 }, .material = .status_led },
+
+                // Molded Monitor Bezel Hoods around the 3 Primary Helm CRTs
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.32, 0.06 }, .bevel = 0.012 } }, .pos = .{ -0.52, 14.25, -18.95 }, .rot = .{ -22, 14, 0 }, .material = .bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 0.32, 0.06 }, .bevel = 0.012 } }, .pos = .{ 0.0, 14.26, -18.99 }, .rot = .{ -22, 0, 0 }, .material = .bezel_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.32, 0.06 }, .bevel = 0.012 } }, .pos = .{ 0.52, 14.25, -18.95 }, .rot = .{ -22, -14, 0 }, .material = .bezel_dark },
+
+                // Left Helm CRT: Dreadnaught Status & Spaceport Clamp/Barricade Readout
+                .{
+                    .pos = .{ -0.52, 14.25, -18.91 },
+                    .rot = .{ -22, 14, 0 },
+                    .screen = .{
+                        .size = .{ 0.46, 0.28 },
+                        .theme = .cyan,
+                        .mode = .terminal,
+                        .title = "TNS VANGUARD // HELM",
+                        .lines = .{
+                            "CLASS  : 112M DREADNAUGHT",
+                            "DRIVES : QUAD FUSION READY",
+                            "V KEY  : CAPITAL CHASE CAM",
+                            "B KEY  : REAR BACKUP CAM",
+                        },
+                        .states = .{
+                            .{
+                                .when = "sp_alert",
+                                .theme = .amber,
+                                .title = "ALERT // BARRICADE ACTIVE",
+                                .lines = .{
+                                    "CRASH THREAT DETECTED!",
+                                    "BLAST DOORS : SEALED",
+                                    "REPULSORS   : DEFLECTING",
+                                    "STAND OFF OR HAIL RESET",
+                                },
+                            },
+                            .{
+                                .when = "sp_player_on_conv",
+                                .theme = .green,
+                                .title = "CARTRIDGE SLED // MOVING",
+                                .lines = .{
+                                    "SLED TRACK  : ENGAGED",
+                                    "FUSION LOCK : SAFE INHIB",
+                                    "ROUTING TO CLEAR ARM...",
+                                    "HOLD FOR ROBOTIC CLAMP",
+                                },
+                            },
+                            .{
+                                .when = "sp_arm_held",
+                                .theme = .green,
+                                .title = "RIM ARMS // HULL CLAMPED",
+                                .lines = .{
+                                    "GRAPPLE ARMS: LOCKED 100%",
+                                    "CLEAR OVER TAU-9 VOID",
+                                    "PRESS [E] AUTO-RELEASE!",
+                                    "OR RETRACT INTO BAY",
+                                },
+                            },
+                        },
+                    },
+                },
+
+                // Center Radar Scope
+                .{
+                    .pos = .{ 0.0, 14.26, -18.95 },
+                    .rot = .{ -22, 0, 0 },
+                    .screen = .{
+                        .size = .{ 0.34, 0.28 },
+                        .theme = .green,
+                        .mode = .radar,
+                        .title = "SPACEPORT RADAR",
+                        .lines = .{ "DOCKS 01-08", "RIM TRACK" },
+                    },
+                },
+
+                // Right Telemetry CRT: Live Assigned Quincy Return Bay & Docking Guidance
+                .{
+                    .pos = .{ 0.52, 14.25, -18.91 },
+                    .rot = .{ -22, -14, 0 },
+                    .screen = .{
+                        .size = .{ 0.46, 0.28 },
+                        .theme = .amber,
+                        .mode = .terminal,
+                        .title = "QTP DOCK // BAY LINK",
+                        .lines = .{
+                            "REACTOR : 4.8 GW NOMINAL",
+                            "DOCKING : STERN-FIRST [Q]",
+                            "BACKUP  : PRESS [B] CAM",
+                            "CATCH   : <= 14 M/S ARMS",
+                        },
+                        .states = .{
+                            .{
+                                .when = "sp_wrong_bay_alert",
+                                .theme = .amber,
+                                .title = "REJECTED // WRONG BAY!",
+                                .lines = .{
+                                    "HANGAR REPULSOR ENGAGED",
+                                    "BAY CLOSED TO YOUR HULL",
+                                    "FOLLOW GREEN BAY BEACON",
+                                    "ENTER ASSIGNED BAY ONLY",
+                                },
+                            },
+                            .{
+                                .when = "sp_nose_in_alert",
+                                .theme = .amber,
+                                .title = "REJECTED // NOSE-IN!",
+                                .lines = .{
+                                    "CANNOT 180 ON CONVEYOR",
+                                    "POINT BOW EAST (+X) OUT",
+                                    "BACK IN STERN-FIRST [Q]",
+                                    "USE REAR CAM [B] GUIDES",
+                                },
+                            },
+                            .{
+                                .when = "sp_assign_dock_0",
+                                .theme = .green,
+                                .title = "RETURN // BAY 01 (L1-A)",
+                                .lines = .{
+                                    "TARGET : LOWER L1 LANE A",
+                                    "VECTOR : BOW EAST (+X)",
+                                    "BACK IN: HOLD [Q] RETRO",
+                                    "GUIDES : REAR CAM [B]",
+                                },
+                            },
+                            .{
+                                .when = "sp_assign_dock_1",
+                                .theme = .green,
+                                .title = "RETURN // BAY 02 (L1-B)",
+                                .lines = .{
+                                    "TARGET : LOWER L1 LANE B",
+                                    "VECTOR : BOW EAST (+X)",
+                                    "BACK IN: HOLD [Q] RETRO",
+                                    "GUIDES : REAR CAM [B]",
+                                },
+                            },
+                            .{
+                                .when = "sp_assign_dock_2",
+                                .theme = .green,
+                                .title = "RETURN // BAY 03 (L1-C)",
+                                .lines = .{
+                                    "TARGET : LOWER L1 LANE C",
+                                    "VECTOR : BOW EAST (+X)",
+                                    "BACK IN: HOLD [Q] RETRO",
+                                    "GUIDES : REAR CAM [B]",
+                                },
+                            },
+                            .{
+                                .when = "sp_assign_dock_3",
+                                .theme = .green,
+                                .title = "RETURN // BAY 04 (L1-D)",
+                                .lines = .{
+                                    "TARGET : LOWER L1 LANE D",
+                                    "VECTOR : BOW EAST (+X)",
+                                    "BACK IN: HOLD [Q] RETRO",
+                                    "GUIDES : REAR CAM [B]",
+                                },
+                            },
+                            .{
+                                .when = "sp_assign_dock_4",
+                                .theme = .cyan,
+                                .title = "RETURN // BAY 05 (U2-A)",
+                                .lines = .{
+                                    "TARGET : UPPER U2 LANE A",
+                                    "VECTOR : BOW EAST (+X)",
+                                    "BACK IN: HOLD [Q] RETRO",
+                                    "GUIDES : REAR CAM [B]",
+                                },
+                            },
+                            .{
+                                .when = "sp_assign_dock_5",
+                                .theme = .cyan,
+                                .title = "RETURN // BAY 06 (U2-B)",
+                                .lines = .{
+                                    "TARGET : UPPER U2 LANE B",
+                                    "VECTOR : BOW EAST (+X)",
+                                    "BACK IN: HOLD [Q] RETRO",
+                                    "GUIDES : REAR CAM [B]",
+                                },
+                            },
+                            .{
+                                .when = "sp_assign_dock_6",
+                                .theme = .cyan,
+                                .title = "RETURN // BAY 07 (U2-C)",
+                                .lines = .{
+                                    "TARGET : UPPER U2 LANE C",
+                                    "VECTOR : BOW EAST (+X)",
+                                    "BACK IN: HOLD [Q] RETRO",
+                                    "GUIDES : REAR CAM [B]",
+                                },
+                            },
+                            .{
+                                .when = "sp_assign_dock_7",
+                                .theme = .cyan,
+                                .title = "RETURN // BAY 08 (U2-D)",
+                                .lines = .{
+                                    "TARGET : UPPER U2 LANE D",
+                                    "VECTOR : BOW EAST (+X)",
+                                    "BACK IN: HOLD [Q] RETRO",
+                                    "GUIDES : REAR CAM [B]",
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

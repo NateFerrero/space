@@ -39,14 +39,15 @@
         .walk_speed = 1.7,
         .bounds = .{ -0.15, 0.50, -4.65, -0.40 },
     },
+    .mirror = .{ .pos = .{ -1.14, 1.58, -5.05 }, .normal = .{ 1.0, 0.0, 0.0 } },
 
     // Furniture-shaped walkable floor, unioned with `.camera.bounds`
     .walkable = .{
         .{ -0.60, 0.55, -1.50, -0.40 }, // entry
         .{ -0.15, 1.00, -4.60, -3.40 }, // past the kitchen, by the stool
-        .{ -0.40, 0.16, -5.95, -4.60 }, // bathroom (toilet & vanity side, clear of glass screen)
-        .{ 0.12, 0.84, -5.26, -4.92 }, // walk-in shower entry gap (in front of glass screen)
-        .{ 0.64, 0.84, -5.86, -4.96 }, // inside the shower stall (under the showerhead)
+        .{ -0.95, 0.22, -5.95, -4.45 }, // toilet/vanity side and a continuous doorway landing
+        .{ 0.12, 0.96, -5.48, -4.80 }, // walk-in shower entry gap
+        .{ 0.32, 1.20, -6.18, -5.28 }, // full shower tray; body radius keeps the pilot inside the stall
     },
 
     .glances = .{
@@ -259,6 +260,60 @@
             .normal = .{ 0.0, 0.0, 1.0 },
             .max_distance = 3.4,
         },
+        .{
+            .name = "cabin_toilet_sit",
+            .kind = .action,
+            .label = "Toilet",
+            .toggle_var = .cabin_toilet_sitting,
+            .runtime = true,
+            .default_value = 0.0,
+            .prompt = "Stand Up",
+            .off_prompt = "Sit on Toilet",
+            .on_label = "Seated",
+            .off_label = "Available",
+            .hint = "Rest pose",
+            .toast_on = "Seated on toilet",
+            .toast_off = "Standing up",
+            .instructions = "Sit down on the toilet, or use this control again to stand.",
+            .pos = .{ -0.48, 0.82, -5.42 },
+            .max_distance = 1.8,
+        },
+        .{
+            .name = "cabin_bed_sit",
+            .kind = .action,
+            .label = "Bed",
+            .toggle_var = .cabin_bed_sitting,
+            .runtime = true,
+            .default_value = 0.0,
+            .prompt = "Stand Up",
+            .off_prompt = "Sit on Bed",
+            .on_label = "Seated",
+            .off_label = "Available",
+            .hint = "Rest pose",
+            .toast_on = "Sitting on the bed",
+            .toast_off = "Standing up",
+            .instructions = "Sit on the bed edge, or use this control again to stand.",
+            .pos = .{ -0.22, 0.82, -3.12 },
+            .max_distance = 1.8,
+        },
+        .{
+            .name = "cabin_bed_lie",
+            .kind = .action,
+            .label = "Bed",
+            .toggle_var = .cabin_bed_lying,
+            .runtime = true,
+            .default_value = 0.0,
+            .prompt = "Stand Up",
+            .off_prompt = "Lie Down",
+            .on_label = "Lying Down",
+            .off_label = "Available",
+            .hint = "Rest pose",
+            .toast_on = "Lying down on the bed",
+            .toast_off = "Standing up",
+            .instructions = "Lie back on the bed, or use this control again to stand.",
+            .pos = .{ -0.22, 0.82, -2.72 },
+            .max_distance = 1.8,
+        },
     },
 
     .vars = .{
@@ -288,6 +343,9 @@
         .cabin_bedside_lamp = 1.0,
         .cabin_bedside_lamp_pull = 0.0,
         .cabin_bath_door_open = 1.0,
+        .cabin_toilet_sitting = 0.0,
+        .cabin_bed_sitting = 0.0,
+        .cabin_bed_lying = 0.0,
     },
 
     // Runtime fill/drain pumps for the sink. High flow adds a second pump on top of the low-flow
@@ -366,7 +424,7 @@
         .retro_beige = .{ .albedo = .{ 0.78, 0.74, 0.65 }, .roughness = 0.42, .metallic = 0.02 },
         .porcelain = .{ .albedo = .{ 0.86, 0.87, 0.86 }, .roughness = 0.18, .metallic = 0.02 },
         .fridge_liner = .{ .albedo = .{ 0.88, 0.90, 0.88 }, .roughness = 0.30, .metallic = 0.02 },
-        .mirror = .{ .albedo = .{ 0.75, 0.80, 0.84 }, .roughness = 0.04, .metallic = 0.95 },
+        .mirror = .{ .albedo = .{ 0.92, 0.96, 1.0 }, .roughness = 0.04, .metallic = 0.95, .pattern = .mirror },
         .frosted_glass = .{ .albedo = .{ 0.55, 0.68, 0.72 }, .roughness = 0.25, .metallic = 0.02, .emission = .{ 0.05, 0.09, 0.10 } },
         .crt_bezel_dark = .{ .albedo = .{ 0.06, 0.065, 0.075 }, .roughness = 0.24, .metallic = 0.08 },
         .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32, .metallic = 0.04 },

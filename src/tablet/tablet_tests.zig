@@ -260,3 +260,135 @@ test "in-game cursor controls tablet OS and renders real E-Ink cursor when over 
     ui.endFrame();
     try std.testing.expect(!tab.isControllingOs());
 }
+
+test "Nav Map app launches from AeriesOS, switches visited maps, and zooms to current location" {
+    const gpa = std.testing.allocator;
+    var tab = try Tablet.create(gpa);
+    defer tab.destroy();
+    const syms = tab.rom.syms;
+    const map_ui_mod = tablet_mod.map_ui_mod;
+
+    // Boot to launcher
+    for (0..30) |_| tab.step(0.05);
+    try std.testing.expectEqual(@as(u8, aeries_os.AppId.launcher), tab.vm.ram[syms.g_app]);
+
+    // Click NAV MAP card (page 0, col 2 row 1: x=242..350, y=116..188)
+    clickVm(tab, 280, 145);
+    try std.testing.expectEqual(@as(u8, aeries_os.AppId.map), tab.vm.ram[syms.g_app]);
+
+    // Snapshot with Deck B (current) and Quincy (visited), player in Bay 04, ship in Cargo Bay 02
+    var snap = map_ui_mod.MapSnapshot{
+        .current_map = .deck_b,
+        .active_room_id = 0,
+        .player_x = -3.5,
+        .player_z = 12.7,
+        .player_yaw_deg = 0.0,
+        .ship_loc = .deck_b,
+        .ship_x = 8.64,
+        .ship_z = 0.0,
+        .available_mask = map_ui_mod.MapId.deck_b.bit() | map_ui_mod.MapId.quincy.bit(),
+        .quincy_loaded_tiles = 1 << 12,
+    };
+    snap.setZoneLabel("Bay 04 Office");
+
+    tab.syncMap(&snap);
+    try std.testing.expect(tab.map_ui.active);
+    try std.testing.expectEqual(map_ui_mod.MapId.deck_b, tab.map_ui.viewed_map);
+
+    // Switch to Quincy tab (second available tab: x = 4 + 68 + 3 = 75, w = 68, y = 39..55)
+    tab.vm.setPointer(95, 47, true, true, false);
+    tab.step(0.016);
+    tab.syncMap(&snap);
+    tab.vm.setPointer(95, 47, false, false, true);
+    tab.step(0.016);
+    tab.syncMap(&snap);
+    try std.testing.expectEqual(map_ui_mod.MapId.quincy, tab.map_ui.viewed_map);
+
+    // Zoom in (+) on Quincy
+    const z_before = tab.map_ui.px_per_m;
+    tab.vm.setPointer(310, 29, true, true, false);
+    tab.step(0.016);
+    tab.syncMap(&snap);
+    tab.vm.setPointer(310, 29, false, false, true);
+    tab.step(0.016);
+    tab.syncMap(&snap);
+    try std.testing.expect(tab.map_ui.px_per_m > z_before);
+
+    // Click [HERE] (x=188..236, y=21..37) -> switches back to Deck B and zooms to player
+    tab.vm.setPointer(210, 29, true, true, false);
+    tab.step(0.016);
+    tab.syncMap(&snap);
+    tab.vm.setPointer(210, 29, false, false, true);
+    tab.step(0.016);
+    tab.syncMap(&snap);
+    try std.testing.expectEqual(map_ui_mod.MapId.deck_b, tab.map_ui.viewed_map);
+    try std.testing.expect(tab.map_ui.follow_player);
+    try std.testing.expectApproxEqAbs(snap.player_x, tab.map_ui.cam_x, 0.01);
+    try std.testing.expectApproxEqAbs(snap.player_z, tab.map_ui.cam_z, 0.01);
+
+    // Verify 5-level RGB output invariant holds for the rendered map frame
+    const rgba = tab.rgbaFrame().?;
+    var i: usize = 0;
+    while (i < rgba.len) : (i += 4) {
+        try std.testing.expect(eink.isAllowedChannelByte(rgba[i + 0]));
+        try std.testing.expect(eink.isAllowedChannelByte(rgba[i + 1]));
+        try std.testing.expect(eink.isAllowedChannelByte(rgba[i + 2]));
+    }
+}
+
+test "Bank app dispatches Quincy emergency fuel drone requests cleanly" {
+    const gpa = std.testing.allocator;
+    const state_mod = @import("../scene/state.zig");
+    const bank_mod = @import("../bank.zig");
+    const vehicle_mod = @import("../vehicle.zig");
+
+    var tab = try Tablet.create(gpa);
+    defer tab.destroy();
+    const syms = tab.rom.syms;
+
+    var st = state_mod.StateStore.init(gpa);
+    defer st.deinit();
+    vehicle_mod.seedEconomy(&st);
+    bank_mod.seedDefaults(&st);
+    try std.testing.expect(bank_mod.configure(&st, 0, 1234));
+    try st.setEx(vehicle_mod.FUEL_VAR, 0.0, true);
+    try st.setRuntime(bank_mod.QUINCY_DRONE_AVAIL_VAR, 1.0, true);
+
+    var sess = bank_mod.Session{ .unlocked = true };
+
+    // Boot to launcher and open Bank app directly via VM app slot
+    for (0..30) |_| tab.step(0.05);
+    tab.vm.ram[syms.g_app] = aeries_os.AppId.bank;
+    _ = tab.syncBank(&st, &sess);
+    try std.testing.expect(tab.bank_ui.active);
+
+    // Click Emergency Reserve (+35%, 45 CR) button at (80, 160)
+    tab.vm.setPointer(80, 160, true, true, false);
+    tab.step(0.016);
+    _ = tab.syncBank(&st, &sess);
+    tab.vm.setPointer(80, 160, false, false, true);
+    tab.step(0.016);
+    const persist1 = tab.syncBank(&st, &sess);
+    try std.testing.expect(persist1);
+    try std.testing.expectApproxEqAbs(@as(f32, 1.0), st.get(bank_mod.DRONE_FUEL_REQUEST_VAR), 1e-4);
+
+    // Reset and click Full Tank (85 CR) button at (260, 160)
+    try st.setEx(bank_mod.DRONE_FUEL_REQUEST_VAR, 0.0, true);
+    tab.vm.setPointer(260, 160, true, true, false);
+    tab.step(0.016);
+    _ = tab.syncBank(&st, &sess);
+    tab.vm.setPointer(260, 160, false, false, true);
+    tab.step(0.016);
+    const persist2 = tab.syncBank(&st, &sess);
+    try std.testing.expect(persist2);
+    try std.testing.expectApproxEqAbs(@as(f32, 2.0), st.get(bank_mod.DRONE_FUEL_REQUEST_VAR), 1e-4);
+
+    // Verify 5-level e-ink RGB invariant
+    const rgba = tab.rgbaFrame().?;
+    var i: usize = 0;
+    while (i < rgba.len) : (i += 4) {
+        try std.testing.expect(eink.isAllowedChannelByte(rgba[i + 0]));
+        try std.testing.expect(eink.isAllowedChannelByte(rgba[i + 1]));
+        try std.testing.expect(eink.isAllowedChannelByte(rgba[i + 2]));
+    }
+}

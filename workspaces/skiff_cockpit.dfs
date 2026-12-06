@@ -1,18 +1,26 @@
-// Mini-cargo skiff cockpit. Stitched into the berth the way the lift car is stitched
-// into its hatch. Nose is local -Z. The pilot sits near (0, 1.28, -0.35), looking at this panel.
+// =====================================================================================================
+// MINI-CARGO SKIFF MK-I // Single-Seat Cockpit & Exterior Hull (`skiff_cockpit.dfs`)
 //
-// Flight: W nose down, S nose up, A roll left, D roll right, E throttle up, Q throttle down.
-// The needles, horizon, stick, throttle, and landing beacon are driven by the live hull.
+// Stitched onto Cargo Bay 02's berth (`z = -5.40`) and Quincy's Apron (`z = 14.0`), and flown directly
+// as the live player craft (`pit_vbuf`) in both 1st-person cockpit view and 3rd-person chaser view.
+//
+// FRAME  Origin (0, 0, 0) = landing surface directly beneath the hull center.
+//        Local -Z = nose / forward flight vector. Local +Z = aft main thrusters.
+//        Pilot eye in 1st person = (0.0, 1.28, -0.35), looking forward over the angled binnacle (-Z).
+//
+// CONTROLS  W/S pitch, A/D roll, E throttle up, Q throttle down (hold Q past idle detent for reverse
+//           retro-thrusters), V toggles 1st-person cockpit / 3rd-person chaser camera.
+// =====================================================================================================
 .{
     .space = 1,
     .name = "Mini-Cargo Skiff // Cockpit",
-    .description = "Skiff cabin. Pitch, roll, and throttle are on the stick and the left lever. The dash shows airspeed, attitude, and the landing beacon.",
+    .description = "Single-person orbital cargo skiff. Sculpted bucket seat, non-overlapping angled instrument binnacle, side-stick, reverse-detent throttle quadrant, QTP radio, and twin vectored deuterium thrusters.",
     .time = .{ .duration = 16.0, .loop = true },
 
     .camera = .{
         .mode = .seated,
         .seat_eye = .{ 0.0, 1.28, -0.35 },
-        .target = .{ 0.0, 1.16, -1.40 },
+        .target = .{ 0.0, 1.14, -1.40 },
         .distance = 1.2,
         .yaw = 0.0,
         .pitch = -8.0,
@@ -27,22 +35,47 @@
         .bay_pressure = 1.0,
         .bay_clear = 0.0,
         .hangar_doors_open = 0.0,
+        .qtp_clearance = 0.0,
         .skiff_speed = 0.0,
         .skiff_speed_norm = 0.0,
         .skiff_throttle = 0.0,
+        .skiff_reverse = 0.0,
+        .skiff_main_jet = 0.0,
+        .skiff_retro_jet = 0.0,
+        .skiff_rcs_pitch_up = 0.0,
+        .skiff_rcs_pitch_dn = 0.0,
+        .skiff_rcs_roll_r = 0.0,
+        .skiff_rcs_roll_l = 0.0,
+        .skiff_third_person = 0.0,
         .skiff_pitch_deg = 0.0,
         .skiff_roll_deg = 0.0,
         .skiff_yaw_deg = 0.0,
         .skiff_beacon_x = 0.0,
-        .skiff_beacon_y = 1.0,
+        .skiff_beacon_y = 0.0,
         .skiff_cabin_hide = 1.0,
+        .fuel_line = 1.0,
+        .skiff_fuel = 1.0,
+        .drone_refuel_active = 0.0,
         .pulse = "0.5 + 0.5 * sin(t * tau / 3.0)",
+        .has_prop = "clamp(skiff_fuel * 500.0, 0.0, 1.0)",
+        .fwd_thrust = "has_prop * max(skiff_main_jet, clamp(skiff_throttle, 0.0, 1.0))",
+        .rev_thrust = "has_prop * max(skiff_retro_jet, clamp(-skiff_throttle * 2.2, 0.0, 1.0))",
+        // Coupled 8-nozzle RCS vernier plumes (Newtonian torque pairs, gated by fuel)
+        .rcs_np_up = "has_prop * clamp(skiff_rcs_pitch_dn + skiff_rcs_roll_l, 0.0, 1.0)",
+        .rcs_ns_up = "has_prop * clamp(skiff_rcs_pitch_dn + skiff_rcs_roll_r, 0.0, 1.0)",
+        .rcs_np_dn = "has_prop * clamp(skiff_rcs_pitch_up + skiff_rcs_roll_r, 0.0, 1.0)",
+        .rcs_ns_dn = "has_prop * clamp(skiff_rcs_pitch_up + skiff_rcs_roll_l, 0.0, 1.0)",
+        .rcs_ap_up = "has_prop * clamp(skiff_rcs_pitch_up + skiff_rcs_roll_l, 0.0, 1.0)",
+        .rcs_as_up = "has_prop * clamp(skiff_rcs_pitch_up + skiff_rcs_roll_r, 0.0, 1.0)",
+        .rcs_ap_dn = "has_prop * clamp(skiff_rcs_pitch_dn + skiff_rcs_roll_r, 0.0, 1.0)",
+        .rcs_as_dn = "has_prop * clamp(skiff_rcs_pitch_dn + skiff_rcs_roll_l, 0.0, 1.0)",
+        .rcs_any = "has_prop * clamp(skiff_rcs_pitch_up + skiff_rcs_pitch_dn + skiff_rcs_roll_r + skiff_rcs_roll_l, 0.0, 1.0)",
     },
 
     .controls = .{
         .{
             .name = "disembark_skiff",
-            .label = "Leave Seat",
+            .label = "Canopy Latch / Seat",
             .toggle_var = .skiff_boarded,
             .runtime = true,
             .default_value = 0.0,
@@ -50,13 +83,13 @@
             .off_prompt = "Board Skiff",
             .on_label = "SEAT • ABOARD",
             .off_label = "SEAT • EMPTY",
-            .hint = "Climb out",
-            .toast_on = "Seated — airlock is on the dash",
-            .toast_off = "Left the skiff",
-            .instructions = "You are in the cockpit. Disembark to walk the bay. You cannot climb out into vacuum.",
-            .pos = .{ -0.34, 0.98, -0.50 },
-            .normal = .{ 0.0, 0.15, 1.0 },
-            .max_distance = 1.6,
+            .hint = "Climb out onto deck",
+            .toast_on = "Seated in skiff cockpit",
+            .toast_off = "Climbed out of the skiff",
+            .instructions = "Climb out onto the berth when parked in breathable air. Locked in vacuum or flight.",
+            .pos = .{ -0.34, 0.96, -0.56 },
+            .normal = .{ 0.25, 0.35, 0.90 },
+            .max_distance = 1.8,
         },
         .{
             .name = "seal_station",
@@ -67,18 +100,18 @@
             .requires = "skiff_boarded",
             .locked_label = "STATION • SEAT FIRST",
             .locked_prompt = "Be Seated",
-            .locked_hint = "The station doors are remote-operated from this seat",
+            .locked_hint = "Station bulkhead remote is operated from the pilot seat",
             .prompt = "Open Station Doors",
             .off_prompt = "Seal Station Doors",
             .on_label = "STATION • SEALED",
             .off_label = "STATION • OPEN",
             .hint = "Dash remote",
-            .toast_on = "Station bulkhead sealed — depressurizing",
+            .toast_on = "Station bulkhead sealed — pumping bay to vacuum",
             .toast_off = "Station bulkhead open — bay repressurizing",
-            .instructions = "Remote for the doors back into the ship. Close them from here, then wait for the bay to lose pressure. The exterior must be shut.",
-            .pos = .{ 0.0, 1.02, -0.56 },
-            .normal = .{ 0.0, 0.2, 1.0 },
-            .max_distance = 1.6,
+            .instructions = "Seals the inner station doors so Cargo Bay 02 can pump down to vacuum.",
+            .pos = .{ -0.11, 0.93, -0.74 },
+            .normal = .{ 0.0, 0.35, 0.94 },
+            .max_distance = 1.8,
         },
         .{
             .name = "open_hangar",
@@ -89,262 +122,472 @@
             .requires = "skiff_boarded & station_sealed & bay_clear",
             .locked_label = "EXTERIOR • WAIT FOR VACUUM",
             .locked_prompt = "Seal + Depressurize",
-            .locked_hint = "Seal the station from this dash and wait until the bay is depressurized",
+            .locked_hint = "Seal the station doors and wait until bay pressure reaches vacuum",
             .prompt = "Close Exterior Doors",
             .off_prompt = "Open Exterior Doors",
             .on_label = "EXTERIOR • OPEN",
             .off_label = "EXTERIOR • SHUT",
             .hint = "Dash remote",
-            .toast_on = "Exterior open — fly out. You stay in the cockpit.",
-            .toast_off = "Exterior doors shut",
-            .instructions = "Remote for the space-side doors. They open only after you are seated, the station is sealed, and the bay is in vacuum.",
-            .pos = .{ 0.34, 0.98, -0.50 },
-            .normal = .{ 0.0, 0.15, 1.0 },
-            .max_distance = 1.6,
+            .toast_on = "Hangar exterior open — throttle up (E) to fly out",
+            .toast_off = "Exterior hangar doors closed",
+            .instructions = "Opens or closes Cargo Bay 02's space-side doors once the bay is sealed in vacuum.",
+            .pos = .{ 0.11, 0.93, -0.74 },
+            .normal = .{ 0.0, 0.35, 0.94 },
+            .max_distance = 1.8,
+        },
+        .{
+            .name = "hail_qtp_cockpit",
+            .label = "QTP Tightbeam Radio",
+            .set_var = .qtp_clearance,
+            .prompt = "Hail QTP-CONTROL",
+            .done_label = "QTP Clearance • GRANTED",
+            .done_prompt = "Clearance Active",
+            .hint = "Request shield entry",
+            .toast = "QTP-CONTROL: plasma dome clearance granted — approach apron",
+            .instructions = "Cockpit VHF/tightbeam radio: hail Quincy's Trading Post for permission to pierce the plasma shield.",
+            .pos = .{ 0.34, 0.96, -0.56 },
+            .normal = .{ -0.25, 0.35, 0.90 },
+            .max_distance = 1.8,
         },
     },
 
     .materials = .{
-        .dash = .{ .albedo = .{ 0.11, 0.12, 0.14 }, .roughness = 0.38, .metallic = 0.42 },
-        .seat = .{ .albedo = .{ 0.36, 0.16, 0.09 }, .roughness = 0.72 },
-        .bolster = .{ .albedo = .{ 0.22, 0.10, 0.06 }, .roughness = 0.8 },
-        .titanium = .{ .albedo = .{ 0.62, 0.64, 0.68 }, .roughness = 0.22, .metallic = 0.86, .clearcoat = 0.35 },
-        .bezel = .{ .albedo = .{ 0.04, 0.045, 0.05 }, .roughness = 0.32, .metallic = 0.4 },
-        .face = .{ .albedo = .{ 0.015, 0.02, 0.018 }, .roughness = 0.55, .emission = .{ 0.01, 0.03, 0.02 } },
-        .putty = .{ .albedo = .{ 0.45, 0.40, 0.32 }, .roughness = 0.62 },
-        .needle = .{ .albedo = .{ 0.95, 0.95, 0.9 }, .roughness = 0.25, .emission = .{ 0.9, 0.85, 0.55 } },
-        .horizon_sky = .{ .albedo = .{ 0.15, 0.45, 0.72 }, .roughness = 0.4, .emission = .{ 0.05, 0.18, 0.28 } },
-        .horizon_gnd = .{ .albedo = .{ 0.45, 0.28, 0.12 }, .roughness = 0.55, .emission = .{ 0.12, 0.06, 0.02 } },
-        .beacon = .{ .albedo = .{ 1.0, 0.45, 0.08 }, .roughness = 0.2, .emission = "[2.4, 0.7, 0.1] * (0.65 + 0.35 * pulse)" },
-        .chevron = .{ .albedo = .{ 0.85, 0.9, 0.95 }, .roughness = 0.3, .emission = .{ 0.35, 0.55, 0.7 } },
-        .grip = .{ .albedo = .{ 0.08, 0.08, 0.09 }, .roughness = 0.7 },
-        .hazard = .{ .albedo = .{ 0.85, 0.62, 0.08 }, .roughness = 0.4, .emission = .{ 0.25, 0.14, 0.02 } },
-        .lamp_seal = .{ .albedo = .{ 0.95, 0.55, 0.15 }, .roughness = 0.2, .emission = "[1.6, 0.7, 0.12] * station_sealed + [0.15, 0.35, 0.15] * (1.0 - station_sealed)" },
-        .lamp_vac = .{ .albedo = .{ 0.2, 0.85, 1.0 }, .roughness = 0.2, .emission = "[0.2, 1.4, 1.8] * bay_clear + [0.25, 0.08, 0.08] * (1.0 - bay_clear)" },
-        .lamp_door = .{ .albedo = .{ 0.3, 0.95, 0.45 }, .roughness = 0.2, .emission = "[0.2, 1.8, 0.45] * hangar_doors_open + [0.2, 0.15, 0.08] * (1.0 - hangar_doors_open)" },
-        .tick = .{ .albedo = .{ 0.8, 0.82, 0.78 }, .roughness = 0.35, .emission = .{ 0.15, 0.16, 0.12 } },
-        .shell = .{ .albedo = .{ 0.16, 0.18, 0.22 }, .roughness = 0.34, .metallic = 0.72, .clearcoat = 0.4 },
-        .canopy = .{ .albedo = .{ 0.62, 0.82, 0.92 }, .roughness = 0.04, .metallic = 0.0, .emission = .{ 0.02, 0.04, 0.06 }, .transmission = 0.55, .ior = 1.52, .clearcoat = 0.9, .clearcoat_roughness = 0.03 },
+        // Exterior hull & mechanical materials
+        .hull_main = .{ .albedo = .{ 0.42, 0.48, 0.55 }, .roughness = 0.32, .metallic = 0.72, .pattern = .brushed_metal, .pattern_scale = 2.2, .pattern_strength = 0.22 },
+        .hull_dark = .{ .albedo = .{ 0.15, 0.17, 0.20 }, .roughness = 0.38, .metallic = 0.68, .pattern = .hull_panel, .pattern_scale = 1.6, .pattern_strength = 0.25 },
+        .skiff_stripe = .{ .albedo = .{ 0.92, 0.44, 0.12 }, .roughness = 0.38, .metallic = 0.15 },
+        .cargo_pod = .{ .albedo = .{ 0.52, 0.44, 0.32 }, .roughness = 0.52, .metallic = 0.35, .pattern = .hull_panel, .pattern_scale = 2.0, .pattern_strength = 0.30 },
+        .titanium = .{ .albedo = .{ 0.62, 0.65, 0.70 }, .roughness = 0.24, .metallic = 0.85, .clearcoat = 0.30 },
+        .copper = .{ .albedo = .{ 0.76, 0.48, 0.28 }, .roughness = 0.28, .metallic = 0.82 },
+        .canopy = .{ .albedo = .{ 0.68, 0.86, 0.95 }, .roughness = 0.04, .transmission = 0.78, .ior = 1.47, .clearcoat = 0.25, .clearcoat_roughness = 0.05 },
 
-        // Lived-in wear (working skiff: scuffed, taped, handled)
-        .scuff_dark = .{ .albedo = .{ 0.10, 0.11, 0.12 }, .roughness = 0.96, .metallic = 0.0 },
-        .scuff_rub = .{ .albedo = .{ 0.24, 0.25, 0.26 }, .roughness = 0.90, .metallic = 0.06 },
-        .worn_paint = .{ .albedo = .{ 0.60, 0.58, 0.52 }, .roughness = 0.78, .metallic = 0.04 },
-        .tape_patch = .{ .albedo = .{ 0.78, 0.76, 0.70 }, .roughness = 0.72, .metallic = 0.0 },
-        .grime_streak = .{ .albedo = .{ 0.14, 0.14, 0.13 }, .roughness = 0.94, .metallic = 0.02 },
+        // Cockpit interior & upholstery
+        .shell_inner = .{ .albedo = .{ 0.18, 0.20, 0.24 }, .roughness = 0.44, .metallic = 0.52, .pattern = .hull_panel, .pattern_scale = 1.8, .pattern_strength = 0.22 },
+        .dash_matte = .{ .albedo = .{ 0.09, 0.10, 0.12 }, .roughness = 0.58, .metallic = 0.28 },
+        .console_putty = .{ .albedo = .{ 0.38, 0.36, 0.31 }, .roughness = 0.56, .metallic = 0.18 },
+        .seat_leather = .{ .albedo = .{ 0.40, 0.19, 0.11 }, .roughness = 0.66, .sheen = 0.28, .pattern = .fabric, .pattern_scale = 3.5, .pattern_strength = 0.22 },
+        .seat_bolster = .{ .albedo = .{ 0.24, 0.12, 0.08 }, .roughness = 0.74, .sheen = 0.22, .pattern = .fabric, .pattern_scale = 3.0, .pattern_strength = 0.18 },
+        .harness_web = .{ .albedo = .{ 0.78, 0.48, 0.14 }, .roughness = 0.78, .sheen = 0.25, .pattern = .fabric, .pattern_scale = 5.0, .pattern_strength = 0.25 },
+        .floor_mat = .{ .albedo = .{ 0.13, 0.14, 0.16 }, .roughness = 0.82, .pattern = .grid, .pattern_scale = 5.0, .pattern_strength = 0.30 },
+        .grip_rubber = .{ .albedo = .{ 0.07, 0.075, 0.085 }, .roughness = 0.78 },
+        .trigger_red = .{ .albedo = .{ 0.86, 0.18, 0.14 }, .roughness = 0.34, .emission = .{ 0.18, 0.02, 0.02 } },
+
+        // Precision instrument binnacle materials
+        .bezel = .{ .albedo = .{ 0.05, 0.055, 0.065 }, .roughness = 0.28, .metallic = 0.55 },
+        .dial_face = .{ .albedo = .{ 0.018, 0.024, 0.028 }, .roughness = 0.48, .emission = .{ 0.015, 0.035, 0.04 } },
+        .tick = .{ .albedo = .{ 0.86, 0.88, 0.82 }, .roughness = 0.30, .emission = .{ 0.28, 0.30, 0.24 } },
+        .needle = .{ .albedo = .{ 1.0, 0.95, 0.82 }, .roughness = 0.20, .emission = .{ 1.35, 1.15, 0.65 } },
+        .needle_rev = .{ .albedo = .{ 1.0, 0.55, 0.16 }, .roughness = 0.20, .emission = "[1.6, 0.7, 0.15] * skiff_reverse + [0.25, 0.25, 0.22] * (1.0 - skiff_reverse)" },
+        .horizon_sky = .{ .albedo = .{ 0.16, 0.52, 0.82 }, .roughness = 0.38, .emission = .{ 0.08, 0.26, 0.42 } },
+        .horizon_gnd = .{ .albedo = .{ 0.52, 0.30, 0.14 }, .roughness = 0.52, .emission = .{ 0.18, 0.09, 0.03 } },
+        .beacon_dot = .{ .albedo = .{ 1.0, 0.52, 0.12 }, .roughness = 0.18, .emission = "[2.6, 0.95, 0.18] * (0.65 + 0.35 * pulse)" },
+        .chevron = .{ .albedo = .{ 0.35, 0.92, 1.0 }, .roughness = 0.25, .emission = .{ 0.35, 0.95, 1.15 } },
+        .hazard = .{ .albedo = .{ 0.88, 0.64, 0.12 }, .roughness = 0.44, .pattern = .hazard, .pattern_scale = 6.0, .pattern_strength = 0.50 },
+
+        // Status lamps & engine plumes
+        .lamp_seal = .{ .albedo = .{ 0.95, 0.55, 0.15 }, .roughness = 0.2, .emission = "[1.8, 0.8, 0.14] * station_sealed + [0.12, 0.32, 0.14] * (1.0 - station_sealed)" },
+        .lamp_vac = .{ .albedo = .{ 0.2, 0.88, 1.0 }, .roughness = 0.2, .emission = "[0.25, 1.6, 2.1] * bay_clear + [0.22, 0.08, 0.08] * (1.0 - bay_clear)" },
+        .lamp_door = .{ .albedo = .{ 0.3, 0.95, 0.45 }, .roughness = 0.2, .emission = "[0.25, 2.0, 0.5] * hangar_doors_open + [0.18, 0.14, 0.08] * (1.0 - hangar_doors_open)" },
+        .lamp_line = .{ .albedo = .{ 0.95, 0.45, 0.12 }, .roughness = 0.2, .emission = "[1.8, 0.35, 0.08] * fuel_line + [0.16, 0.95, 0.32] * (1.0 - fuel_line)" },
+        .lamp_drone_refuel = .{ .albedo = .{ 0.28, 0.94, 1.0 }, .roughness = 0.18, .emission = "[0.40, 2.45, 3.10] * drone_refuel_active * (0.65 + 0.35 * pulse) + [0.42, 0.22, 0.06] * (1.0 - drone_refuel_active)" },
+        .lamp_rev = .{ .albedo = .{ 1.0, 0.62, 0.14 }, .roughness = 0.2, .emission = "[2.2, 1.1, 0.16] * skiff_reverse + [0.12, 0.10, 0.08] * (1.0 - skiff_reverse)" },
+        .lamp_qtp = .{ .albedo = .{ 0.3, 0.95, 0.72 }, .roughness = 0.2, .emission = "[0.25, 1.9, 1.2] * qtp_clearance + [0.18, 0.16, 0.10] * (1.0 - qtp_clearance)" },
+        .plume_main = .{ .albedo = .{ 0.38, 0.88, 1.0 }, .roughness = 0.10, .emission = "[0.55, 2.1, 3.2] * fwd_thrust" },
+        .plume_retro = .{ .albedo = .{ 1.0, 0.68, 0.24 }, .roughness = 0.12, .emission = "[2.8, 1.5, 0.35] * rev_thrust" },
+        .plume_rcs = .{ .albedo = .{ 0.85, 0.96, 1.0 }, .roughness = 0.08, .emission = "[1.6, 2.8, 3.6] * rcs_any" },
+        .rcs_pip_up = .{ .albedo = .{ 0.4, 0.95, 1.0 }, .roughness = 0.2, .emission = "[0.4, 2.2, 2.8] * (has_prop * skiff_rcs_pitch_up) + [0.08, 0.10, 0.12]" },
+        .rcs_pip_dn = .{ .albedo = .{ 0.4, 0.95, 1.0 }, .roughness = 0.2, .emission = "[0.4, 2.2, 2.8] * (has_prop * skiff_rcs_pitch_dn) + [0.08, 0.10, 0.12]" },
+        .rcs_pip_r = .{ .albedo = .{ 0.4, 0.95, 1.0 }, .roughness = 0.2, .emission = "[0.4, 2.2, 2.8] * (has_prop * skiff_rcs_roll_r) + [0.08, 0.10, 0.12]" },
+        .rcs_pip_l = .{ .albedo = .{ 0.4, 0.95, 1.0 }, .roughness = 0.2, .emission = "[0.4, 2.2, 2.8] * (has_prop * skiff_rcs_roll_l) + [0.08, 0.10, 0.12]" },
+        .strobe_port = .{ .albedo = .{ 1.0, 0.22, 0.18 }, .roughness = 0.2, .emission = .{ 1.8, 0.22, 0.15 } },
+        .strobe_stbd = .{ .albedo = .{ 0.22, 1.0, 0.42 }, .roughness = 0.2, .emission = .{ 0.22, 1.8, 0.45 } },
+        .pilot_suit = .{ .albedo = .{ 0.42, 0.48, 0.55 }, .roughness = 0.40, .metallic = 0.30 },
+        .pilot_visor = .{ .albedo = .{ 0.14, 0.58, 0.78 }, .roughness = 0.10, .metallic = 0.35, .emission = .{ 0.06, 0.20, 0.32 } },
     },
 
     .lights = .{
-        .{ .name = "dash_fill", .pos = .{ 0.0, 1.34, -0.28 }, .color = .{ 0.55, 0.78, 1.0 }, .intensity = 2.2, .radius = 2.2 },
-        .{ .name = "panel_warm", .pos = .{ 0.0, 1.05, -0.42 }, .color = .{ 1.0, 0.72, 0.4 }, .intensity = 0.7, .radius = 1.1 },
+        .{ .name = "cockpit_dome", .pos = .{ 0.0, 1.52, -0.32 }, .color = .{ 0.62, 0.84, 1.0 }, .intensity = 1.65, .radius = 2.4 },
+        .{ .name = "binnacle_glow", .pos = .{ 0.0, 1.10, -0.66 }, .color = .{ 1.0, 0.78, 0.46 }, .intensity = 1.05, .radius = 1.3 },
+        .{ .name = "nose_rcs_flash", .pos = .{ 0.0, 1.18, -1.45 }, .color = .{ 0.55, 0.90, 1.0 }, .intensity = "2.4 * rcs_any", .radius = 2.8 },
     },
 
     .nodes = .{
         .{
             .name = "cabin",
-            .scale = .{ "skiff_cabin_hide", "skiff_cabin_hide", "skiff_cabin_hide" },
+            .pos = .{ 0.0, "(1.0 - skiff_cabin_hide) * -80.0", 0.0 },
             .children = .{
-                // Seat
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.46, 0.08, 0.46 }, .bevel = 0.02 } }, .pos = .{ 0.0, 0.52, 0.02 }, .material = .seat },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.50, 0.08 }, .bevel = 0.018 } }, .pos = .{ 0.0, 0.86, 0.26 }, .material = .seat },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.42, 0.12 }, .bevel = 0.012 } }, .pos = .{ -0.24, 0.78, 0.08 }, .material = .bolster },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.42, 0.12 }, .bevel = 0.012 } }, .pos = .{ 0.24, 0.78, 0.08 }, .material = .bolster },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 0.10, 0.08 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.14, 0.28 }, .material = .bolster },
-                .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.22, .sides = 10 } }, .pos = .{ -0.16, 0.36, 0.08 }, .material = .titanium },
-                .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.22, .sides = 10 } }, .pos = .{ 0.16, 0.36, 0.08 }, .material = .titanium },
-
-                // Floor and side consoles
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.86, 0.04, 0.70 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.42, -0.15 }, .material = .dash },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.10, 0.42 }, .bevel = 0.01 } }, .pos = .{ -0.40, 0.92, -0.28 }, .material = .putty },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.10, 0.42 }, .bevel = 0.01 } }, .pos = .{ 0.40, 0.92, -0.28 }, .material = .putty },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.012, 0.08 } } }, .pos = .{ -0.40, 0.98, -0.18 }, .material = .hazard },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.012, 0.08 } } }, .pos = .{ 0.40, 0.98, -0.38 }, .material = .hazard },
-
-                // Main dash and glare shield. The window above this stays open.
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.78, 0.08, 0.34 }, .bevel = 0.012 } }, .pos = .{ 0.0, 0.98, -0.58 }, .material = .dash },
-                .{ .shape = .{ .wedge = .{ .dim = .{ 0.74, 0.06, 0.16 } } }, .pos = .{ 0.0, 1.05, -0.72 }, .material = .dash },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.80, 0.025, 0.06 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.22, -0.78 }, .material = .titanium },
-
-                // Closed cabin. Glass is only forward of the seat. Rear, floor, and sides are solid.
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.40, 1.25, 0.08 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.12, 0.28 }, .material = .shell },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 1.20, 0.85 }, .bevel = 0.01 } }, .pos = .{ -0.66, 1.15, 0.00 }, .material = .shell },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 1.20, 0.85 }, .bevel = 0.01 } }, .pos = .{ 0.66, 1.15, 0.00 }, .material = .shell },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 1.05, 0.50 }, .bevel = 0.01 } }, .pos = .{ -0.60, 1.18, -0.32 }, .material = .shell },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 1.05, 0.50 }, .bevel = 0.01 } }, .pos = .{ 0.60, 1.18, -0.32 }, .material = .shell },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.36, 0.08, 1.40 }, .bevel = 0.01 } }, .pos = .{ 0.0, 0.46, -0.10 }, .material = .shell },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.32, 0.06, 1.05 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.70, -0.08 }, .material = .shell },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.28, 0.70 }, .bevel = 0.01 } }, .pos = .{ -0.58, 0.92, -0.70 }, .material = .shell },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 0.28, 0.70 }, .bevel = 0.01 } }, .pos = .{ 0.58, 0.92, -0.70 }, .material = .shell },
-                // Nose cowl under the windshield, so the ship in front of you is the one you're flying.
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.72, 0.20, 0.85 }, .bevel = 0.04 } }, .pos = .{ 0.0, 0.92, -1.35 }, .material = .shell },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.55, 0.18 }, .bevel = 0.01 } }, .pos = .{ -0.62, 1.28, -1.12 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 0.55, 0.18 }, .bevel = 0.01 } }, .pos = .{ 0.62, 1.28, -1.12 }, .material = .titanium },
-                // Forward canopy: windshield, overhead, and side panes. Nothing behind the seat is glass.
-                .{ .shape = .{ .box = .{ .dim = .{ 1.10, 0.58, 0.025 } } }, .pos = .{ 0.0, 1.36, -1.08 }, .rot = .{ 14, 0, 0 }, .material = .canopy },
-                .{ .shape = .{ .box = .{ .dim = .{ 1.02, 0.025, 0.50 } } }, .pos = .{ 0.0, 1.66, -0.86 }, .material = .canopy },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.025, 0.40, 0.62 } } }, .pos = .{ -0.56, 1.36, -0.78 }, .material = .canopy },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.025, 0.40, 0.62 } } }, .pos = .{ 0.56, 1.36, -0.78 }, .material = .canopy },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.025, 0.62, 0.025 } } }, .pos = .{ -0.56, 1.36, -1.08 }, .material = .titanium },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.025, 0.62, 0.025 } } }, .pos = .{ 0.56, 1.36, -1.08 }, .material = .titanium },
-                .{ .shape = .{ .box = .{ .dim = .{ 1.14, 0.025, 0.025 } } }, .pos = .{ 0.0, 1.64, -1.08 }, .material = .titanium },
-                .{ .shape = .{ .box = .{ .dim = .{ 1.14, 0.025, 0.025 } } }, .pos = .{ 0.0, 1.08, -1.02 }, .material = .titanium },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.04, 0.70 } } }, .pos = .{ 0.0, 1.64, -0.78 }, .material = .titanium },
-
-                // Breaker row
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.018, 0.012, 0.014 }, .bevel = 0.002 } }, .pos = .{ -0.12, 1.00, -0.42 }, .material = .hazard },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.018, 0.012, 0.014 }, .bevel = 0.002 } }, .pos = .{ -0.09, 1.00, -0.42 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.018, 0.012, 0.014 }, .bevel = 0.002 } }, .pos = .{ -0.06, 1.00, -0.42 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.018, 0.012, 0.014 }, .bevel = 0.002 } }, .pos = .{ 0.06, 1.00, -0.42 }, .material = .lamp_door },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.018, 0.012, 0.014 }, .bevel = 0.002 } }, .pos = .{ 0.09, 1.00, -0.42 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.018, 0.012, 0.014 }, .bevel = 0.002 } }, .pos = .{ 0.12, 1.00, -0.42 }, .material = .hazard },
-
-                // Coiled lead from the throttle quadrant up to the dash
+                // =========================================================================
+                // 1. SINGLE-PERSON ANATOMICAL BUCKET SEAT & 4-POINT HARNESS
+                // =========================================================================
                 .{
-                    .shape = .{ .tube = .{
-                        .points = .{
-                            .{ -0.38, 1.08, -0.56 },
-                            .{ -0.34, 1.10, -0.60 },
-                            .{ -0.30, 1.08, -0.64 },
-                            .{ -0.24, 1.06, -0.66 },
-                        },
-                        .r = 0.006,
-                        .sides = 6,
-                    } },
-                    .material = .grip,
-                },
-
-                // ---- Airspeed dial ----
-                .{ .shape = .{ .cylinder = .{ .r = 0.078, .h = 0.02, .sides = 24 } }, .pos = .{ -0.26, 1.13, -0.70 }, .rot = .{ 90, 0, 0 }, .material = .bezel },
-                .{ .shape = .{ .cylinder = .{ .r = 0.064, .h = 0.012, .sides = 24 } }, .pos = .{ -0.26, 1.13, -0.688 }, .rot = .{ 90, 0, 0 }, .material = .face },
-                .{ .shape = .{ .torus = .{ .major = 0.060, .minor = 0.004, .sides = 28, .tube_sides = 8 } }, .pos = .{ -0.26, 1.13, -0.684 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.012, 0.004 } } }, .pos = .{ -0.26, 1.182, -0.680 }, .material = .tick },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.010, 0.004 } } }, .pos = .{ -0.216, 1.164, -0.680 }, .material = .tick },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.010, 0.004, 0.004 } } }, .pos = .{ -0.196, 1.13, -0.680 }, .material = .tick },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.010, 0.004 } } }, .pos = .{ -0.216, 1.096, -0.680 }, .material = .tick },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.012, 0.004 } } }, .pos = .{ -0.26, 1.078, -0.680 }, .material = .tick },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.010, 0.004 } } }, .pos = .{ -0.304, 1.096, -0.680 }, .material = .tick },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.010, 0.004, 0.004 } } }, .pos = .{ -0.324, 1.13, -0.680 }, .material = .tick },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.010, 0.004 } } }, .pos = .{ -0.304, 1.164, -0.680 }, .material = .tick },
-                .{
-                    .name = "speed_needle",
-                    .pos = .{ -0.26, 1.13, -0.678 },
-                    .rot = .{ 0, 0, "-150 + 280 * skiff_speed_norm" },
+                    .name = "pilot_bucket_seat",
+                    .pos = .{ 0.0, 0.0, -0.18 },
                     .children = .{
-                        .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.050, 0.003 } } }, .pos = .{ 0.0, 0.022, 0.004 }, .material = .needle },
+                        // Shock-absorbing seat pedestal & slide rails
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 0.04, 0.44 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.38, 0.04 }, .material = .hull_dark },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.055, .h = 0.16, .sides = 12 } }, .pos = .{ 0.0, 0.46, 0.06 }, .material = .titanium },
+                        // Contoured seat pan + raised thigh bolsters
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.44, 0.09, 0.46 }, .bevel = 0.025 } }, .pos = .{ 0.0, 0.55, -0.02 }, .rot = .{ -4, 0, 0 }, .material = .seat_leather },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.13, 0.46 }, .bevel = 0.022 } }, .pos = .{ -0.23, 0.59, -0.02 }, .rot = .{ -4, 0, 8 }, .material = .seat_bolster },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.13, 0.46 }, .bevel = 0.022 } }, .pos = .{ 0.23, 0.59, -0.02 }, .rot = .{ -4, 0, -8 }, .material = .seat_bolster },
+                        // Reclined ribbed backrest + winged shoulder bolsters + headrest
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.56, 0.09 }, .bevel = 0.022 } }, .pos = .{ 0.0, 0.86, 0.22 }, .rot = .{ 10, 0, 0 }, .material = .seat_leather },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.12, 0.03 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.74, 0.18 }, .rot = .{ 10, 0, 0 }, .material = .seat_bolster },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.12, 0.03 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.92, 0.21 }, .rot = .{ 10, 0, 0 }, .material = .seat_bolster },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.50, 0.14 }, .bevel = 0.020 } }, .pos = .{ -0.23, 0.87, 0.19 }, .rot = .{ 10, 14, 0 }, .material = .seat_bolster },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.09, 0.50, 0.14 }, .bevel = 0.020 } }, .pos = .{ 0.23, 0.87, 0.19 }, .rot = .{ 10, -14, 0 }, .material = .seat_bolster },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.26, 0.17, 0.09 }, .bevel = 0.024 } }, .pos = .{ 0.0, 1.23, 0.29 }, .rot = .{ 6, 0, 0 }, .material = .seat_bolster },
+                        // 4-point flight harness straps + titanium cam-lock buckle
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.055, 0.48, 0.018 } } }, .pos = .{ -0.09, 0.88, 0.17 }, .rot = .{ 10, 0, -4 }, .material = .harness_web },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.055, 0.48, 0.018 } } }, .pos = .{ 0.09, 0.88, 0.17 }, .rot = .{ 10, 0, 4 }, .material = .harness_web },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.032, .h = 0.018, .sides = 12 } }, .pos = .{ 0.0, 0.66, 0.12 }, .rot = .{ 75, 0, 0 }, .material = .titanium },
                     },
                 },
-                .{ .shape = .{ .sphere = .{ .r = 0.008, .rings = 6, .sectors = 8 } }, .pos = .{ -0.26, 1.13, -0.672 }, .material = .needle },
-                .{
-                    .pos = .{ -0.26, 1.055, -0.682 },
-                    .screen = .{ .size = .{ 0.10, 0.022 }, .theme = .amber, .mode = .label, .title = "AIRSPEED" },
-                },
 
-                // ---- Attitude / orientation ----
-                .{ .shape = .{ .cylinder = .{ .r = 0.086, .h = 0.02, .sides = 24 } }, .pos = .{ 0.0, 1.145, -0.71 }, .rot = .{ 90, 0, 0 }, .material = .bezel },
-                .{ .shape = .{ .cylinder = .{ .r = 0.070, .h = 0.012, .sides = 24 } }, .pos = .{ 0.0, 1.145, -0.698 }, .rot = .{ 90, 0, 0 }, .material = .face },
+                // Seated pilot silhouette (visible ONLY in 3rd-person chaser view so 1st-person eye is 100% clear!)
                 .{
-                    .name = "horizon",
-                    .pos = .{ 0.0, "1.145 + clamp(skiff_pitch_deg, -20, 20) * -0.00115", -0.692 },
-                    .rot = .{ 0, 0, "-skiff_roll_deg" },
+                    .name = "chase_pilot_figure",
+                    .pos = .{ 0.0, 0.0, -0.18 },
+                    .scale = .{ "skiff_third_person", "skiff_third_person", "skiff_third_person" },
                     .children = .{
-                        .{ .shape = .{ .box = .{ .dim = .{ 0.088, 0.026, 0.004 } } }, .pos = .{ 0.0, 0.013, 0.0 }, .material = .horizon_sky },
-                        .{ .shape = .{ .box = .{ .dim = .{ 0.088, 0.026, 0.004 } } }, .pos = .{ 0.0, -0.013, 0.0 }, .material = .horizon_gnd },
-                        .{ .shape = .{ .box = .{ .dim = .{ 0.090, 0.004, 0.004 } } }, .pos = .{ 0.0, 0.0, 0.003 }, .material = .needle },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.36, 0.44, 0.22 }, .bevel = 0.04 } }, .pos = .{ 0.0, 0.88, 0.06 }, .rot = .{ 8, 0, 0 }, .material = .pilot_suit },
+                        .{ .shape = .{ .sphere = .{ .r = 0.145, .rings = 8, .sectors = 12 } }, .pos = .{ 0.0, 1.24, 0.02 }, .material = .pilot_suit },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.21, 0.10, 0.08 }, .bevel = 0.02 } }, .pos = .{ 0.0, 1.24, -0.09 }, .material = .pilot_visor },
                     },
                 },
-                // Fixed aircraft symbol, in front of the moving horizon
-                .{ .shape = .{ .box = .{ .dim = .{ 0.07, 0.005, 0.004 } } }, .pos = .{ 0.0, 1.145, -0.682 }, .material = .hazard },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.006, 0.018, 0.004 } } }, .pos = .{ 0.0, 1.138, -0.682 }, .material = .hazard },
-                .{ .shape = .{ .torus = .{ .major = 0.072, .minor = 0.004, .sides = 28, .tube_sides = 8 } }, .pos = .{ 0.0, 1.145, -0.684 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
-                .{
-                    .pos = .{ 0.0, 1.062, -0.692 },
-                    .screen = .{ .size = .{ 0.11, 0.022 }, .theme = .cyan, .mode = .label, .title = "ATTITUDE" },
-                },
 
-                // ---- Landing map ----
-                .{ .shape = .{ .cylinder = .{ .r = 0.078, .h = 0.02, .sides = 24 } }, .pos = .{ 0.26, 1.13, -0.70 }, .rot = .{ 90, 0, 0 }, .material = .bezel },
-                .{ .shape = .{ .cylinder = .{ .r = 0.064, .h = 0.012, .sides = 24 } }, .pos = .{ 0.26, 1.13, -0.688 }, .rot = .{ 90, 0, 0 }, .material = .face },
-                .{ .shape = .{ .torus = .{ .major = 0.048, .minor = 0.0025, .sides = 24, .tube_sides = 6 } }, .pos = .{ 0.26, 1.13, -0.680 }, .rot = .{ 90, 0, 0 }, .material = .tick },
-                .{ .shape = .{ .torus = .{ .major = 0.028, .minor = 0.002, .sides = 20, .tube_sides = 6 } }, .pos = .{ 0.26, 1.13, -0.679 }, .rot = .{ 90, 0, 0 }, .material = .tick },
-                // Ship, nose up the panel (forward)
-                .{ .shape = .{ .wedge = .{ .dim = .{ 0.018, 0.026, 0.006 } } }, .pos = .{ 0.26, 1.138, -0.676 }, .rot = .{ -90, 0, 0 }, .material = .chevron },
-                .{
-                    .name = "landing_beacon",
-                    .pos = .{ "0.26 + 0.046 * skiff_beacon_x", "1.13 + 0.046 * skiff_beacon_y", -0.674 },
-                    .children = .{
-                        .{ .shape = .{ .sphere = .{ .r = 0.013, .rings = 8, .sectors = 10 } }, .material = .beacon },
-                    },
-                },
-                .{
-                    .pos = .{ 0.26, 1.055, -0.682 },
-                    .screen = .{ .size = .{ 0.12, 0.022 }, .theme = .green, .mode = .label, .title = "BEACON" },
-                },
+                // =========================================================================
+                // 2. FOOTWELL, RUDDER PEDALS & ERGONOMIC SIDE CONSOLES
+                // =========================================================================
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.05, 1.18 }, .bevel = 0.008 } }, .pos = .{ 0.0, 0.36, -0.36 }, .material = .floor_mat },
+                // Twin rudder / brake pedals in forward footwell
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.16, 0.03 }, .bevel = 0.006 } }, .pos = .{ -0.16, 0.48, -0.84 }, .rot = .{ -24, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.16, 0.03 }, .bevel = 0.006 } }, .pos = .{ 0.16, 0.48, -0.84 }, .rot = .{ -24, 0, 0 }, .material = .titanium },
 
-                // Throttle quadrant. E raises the lever, Q lowers it.
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.055, 0.11, 0.07 }, .bevel = 0.006 } }, .pos = .{ -0.40, 1.08, -0.60 }, .material = .bezel },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.006, 0.08, 0.004 } } }, .pos = .{ -0.372, 1.09, -0.56 }, .material = .tick },
+                // Left & Right Side Consoles (sculpted tubs flanking the pilot seat)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.36, 0.78 }, .bevel = 0.016 } }, .pos = .{ -0.38, 0.68, -0.42 }, .material = .console_putty },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.36, 0.78 }, .bevel = 0.016 } }, .pos = .{ 0.38, 0.68, -0.42 }, .material = .console_putty },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.19, 0.04, 0.80 }, .bevel = 0.008 } }, .pos = .{ -0.38, 0.87, -0.42 }, .material = .dash_matte },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.19, 0.04, 0.80 }, .bevel = 0.008 } }, .pos = .{ 0.38, 0.87, -0.42 }, .material = .dash_matte },
+
+                // LEFT CONSOLE: Slotted Throttle & Reverse-Detent Quadrant
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.11, 0.05, 0.24 }, .bevel = 0.008 } }, .pos = .{ -0.36, 0.91, -0.58 }, .material = .bezel },
+                // Forward track tick strip + rear hazard-striped REV gate
+                .{ .shape = .{ .box = .{ .dim = .{ 0.012, 0.006, 0.13 } } }, .pos = .{ -0.33, 0.938, -0.62 }, .material = .tick },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.022, 0.007, 0.065 } } }, .pos = .{ -0.33, 0.938, -0.50 }, .material = .hazard },
                 .{
                     .name = "throttle_lever",
-                    .pos = .{ -0.40, 1.10, -0.58 },
-                    .rot = .{ "-28 + 56 * skiff_throttle", 0, 0 },
+                    .pos = .{ -0.36, 0.92, -0.58 },
+                    .rot = .{ "clamp(skiff_throttle, -0.45, 1.0) * -38.0", 0, 0 },
                     .children = .{
-                        .{ .shape = .{ .box = .{ .dim = .{ 0.012, 0.07, 0.012 } } }, .pos = .{ 0.0, 0.03, 0.0 }, .material = .titanium },
-                        .{ .shape = .{ .sphere = .{ .r = 0.014, .rings = 6, .sectors = 8 } }, .pos = .{ 0.0, 0.07, 0.0 }, .material = .hazard },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.014, 0.095, 0.018 } } }, .pos = .{ 0.0, 0.045, 0.0 }, .material = .titanium },
+                        // Ergonomic T-handle crossbar + thumb reverse button
+                        .{ .shape = .{ .cylinder = .{ .r = 0.016, .h = 0.088, .sides = 12 } }, .pos = .{ 0.0, 0.095, 0.0 }, .rot = .{ 0, 0, 90 }, .material = .grip_rubber },
+                        .{ .shape = .{ .sphere = .{ .r = 0.009, .rings = 6, .sectors = 8 } }, .pos = .{ 0.046, 0.095, 0.0 }, .material = .lamp_rev },
                     },
                 },
                 .{
-                    .pos = .{ -0.40, 1.01, -0.56 },
-                    .screen = .{ .size = .{ 0.08, 0.02 }, .theme = .amber, .mode = .label, .title = "THRTL" },
+                    .shape = .{ .tube = .{
+                        .points = .{ .{ -0.38, 0.90, -0.68 }, .{ -0.36, 0.94, -0.74 }, .{ -0.28, 0.96, -0.80 } },
+                        .r = 0.007,
+                        .sides = 6,
+                    } },
+                    .material = .grip_rubber,
                 },
+                // Canopy / Seat Egress Latch Handle on left console
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.03, 0.08 }, .bevel = 0.006 } }, .pos = .{ -0.36, 0.90, -0.36 }, .material = .hazard },
 
-                // Stick. Pitch and roll show on the column.
-                .{ .shape = .{ .cylinder = .{ .r = 0.028, .h = 0.018, .sides = 12 } }, .pos = .{ 0.40, 1.04, -0.52 }, .material = .bezel },
+                // RIGHT CONSOLE: Sculpted Side-Stick Flight Controller & QTP Tightbeam Radio
+                .{ .shape = .{ .cylinder = .{ .r = 0.038, .h = 0.025, .sides = 14 } }, .pos = .{ 0.36, 0.90, -0.56 }, .material = .grip_rubber },
+                .{ .shape = .{ .torus = .{ .major = 0.030, .minor = 0.008, .sides = 14, .tube_sides = 6 } }, .pos = .{ 0.36, 0.916, -0.56 }, .rot = .{ 90, 0, 0 }, .material = .grip_rubber },
                 .{
                     .name = "stick",
-                    .pos = .{ 0.40, 1.05, -0.52 },
-                    .rot = .{ "clamp(skiff_pitch_deg, -28, 28) * 0.4", 0, "clamp(-skiff_roll_deg, -36, 36) * 0.35" },
+                    .pos = .{ 0.36, 0.92, -0.56 },
+                    .rot = .{ "clamp(skiff_pitch_deg, -28, 28) * 0.45", 0, "clamp(-skiff_roll_deg, -36, 36) * 0.40" },
                     .children = .{
-                        .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 0.11, .sides = 10 } }, .pos = .{ 0.0, 0.05, 0.0 }, .material = .titanium },
-                        .{ .shape = .{ .sphere = .{ .r = 0.022, .rings = 8, .sectors = 10 } }, .pos = .{ 0.0, 0.11, 0.0 }, .material = .grip },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 0.10, .sides = 12 } }, .pos = .{ 0.0, 0.048, 0.0 }, .rot = .{ 8, 0, 0 }, .material = .grip_rubber },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.034, 0.042, 0.044 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.102, -0.008 }, .material = .grip_rubber },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.010, 0.018, 0.012 } } }, .pos = .{ 0.0, 0.095, -0.032 }, .material = .trigger_red },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.007, .h = 0.010, .sides = 8 } }, .pos = .{ -0.006, 0.125, -0.004 }, .material = .titanium },
                     },
                 },
-
-                // Airlock lamps and status, kept on the glare shield
-                .{ .shape = .{ .sphere = .{ .r = 0.016, .rings = 8, .sectors = 10 } }, .pos = .{ -0.16, 1.175, -0.74 }, .material = .lamp_seal },
-                .{ .shape = .{ .sphere = .{ .r = 0.016, .rings = 8, .sectors = 10 } }, .pos = .{ 0.0, 1.188, -0.76 }, .material = .lamp_vac },
-                .{ .shape = .{ .sphere = .{ .r = 0.016, .rings = 8, .sectors = 10 } }, .pos = .{ 0.16, 1.175, -0.74 }, .material = .lamp_door },
+                // QTP Tightbeam Radio Box + Handset + Indicator Lamp on right console
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.055, 0.16 }, .bevel = 0.008 } }, .pos = .{ 0.37, 0.915, -0.36 }, .material = .bezel },
+                .{ .shape = .{ .sphere = .{ .r = 0.009, .rings = 6, .sectors = 8 } }, .pos = .{ 0.33, 0.946, -0.40 }, .material = .lamp_qtp },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.038, 0.026, 0.11 }, .bevel = 0.008 } }, .pos = .{ 0.39, 0.955, -0.35 }, .material = .grip_rubber },
                 .{
-                    .pos = .{ 0.0, 1.255, -0.72 },
-                    .screen = .{
-                        .size = .{ 0.36, 0.04 },
-                        .theme = .amber,
-                        .mode = .label,
-                        .title = "STATION OPEN",
-                        .states = .{
-                            .{ .when = "station_sealed & !bay_clear", .title = "SEALED • PUMPING DOWN" },
-                            .{ .when = "station_sealed & bay_clear & !hangar_doors_open", .theme = .cyan, .title = "VACUUM • OPEN EXTERIOR" },
-                            .{ .when = "hangar_doors_open", .theme = .green, .title = "EXTERIOR OPEN • FLY" },
+                    .shape = .{ .tube = .{
+                        .points = .{ .{ 0.39, 0.95, -0.29 }, .{ 0.42, 0.91, -0.26 }, .{ 0.38, 0.90, -0.28 } },
+                        .r = 0.005,
+                        .sides = 6,
+                    } },
+                    .material = .grip_rubber,
+                },
+
+                // =========================================================================
+                // 3. SCULPTED SINGLE-PILOT DASH & NON-OVERLAPPING TILTED INSTRUMENT BINNACLE
+                //    Trim glare brow at y=1.132 keeps all 4 dials & labels 100% unclipped!
+                // =========================================================================
+                // Structural lower dash bulkhead
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.90, 0.26, 0.20 }, .bevel = 0.016 } }, .pos = .{ 0.0, 0.86, -0.84 }, .material = .dash_matte },
+                // Sleek recessed anti-glare brow (tucked behind dial plane so it never overhangs gauges!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.72, 0.016, 0.085 }, .bevel = 0.005 } }, .pos = .{ 0.0, 1.132, -0.835 }, .material = .dash_matte },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.024, 0.18, 0.12 }, .bevel = 0.005 } }, .pos = .{ -0.36, 1.04, -0.82 }, .material = .dash_matte },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.024, 0.18, 0.12 }, .bevel = 0.005 } }, .pos = .{ 0.36, 1.04, -0.82 }, .material = .dash_matte },
+
+                // TILTED INSTRUMENT BINNACLE: local +Z points directly up at pilot eye (0, 1.28, -0.35)!
+                // Every layer is strictly ordered along local Z:
+                //   panel face = -0.005 | bezels = +0.002 | dial faces = +0.006 | ticks/horizon = +0.011 | needles = +0.015 | caps = +0.018
+                .{
+                    .name = "instrument_binnacle",
+                    .pos = .{ 0.0, 1.046, -0.80 },
+                    .rot = .{ -18.0, 0.0, 0.0 },
+                    .children = .{
+                        // Recessed matte instrument backing plate (front face strictly at z = -0.005)
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.69, 0.165, 0.030 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.0, -0.020 }, .material = .console_putty },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.66, 0.145, 0.006 } } }, .pos = .{ 0.0, 0.0, -0.007 }, .material = .dash_matte },
+
+                        // ---- [1] FUEL GAUGE (x = -0.245, y = 0.016) ----
+                        .{ .shape = .{ .cylinder = .{ .r = 0.044, .h = 0.012, .sides = 22 } }, .pos = .{ -0.245, 0.016, 0.002 }, .rot = .{ 90, 0, 0 }, .material = .bezel },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.037, .h = 0.006, .sides = 22 } }, .pos = .{ -0.245, 0.016, 0.006 }, .rot = .{ 90, 0, 0 }, .material = .dial_face },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.009, 0.002 } } }, .pos = .{ -0.270, 0.000, 0.011 }, .rot = .{ 0, 0, 55 }, .material = .trigger_red },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.009, 0.002 } } }, .pos = .{ -0.245, 0.045, 0.011 }, .material = .tick },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.009, 0.002 } } }, .pos = .{ -0.220, 0.000, 0.011 }, .rot = .{ 0, 0, -55 }, .material = .tick },
+                        .{
+                            .name = "fuel_needle",
+                            .pos = .{ -0.245, 0.016, 0.015 },
+                            .rot = .{ 0, 0, "120 - 240 * clamp(skiff_fuel, 0.0, 1.0)" },
+                            .children = .{
+                                .{ .shape = .{ .box = .{ .dim = .{ 0.0035, 0.028, 0.002 } } }, .pos = .{ 0.0, 0.012, 0.0 }, .material = .needle },
+                            },
+                        },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0055, .rings = 6, .sectors = 8 } }, .pos = .{ -0.245, 0.016, 0.018 }, .material = .titanium },
+                        .{
+                            .pos = .{ -0.245, -0.042, 0.008 },
+                            .screen = .{ .size = .{ 0.072, 0.018 }, .theme = .amber, .mode = .label, .title = "FUEL" },
+                        },
+
+                        // ---- [2] AIRSPEED & REVERSE GAUGE (x = -0.085, y = 0.018) ----
+                        .{ .shape = .{ .cylinder = .{ .r = 0.046, .h = 0.012, .sides = 22 } }, .pos = .{ -0.085, 0.018, 0.002 }, .rot = .{ 90, 0, 0 }, .material = .bezel },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.039, .h = 0.006, .sides = 22 } }, .pos = .{ -0.085, 0.018, 0.006 }, .rot = .{ 90, 0, 0 }, .material = .dial_face },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.003, 0.009, 0.002 } } }, .pos = .{ -0.085, 0.049, 0.011 }, .material = .tick },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.009, 0.003, 0.002 } } }, .pos = .{ -0.054, 0.018, 0.011 }, .material = .tick },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.009, 0.003, 0.002 } } }, .pos = .{ -0.116, 0.018, 0.011 }, .material = .lamp_rev },
+                        .{
+                            .name = "speed_needle",
+                            .pos = .{ -0.085, 0.018, 0.015 },
+                            .rot = .{ 0, 0, "135 - 270 * clamp(skiff_speed / 48.0, -0.35, 1.0)" },
+                            .children = .{
+                                .{ .shape = .{ .box = .{ .dim = .{ 0.0035, 0.030, 0.002 } } }, .pos = .{ 0.0, 0.013, 0.0 }, .material = .needle },
+                            },
+                        },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0055, .rings = 6, .sectors = 8 } }, .pos = .{ -0.085, 0.018, 0.018 }, .material = .titanium },
+                        .{
+                            .pos = .{ -0.085, -0.042, 0.008 },
+                            .screen = .{
+                                .size = .{ 0.078, 0.018 },
+                                .theme = .amber,
+                                .mode = .label,
+                                .title = "SPD",
+                                .states = .{
+                                    .{ .when = "skiff_reverse", .theme = .nixie, .title = "REV THR" },
+                                },
+                            },
+                        },
+
+                        // ---- [3] ARTIFICIAL HORIZON / ATTITUDE ADI (x = +0.080, y = 0.018) ----
+                        .{ .shape = .{ .cylinder = .{ .r = 0.050, .h = 0.012, .sides = 24 } }, .pos = .{ 0.080, 0.018, 0.002 }, .rot = .{ 90, 0, 0 }, .material = .bezel },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.042, .h = 0.006, .sides = 24 } }, .pos = .{ 0.080, 0.018, 0.006 }, .rot = .{ 90, 0, 0 }, .material = .dial_face },
+                        .{
+                            .name = "horizon",
+                            .pos = .{ 0.080, "0.018 + clamp(skiff_pitch_deg, -22, 22) * -0.0007", 0.011 },
+                            .rot = .{ 0, 0, "-skiff_roll_deg" },
+                            .children = .{
+                                .{ .shape = .{ .box = .{ .dim = .{ 0.054, 0.022, 0.002 } } }, .pos = .{ 0.0, 0.011, 0.0 }, .material = .horizon_sky },
+                                .{ .shape = .{ .box = .{ .dim = .{ 0.054, 0.022, 0.002 } } }, .pos = .{ 0.0, -0.011, 0.0 }, .material = .horizon_gnd },
+                                .{ .shape = .{ .box = .{ .dim = .{ 0.056, 0.003, 0.003 } } }, .pos = .{ 0.0, 0.0, 0.001 }, .material = .needle },
+                            },
+                        },
+                        // Fixed aircraft reference wings + 4 live RCS thruster annunciator pips around ATT!
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.018, 0.003, 0.002 } } }, .pos = .{ 0.064, 0.018, 0.016 }, .material = .skiff_stripe },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.018, 0.003, 0.002 } } }, .pos = .{ 0.096, 0.018, 0.016 }, .material = .skiff_stripe },
+                        .{ .shape = .{ .sphere = .{ .r = 0.004, .rings = 5, .sectors = 8 } }, .pos = .{ 0.080, 0.018, 0.017 }, .material = .skiff_stripe },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0042, .rings = 5, .sectors = 8 } }, .pos = .{ 0.080, 0.072, 0.008 }, .material = .rcs_pip_dn },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0042, .rings = 5, .sectors = 8 } }, .pos = .{ 0.080, -0.028, 0.008 }, .material = .rcs_pip_up },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0042, .rings = 5, .sectors = 8 } }, .pos = .{ 0.024, 0.018, 0.008 }, .material = .rcs_pip_l },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0042, .rings = 5, .sectors = 8 } }, .pos = .{ 0.136, 0.018, 0.008 }, .material = .rcs_pip_r },
+                        .{
+                            .pos = .{ 0.080, -0.042, 0.008 },
+                            .screen = .{ .size = .{ 0.072, 0.018 }, .theme = .cyan, .mode = .label, .title = "ATT" },
+                        },
+
+                        // ---- [4] TARGET NAV BEACON SCOPE (x = +0.245, y = 0.016) ----
+                        .{ .shape = .{ .cylinder = .{ .r = 0.046, .h = 0.012, .sides = 22 } }, .pos = .{ 0.245, 0.016, 0.002 }, .rot = .{ 90, 0, 0 }, .material = .bezel },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.039, .h = 0.006, .sides = 22 } }, .pos = .{ 0.245, 0.016, 0.006 }, .rot = .{ 90, 0, 0 }, .material = .dial_face },
+                        .{ .shape = .{ .torus = .{ .major = 0.026, .minor = 0.0015, .sides = 18, .tube_sides = 6 } }, .pos = .{ 0.245, 0.016, 0.011 }, .material = .tick },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.056, 0.0015, 0.0015 } } }, .pos = .{ 0.245, 0.016, 0.011 }, .material = .chevron },
+                        .{ .shape = .{ .box = .{ .dim = .{ 0.0015, 0.056, 0.0015 } } }, .pos = .{ 0.245, 0.016, 0.011 }, .material = .chevron },
+                        .{
+                            .name = "landing_beacon",
+                            .pos = .{ "0.245 + 0.026 * skiff_beacon_x", "0.016 + 0.026 * skiff_beacon_y", 0.016 },
+                            .children = .{
+                                .{ .shape = .{ .sphere = .{ .r = 0.007, .rings = 6, .sectors = 8 } }, .material = .beacon_dot },
+                            },
+                        },
+                        .{
+                            .pos = .{ 0.245, -0.042, 0.008 },
+                            .screen = .{ .size = .{ 0.076, 0.018 }, .theme = .green, .mode = .label, .title = "NAV" },
+                        },
+
+                        // ---- Annunciator Warning Lamps & Airlock Readout Strip (y = -0.064) ----
+                        .{ .shape = .{ .sphere = .{ .r = 0.0065, .rings = 6, .sectors = 8 } }, .pos = .{ -0.28, -0.064, 0.008 }, .material = .lamp_line },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0065, .rings = 6, .sectors = 8 } }, .pos = .{ -0.19, -0.064, 0.008 }, .material = .lamp_seal },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0065, .rings = 6, .sectors = 8 } }, .pos = .{ -0.13, -0.064, 0.008 }, .material = .lamp_vac },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0065, .rings = 6, .sectors = 8 } }, .pos = .{ 0.14, -0.064, 0.008 }, .material = .lamp_door },
+                        .{ .shape = .{ .sphere = .{ .r = 0.0065, .rings = 6, .sectors = 8 } }, .pos = .{ 0.26, -0.064, 0.008 }, .material = .lamp_rev },
+                        .{
+                            .pos = .{ 0.0, -0.064, 0.008 },
+                            .screen = .{
+                                .size = .{ 0.21, 0.017 },
+                                .theme = .amber,
+                                .mode = .label,
+                                .title = "STATION OPEN",
+                                .states = .{
+                                    .{ .when = "fuel_line & station_sealed", .theme = .nixie, .title = "UNPLUG FUEL LINE" },
+                                    .{ .when = "station_sealed & !bay_clear", .title = "SEALED • PUMPING" },
+                                    .{ .when = "station_sealed & bay_clear & !hangar_doors_open", .theme = .cyan, .title = "VACUUM • OPEN BAY" },
+                                    .{ .when = "hangar_doors_open", .theme = .green, .title = "FLIGHT READY" },
+                                },
+                            },
                         },
                     },
                 },
-            },
-        },
-        // Lived-in wear: scuffs, tape, and handled edges.
-        .{
-            .name = "skiff_wear_marks",
-            .role = .props,
-            .children = .{
-                // Scuffs on the canopy sill / entry edge
-                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.01, 0.04 } } }, .pos = .{ -0.32, 0.80, 0.18 }, .rot = .{ 12, 0, 0 }, .material = .scuff_dark },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.01, 0.035 } } }, .pos = .{ 0.36, 0.80, 0.16 }, .rot = .{ 12, 0, 0 }, .material = .scuff_rub },
-                // Finger/grime rubs around throttle/yoke reach area on the dash
-                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.003, 0.06 } } }, .pos = .{ 0.40, 0.962, -0.18 }, .rot = .{ 0, -10, 0 }, .material = .grime_streak },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.003, 0.05 } } }, .pos = .{ -0.26, 0.962, -0.24 }, .rot = .{ 0, 14, 0 }, .material = .scuff_rub },
-                // Tape patch on a side console panel (field repair)
-                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.05, 0.003 } } }, .pos = .{ -0.72, 0.86, -0.10 }, .rot = .{ 0, 90, -6 }, .material = .tape_patch },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.07, 0.04, 0.003 } } }, .pos = .{ -0.72, 0.92, -0.12 }, .rot = .{ 0, 90, 4 }, .material = .tape_patch },
-                // Worn paint on the port sill where boots scuff on entry
-                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.02, 0.01 } } }, .pos = .{ -0.55, 0.70, 0.30 }, .material = .worn_paint },
+
+                // Center Lower Push-Button Sub-Panel (Airlock remotes: Station Seal & Exterior Doors)
+                .{
+                    .pos = .{ 0.0, 0.90, -0.73 },
+                    .rot = .{ -38.0, 0.0, 0.0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 0.055, 0.025 }, .bevel = 0.005 } }, .pos = .{ 0.0, 0.0, -0.010 }, .material = .bezel },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.085, 0.032, 0.014 }, .bevel = 0.004 } }, .pos = .{ -0.11, 0.0, 0.006 }, .material = .lamp_seal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.085, 0.032, 0.014 }, .bevel = 0.004 } }, .pos = .{ 0.11, 0.0, 0.006 }, .material = .lamp_door },
+                        // Guarded silver toggle switches in the middle
+                        .{ .shape = .{ .cylinder = .{ .r = 0.004, .h = 0.022, .sides = 8 } }, .pos = .{ -0.025, 0.0, 0.010 }, .rot = .{ 75, 0, 0 }, .material = .titanium },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.004, .h = 0.022, .sides = 8 } }, .pos = .{ 0.025, 0.0, 0.010 }, .rot = .{ 75, 0, 0 }, .material = .titanium },
+                    },
+                },
+
+                // =========================================================================
+                // 4. UNOBSTRUCTED WRAP-AROUND CANOPY & OVERHEAD SWITCH BROW
+                //    Clear forward sightline from y = 1.11 to y = 1.68 — NO horizontal crossbars!
+                // =========================================================================
+                // Angled slim A-pillars at x = +-0.49
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.036, 0.64, 0.045 }, .bevel = 0.008 } }, .pos = .{ -0.49, 1.38, -0.78 }, .rot = .{ 26, 0, -6 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.036, 0.64, 0.045 }, .bevel = 0.008 } }, .pos = .{ 0.49, 1.38, -0.78 }, .rot = .{ 26, 0, 6 }, .material = .titanium },
+                // High overhead canopy arch & breaker rail (at y = 1.69, well above forward gaze)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 0.045, 0.14 }, .bevel = 0.010 } }, .pos = .{ 0.0, 1.69, -0.60 }, .material = .hull_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.012, 0.03 } } }, .pos = .{ 0.0, 1.665, -0.64 }, .material = .chevron },
+                // Aft cockpit pressure bulkhead with rear observation window & sloped fastback strakes
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.06, 0.72, 0.09 }, .bevel = 0.016 } }, .pos = .{ 0.0, 0.78, 0.24 }, .material = .shell_inner },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.56, 0.09 }, .bevel = 0.014 } }, .pos = .{ -0.39, 1.40, 0.24 }, .material = .hull_main },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.56, 0.09 }, .bevel = 0.014 } }, .pos = .{ 0.39, 1.40, 0.24 }, .material = .hull_main },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.54, 0.44, 0.014 } } }, .pos = .{ 0.0, 1.40, 0.24 }, .material = .canopy },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 0.16, 0.52, 0.88 } } }, .pos = .{ -0.42, 1.38, 0.70 }, .material = .hull_main },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 0.16, 0.52, 0.88 } } }, .pos = .{ 0.42, 1.38, 0.70 }, .material = .hull_main },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.02, 0.06, 0.88 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.70, -0.16 }, .material = .hull_main },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 0.07, 0.90 } } }, .pos = .{ 0.0, 1.71, -0.16 }, .material = .skiff_stripe },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.07, 0.62, 1.18 }, .bevel = 0.012 } }, .pos = .{ -0.52, 0.72, -0.35 }, .material = .hull_main },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.07, 0.62, 1.18 }, .bevel = 0.012 } }, .pos = .{ 0.52, 0.72, -0.35 }, .material = .hull_main },
+                // Crystal-clear forward & side canopy panes (transmission = 0.78 < 0.90, non-plasma pass)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.96, 0.66, 0.012 } } }, .pos = .{ 0.0, 1.39, -0.82 }, .rot = .{ 26, 0, 0 }, .material = .canopy },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.012, 0.58, 0.82 } } }, .pos = .{ -0.50, 1.34, -0.36 }, .material = .canopy },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.012, 0.58, 0.82 } } }, .pos = .{ 0.50, 1.34, -0.36 }, .material = .canopy },
+
+                // =========================================================================
+                // 5. FULL MINI-CARGO SKIFF MK-I EXTERIOR HULL (visible in 1st & 3rd person!)
+                // =========================================================================
+                // Tapered forward nose cowl & retro-thruster ports (visibly sloping away ahead of windshield)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 0.52, 0.88 }, .bevel = 0.06 } }, .pos = .{ 0.0, 0.68, -1.28 }, .material = .hull_main },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 0.86, 0.24, 0.82 } } }, .pos = .{ 0.0, 0.96, -1.32 }, .rot = .{ 0, 180, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.68, 0.34, 0.56 }, .bevel = 0.05 } }, .pos = .{ 0.0, 0.60, -1.92 }, .material = .hull_main },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.98, 0.08, 0.22 } } }, .pos = .{ 0.0, 0.84, -1.16 }, .material = .skiff_stripe },
+                // External Port-Side Deuterium Fuel Intake Port (where QTP Fuel Drone D-09 couples!)
+                .{
+                    .name = "external_fuel_port",
+                    .pos = .{ -0.50, 0.80, -1.08 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.06, 0.16, 0.18 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.0, 0.0 }, .material = .hull_dark },
+                        .{ .shape = .{ .torus = .{ .major = 0.050, .minor = 0.012, .sides = 16, .tube_sides = 6 } }, .pos = .{ -0.028, 0.0, 0.0 }, .rot = .{ 0, 90, 0 }, .material = .copper },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.036, .h = 0.032, .sides = 14 } }, .pos = .{ -0.020, 0.0, 0.0 }, .rot = .{ 0, 0, 90 }, .material = .bezel },
+                        .{ .shape = .{ .torus = .{ .major = 0.064, .minor = 0.008, .sides = 16, .tube_sides = 6 } }, .pos = .{ -0.022, 0.0, 0.0 }, .rot = .{ 0, 90, 0 }, .material = .lamp_drone_refuel },
+                    },
+                },
+                // Forward Retro-Thruster Nozzles (glow bright amber when braking or holding Q in reverse!)
+                .{ .shape = .{ .cylinder = .{ .r = 0.075, .h = 0.12, .sides = 12 } }, .pos = .{ -0.26, 0.60, -2.20 }, .rot = .{ 90, 0, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r = 0.075, .h = 0.12, .sides = 12 } }, .pos = .{ 0.26, 0.60, -2.20 }, .rot = .{ 90, 0, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.065, 0.065, 0.22 }, .rings = 6, .sectors = 10 } }, .pos = .{ -0.26, 0.60, -2.30 }, .scale = .{ "rev_thrust", "rev_thrust", "rev_thrust" }, .material = .plume_retro },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.065, 0.065, 0.22 }, .rings = 6, .sectors = 10 } }, .pos = .{ 0.26, 0.60, -2.30 }, .scale = .{ "rev_thrust", "rev_thrust", "rev_thrust" }, .material = .plume_retro },
+
+                // 4-CORNER QUAD RCS ATTITUDE VERNIER PODS & CONICAL GAS PLUMES
+                // Forward Nose-Cheek RCS Pods at x = +-0.46, y = 0.98, z = -1.46 (visible right out front canopy AND in 3rd person!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.11, 0.18 }, .bevel = 0.02 } }, .pos = .{ -0.46, 0.98, -1.46 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.11, 0.18 }, .bevel = 0.02 } }, .pos = .{ 0.46, 0.98, -1.46 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.030, .r_top = 0.018, .h = 0.06, .sides = 10 } }, .pos = .{ -0.45, 1.05, -1.46 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.030, .r_top = 0.018, .h = 0.06, .sides = 10 } }, .pos = .{ 0.45, 1.05, -1.46 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.028, .r_top = 0.016, .h = 0.06, .sides = 10 } }, .pos = .{ -0.52, 0.94, -1.46 }, .rot = .{ 0, 0, 52 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.028, .r_top = 0.016, .h = 0.06, .sides = 10 } }, .pos = .{ 0.52, 0.94, -1.46 }, .rot = .{ 0, 0, -52 }, .material = .hull_dark },
+                // Forward Nose RCS Plumes (erupt BEFORE hull rotates!)
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.045, 0.24, 0.045 }, .rings = 6, .sectors = 8 } }, .pos = .{ -0.45, "1.08 + 0.18 * rcs_np_up", -1.46 }, .scale = .{ "rcs_np_up", "rcs_np_up", "rcs_np_up" }, .material = .plume_rcs },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.045, 0.24, 0.045 }, .rings = 6, .sectors = 8 } }, .pos = .{ 0.45, "1.08 + 0.18 * rcs_ns_up", -1.46 }, .scale = .{ "rcs_ns_up", "rcs_ns_up", "rcs_ns_up" }, .material = .plume_rcs },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.045, 0.22, 0.045 }, .rings = 6, .sectors = 8 } }, .pos = .{ "-0.55 - 0.12 * rcs_np_dn", "0.91 - 0.12 * rcs_np_dn", -1.46 }, .rot = .{ 0, 0, 52 }, .scale = .{ "rcs_np_dn", "rcs_np_dn", "rcs_np_dn" }, .material = .plume_rcs },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.045, 0.22, 0.045 }, .rings = 6, .sectors = 8 } }, .pos = .{ "0.55 + 0.12 * rcs_ns_dn", "0.91 - 0.12 * rcs_ns_dn", -1.46 }, .rot = .{ 0, 0, -52 }, .scale = .{ "rcs_ns_dn", "rcs_ns_dn", "rcs_ns_dn" }, .material = .plume_rcs },
+
+                // Aft Quarter RCS Pods & Plumes at x = +-0.64, y = 1.06, z = 1.78 (clearly visible in 3rd-person chaser!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.14, 0.20 }, .bevel = 0.02 } }, .pos = .{ -0.64, 1.06, 1.78 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.14, 0.20 }, .bevel = 0.02 } }, .pos = .{ 0.64, 1.06, 1.78 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.032, .r_top = 0.018, .h = 0.06, .sides = 10 } }, .pos = .{ -0.64, 1.15, 1.78 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.032, .r_top = 0.018, .h = 0.06, .sides = 10 } }, .pos = .{ 0.64, 1.15, 1.78 }, .material = .hull_dark },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.05, 0.26, 0.05 }, .rings = 6, .sectors = 8 } }, .pos = .{ -0.64, "1.18 + 0.20 * rcs_ap_up", 1.78 }, .scale = .{ "rcs_ap_up", "rcs_ap_up", "rcs_ap_up" }, .material = .plume_rcs },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.05, 0.26, 0.05 }, .rings = 6, .sectors = 8 } }, .pos = .{ 0.64, "1.18 + 0.20 * rcs_as_up", 1.78 }, .scale = .{ "rcs_as_up", "rcs_as_up", "rcs_as_up" }, .material = .plume_rcs },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.05, 0.24, 0.05 }, .rings = 6, .sectors = 8 } }, .pos = .{ "-0.70 - 0.10 * rcs_ap_dn", "0.96 - 0.16 * rcs_ap_dn", 1.78 }, .rot = .{ 0, 0, 32 }, .scale = .{ "rcs_ap_dn", "rcs_ap_dn", "rcs_ap_dn" }, .material = .plume_rcs },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.05, 0.24, 0.05 }, .rings = 6, .sectors = 8 } }, .pos = .{ "0.70 + 0.10 * rcs_as_dn", "0.96 - 0.16 * rcs_as_dn", 1.78 }, .rot = .{ 0, 0, -32 }, .scale = .{ "rcs_as_dn", "rcs_as_dn", "rcs_as_dn" }, .material = .plume_rcs },
+
+                // Aft main fuselage spine & external strapped cargo saddle-pods
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.18, 0.78, 1.95 }, .bevel = 0.07 } }, .pos = .{ 0.0, 0.74, 1.18 }, .material = .hull_main },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.56, 1.48 }, .bevel = 0.04 } }, .pos = .{ -0.78, 0.72, 0.88 }, .material = .cargo_pod },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.56, 1.48 }, .bevel = 0.04 } }, .pos = .{ 0.78, 0.72, 0.88 }, .material = .cargo_pod },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.45, 0.59, 0.06 } } }, .pos = .{ -0.78, 0.72, 0.52 }, .material = .skiff_stripe },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.45, 0.59, 0.06 } } }, .pos = .{ -0.78, 0.72, 1.24 }, .material = .skiff_stripe },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.45, 0.59, 0.06 } } }, .pos = .{ 0.78, 0.72, 0.52 }, .material = .skiff_stripe },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.45, 0.59, 0.06 } } }, .pos = .{ 0.78, 0.72, 1.24 }, .material = .skiff_stripe },
+
+                // Stub wings + orange recognition tips + red/green nav strobes
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.28, 0.07, 1.42 }, .bevel = 0.02 } }, .pos = .{ -1.28, 0.56, 0.65 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.28, 0.07, 1.42 }, .bevel = 0.02 } }, .pos = .{ 1.28, 0.56, 0.65 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.06, 0.68 }, .bevel = 0.015 } }, .pos = .{ -1.96, 0.58, 0.82 }, .rot = .{ 0, 0, 12 }, .material = .skiff_stripe },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.06, 0.68 }, .bevel = 0.015 } }, .pos = .{ 1.96, 0.58, 0.82 }, .rot = .{ 0, 0, -12 }, .material = .skiff_stripe },
+                .{ .shape = .{ .sphere = .{ .r = 0.045, .rings = 5, .sectors = 8 } }, .pos = .{ -2.16, 0.62, 0.82 }, .material = .strobe_port },
+                .{ .shape = .{ .sphere = .{ .r = 0.045, .rings = 5, .sectors = 8 } }, .pos = .{ 2.16, 0.62, 0.82 }, .material = .strobe_stbd },
+
+                // Twin Vectored Main Engine Nacelles + Central Drive Bell + Throttle-Reactive Plasma Plumes!
+                .{ .shape = .{ .cylinder = .{ .r = 0.20, .h = 1.32, .sides = 14 } }, .pos = .{ -1.02, 0.52, 1.18 }, .rot = .{ 90, 0, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r = 0.20, .h = 1.32, .sides = 14 } }, .pos = .{ 1.02, 0.52, 1.18 }, .rot = .{ 90, 0, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r = 0.26, .h = 0.42, .sides = 16 } }, .pos = .{ 0.0, 0.68, 2.28 }, .rot = .{ 90, 0, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .torus = .{ .major = 0.25, .minor = 0.025, .sides = 16, .tube_sides = 6 } }, .pos = .{ 0.0, 0.68, 2.48 }, .material = .copper },
+                // Glowing plasma exhaust cones (grow with forward throttle!)
+                 .{ .shape = .{ .sphere = .{ .radii = .{ 0.14, 0.14, 0.42 }, .rings = 7, .sectors = 10 } }, .pos = .{ -1.02, 0.52, "1.88 + 0.26 * fwd_thrust" }, .scale = .{ "fwd_thrust", "fwd_thrust", "fwd_thrust" }, .material = .plume_main },
+                 .{ .shape = .{ .sphere = .{ .radii = .{ 0.14, 0.14, 0.42 }, .rings = 7, .sectors = 10 } }, .pos = .{ 1.02, 0.52, "1.88 + 0.26 * fwd_thrust" }, .scale = .{ "fwd_thrust", "fwd_thrust", "fwd_thrust" }, .material = .plume_main },
+                 .{ .shape = .{ .sphere = .{ .radii = .{ 0.19, 0.19, 0.58 }, .rings = 7, .sectors = 12 } }, .pos = .{ 0.0, 0.68, "2.52 + 0.35 * fwd_thrust" }, .scale = .{ "fwd_thrust", "fwd_thrust", "fwd_thrust" }, .material = .plume_main },
+
+                // Dorsal telemetry mast + Heavy tubular landing skids
+                .{ .shape = .{ .cylinder = .{ .r = 0.028, .h = 0.48, .sides = 8 } }, .pos = .{ 0.0, 1.38, 1.35 }, .rot = .{ -16, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .sphere = .{ .r = 0.05, .rings = 5, .sectors = 8 } }, .pos = .{ 0.0, 1.62, 1.42 }, .material = .chevron },
+                .{ .shape = .{ .cylinder = .{ .r = 0.045, .h = 2.65, .sides = 10 } }, .pos = .{ -0.58, 0.06, -0.10 }, .rot = .{ 90, 0, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r = 0.045, .h = 2.65, .sides = 10 } }, .pos = .{ 0.58, 0.06, -0.10 }, .rot = .{ 90, 0, 0 }, .material = .hull_dark },
+                .{ .shape = .{ .cylinder = .{ .r = 0.04, .h = 0.34, .sides = 8 } }, .pos = .{ -0.52, 0.22, -0.95 }, .rot = .{ 0, 0, -14 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.04, .h = 0.34, .sides = 8 } }, .pos = .{ 0.52, 0.22, -0.95 }, .rot = .{ 0, 0, 14 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.04, .h = 0.34, .sides = 8 } }, .pos = .{ -0.52, 0.22, 0.85 }, .rot = .{ 0, 0, -14 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.04, .h = 0.34, .sides = 8 } }, .pos = .{ 0.52, 0.22, 0.85 }, .rot = .{ 0, 0, 14 }, .material = .titanium },
             },
         },
     },

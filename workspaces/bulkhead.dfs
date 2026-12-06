@@ -57,13 +57,13 @@
             },
             .{
                 .title = "Sync Hull Harmonics",
-                .instruction = "Open the Hull Harmonics Computer on the Starboard Rack (back-right wall) and run [1] Sync Spin Damper.",
+                .instruction = "Open the Hull Harmonics Computer in the port service bay and run [1] Sync Spin Damper.",
                 .done_when = .harmonics_synced,
                 .target_control = .use_harmonics_computer,
             },
             .{
                 .title = "Release Hydraulic Blast Locks",
-                .instruction = "Open the Seal Matrix Computer (glowing cyan pedestal ahead-right) and run [2] Unseal Forward Blast Gate.",
+                .instruction = "Open the Seal Terminal beside the Forward Blast Gate and run [2] Unseal Forward Blast Gate.",
                 .done_when = .spine_unlocked,
                 .target_control = .use_seal_computer,
             },
@@ -72,7 +72,7 @@
 
     .computers = .{
         .seal_matrix = .{
-            .title = "BULKHEAD B-NORTH // SEAL MATRIX",
+            .title = "SEAL TERMINAL // FORWARD BLAST GATE",
             .subtitle = "INTER-SECTOR PRESSURE & HYDRAULIC LOCK CONTROLLER",
             .theme = .cyan,
             .usage_guide = "Controls the Forward Blast Gate to Sector C-FWD Bridge Spine. Equalize Port Manifold pressure (Step 1) and lock Starboard Hull Harmonics (Step 2) first, then run [2] to retract the hydraulic blast locks.",
@@ -144,7 +144,7 @@
             },
         },
         .harmonics_rack = .{
-            .title = "RING TAU-9 // HULL HARMONICS CONSOLE",
+            .title = "PORT SERVICE BAY // HULL HARMONICS",
             .subtitle = "SPIN-GRAVITY COUPLER & FLEXURAL DAMPER RACK",
             .theme = .green,
             .usage_guide = "Deck B rotates at 0.89 G while the Forward Bridge Spine rides the axial hub bearing. Run [1] to phase-lock the magnetic damper so collar shear drops to 0.00 mm.",
@@ -161,7 +161,7 @@
                         "RING SPIN RATE  : 2.84 RPM   [0.89 G STEADY]",
                         "COLLAR SHEAR    : 0.00 mm    [PHASE LOCKED]",
                         "SERVER BLADES   : 4/4 ONLINE [COUPLER GREEN]",
-                        "> DAMPER SYNCED • PROCEED TO SEAL MATRIX COMPUTER",
+                        "> DAMPER SYNCED • PROCEED TO SEAL TERMINAL",
                     },
                 },
             },
@@ -173,12 +173,36 @@
                     .set_var = .harmonics_synced,
                     .look_at_control = .next_protocol,
                     .close_on_exec = true,
-                    .toast = "Hull harmonics synced (0.00 mm) — proceed to Seal Matrix Computer!",
+                    .toast = "Hull harmonics synced (0.00 mm) — proceed to Seal Terminal!",
                 },
                 .{
                     .label = "Run Server Blade Diagnostic",
                     .desc = "Checks packet health across all 4 modular rack blades in Bay B-South.",
                     .toast = "Rack Blades 01-04 healthy • Ring telemetry nominal",
+                },
+            },
+        },
+        .cargo_terminal = .{
+            .title = "CARGO BAY 02 // AIRLOCK TERMINAL",
+            .subtitle = "EXTERIOR DOORS • STATION AIRLOCK • PRESSURE RECOVERY",
+            .theme = .amber,
+            .usage_guide = "Unlock the Cargo Bay 02 entry only when the bay is at breathable pressure, then step through the airlock.",
+            .lines = .{
+                "CARGO BAY       : STARBOARD BERTH",
+                "EXTERIOR DOORS  : SECURED BY HOST",
+                "STATION DOORS   : AUTOMATIC EQUALIZE",
+                "BAY PRESSURE    : CHECKING",
+                "> UNLOCK ENTRY WHEN PRESSURE IS SAFE",
+            },
+            .actions = .{
+                .{
+                    .label = "Unlock Cargo Bay Entry",
+                    .done_label = "Cargo Bay Entry Unlocked",
+                    .desc = "Releases the inner cargo-bay entry only while the bay is at breathable pressure.",
+                    .requires = "bay_pressure_safe",
+                    .set_var = .cargo_bay_entry_unlocked,
+                    .set_value = 1.0,
+                    .toast = "Cargo Bay entry unlocked — step through the airlock",
                 },
             },
         },
@@ -240,23 +264,37 @@
             .name = "summon_cargo_bay02",
             .addon = .cargo_bay02,
             .label = "CARGO BAY 02 • Airlock",
-            .prompt = "Open Cargo Bay",
+            .prompt = "Enter Cargo Bay 02",
+            .requires = "cargo_bay_entry_unlocked & bay_pressure_safe",
+            .locked_label = "CARGO BAY 02 • AIRLOCK CLOSED",
+            .locked_prompt = "Use Cargo Terminal First",
+            .locked_hint = "Unlock Cargo Bay Entry at the Cargo Terminal once pressure is breathable",
             .hint = "Open hangar",
             .done_label = "CARGO BAY 02 • OPEN",
             .done_prompt = "Step Inside",
             .done_badge = "OPEN",
-            .instructions = "Starboard cargo airlock: opens Cargo Bay 02 with the mini-cargo skiff berth. Board the skiff before the hangar will egress to Tau-9.",
-            .pos = .{ 3.06, 1.34, 0.70 },
+            .instructions = "Use the Cargo Terminal to unlock this entry at breathable pressure, then step inside to reach the skiff berth.",
+            .pos = .{ 3.06, 1.34, 2.10 },
             .normal = .{ -1.0, 0.0, 0.0 },
             .max_distance = 7.4,
         },
         .{
+            .name = "use_cargo_terminal",
+            .computer = .cargo_terminal,
+            .label = "Cargo Terminal",
+            .prompt = "Open Cargo Terminal",
+            .instructions = "Cargo Bay 02 airlock terminal: close the exterior hangar doors and open the station-side doors to recover the bay.",
+            .pos = .{ 3.04, 1.42, 2.10 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 5.2,
+        },
+        .{
             .name = "use_seal_computer",
             .computer = .seal_matrix,
-            .label = "Seal Matrix Computer",
+            .label = "Seal Terminal",
             .prompt = "Open Seal Terminal",
             .instructions = "Main bulkhead computer: inspect pressure/harmonic interlocks and unseal the Forward Blast Gate.",
-            .pos = .{ 1.86, 0.84, -1.04 },
+            .pos = .{ 1.86, 0.84, -2.62 },
             .normal = .{ -0.56, 0.0, 0.83 },
             .max_distance = 6.8,
         },
@@ -279,7 +317,7 @@
             .label = "Hull Harmonics Computer",
             .prompt = "Open Scope Console",
             .instructions = "Oscilloscope rack computer: press Space or Click to sync Ring Tau-9 spin-gravity dampers.",
-            .pos = .{ 2.86, 1.38, 2.10 },
+            .pos = .{ -2.86, 1.38, 2.10 },
             .normal = .{ -1.0, 0.0, 0.0 },
             .max_distance = 6.8,
         },
@@ -287,7 +325,8 @@
 
     // Add-on link: LIFT B-NORTH (workspaces/lift_b_north.dfs) is summoned from the call pad beside the starboard
     // lift hatch. Its load stage starts on the summon; the car is stitched into this scene (and the hatch doors
-    // open) once it "arrives". The lift's own add-on links serve Decks A-D (only this deck, B, is connected).
+    // open) once it "arrives". The lift serves Deck A (stitched on demand) and resident Deck B;
+    // Decks C and D are planned but not connected yet.
     .addons = .{
         .{
             .name = "lift_b_north",
@@ -296,8 +335,8 @@
             .pos = .{ 3.24, 0.0, -2.10 },
             .rot = .{ 0.0, -90.0, 0.0 },
             .min_load = 2.6,
-            // Walkway from the hub floor to the car (hub bounds end at x = 1.75, the car starts at x = 3.54).
-            .approach = .{ 1.55, 3.60, -2.45, -1.75 },
+            // Walkable sill matches the safe 1.32m car aisle between the door jambs.
+            .approach = .{ 1.55, 3.60, -2.76, -1.44 },
         },
         .{
             .name = "cargo_bay02",
@@ -306,6 +345,8 @@
             .pos = .{ 3.24, 0.0, 0.0 },
             .rot = .{ 0.0, -90.0, 0.0 },
             .min_load = 1.6,
+            // The approach lane stays closed until the host confirms breathable pressure.
+            .closed_var = .cargo_bay_entry_closed,
             .approach = .{ 1.55, 3.60, -0.70, 0.70 },
         },
     },
@@ -349,6 +390,9 @@
         .cargo_bay02_ready = 0.0,
         .cargo_bay02_progress = 0.0,
         .cargo_bay02_doors = 0.0,
+        // Host-published safety interlock; default is safe for a fresh, pressurized station.
+        .bay_pressure_safe = 1.0,
+        .cargo_bay_entry_unlocked = 0.0,
         .dogs_open = "smoothstep(0.0, 1.0, spine_unlocked)",
         .wheel_deg = "270.0 * smoothstep(0.0, 1.0, atmos_equalized)",
     },
@@ -621,9 +665,14 @@
                     .screen = .{ .size = .{ 0.78, 0.105 }, .theme = .plaque, .mode = .label, .title = "PORT HULL SLIT • RING TAU-9" },
                 },
 
-                // Forward Bulkhead Wall (z = -3.60) & South Return Bulkhead Wall (z = +3.60)
-                .{ .shape = .{ .box = .{ .dim = .{ 6.56, 3.36, 0.08 } } }, .pos = .{ 0.0, 1.68, -3.60 }, .material = .hull_wall },
-                .{ .shape = .{ .box = .{ .dim = .{ 6.56, 3.36, 0.08 } } }, .pos = .{ 0.0, 1.68, 3.60 }, .material = .hull_wall },
+                // Forward and south bulkhead walls are split around their door openings.
+                // Both faces now expose the pressure gates instead of hiding them behind a slab.
+                .{ .shape = .{ .box = .{ .dim = .{ 1.96, 3.36, 0.08 } } }, .pos = .{ -2.30, 1.68, -3.60 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.96, 3.36, 0.08 } } }, .pos = .{ 2.30, 1.68, -3.60 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.64, 0.74, 0.08 } } }, .pos = .{ 0.0, 2.99, -3.60 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.27, 3.36, 0.08 } } }, .pos = .{ -2.145, 1.68, 3.60 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.27, 3.36, 0.08 } } }, .pos = .{ 2.145, 1.68, 3.60 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.32, 0.74, 0.08 } } }, .pos = .{ 0.0, 2.99, 3.60 }, .material = .hull_wall },
                 // Cream lower wainscoting flanking the North & South blast gates
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.55, 0.92, 0.035 }, .bevel = 0.008 } }, .pos = .{ -2.18, 0.52, -3.54 }, .material = .hull_cream },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.55, 0.92, 0.035 }, .bevel = 0.008 } }, .pos = .{ 2.18, 0.52, -3.54 }, .material = .hull_cream },
@@ -770,8 +819,8 @@
                     .pos = .{ 3.075, 0.0, 0.0 },
                     .rot = .{ 0, -90, 0 },
                     .children = .{
-                        .{ .use = .lift_landing_leaf, .pos = .{ "-(0.34 + 0.62 * cargo_bay02_doors * (1.0 - station_sealed))", 0.0, 0.0 } },
-                        .{ .use = .lift_landing_leaf, .pos = .{ "0.34 + 0.62 * cargo_bay02_doors * (1.0 - station_sealed)", 0.0, 0.0 } },
+                        .{ .use = .lift_landing_leaf, .pos = .{ "-(0.34 + 0.62 * cargo_bay02_doors)", 0.0, 0.0 } },
+                        .{ .use = .lift_landing_leaf, .pos = .{ "0.34 + 0.62 * cargo_bay02_doors", 0.0, 0.0 } },
                     },
                 },
                 .{
@@ -838,14 +887,14 @@
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.30, 0.014, 1.44 }, .bevel = 0.004 } }, .pos = .{ 3.00, 0.007, -2.10 }, .material = .gunmetal },
                 .{ .shape = .{ .box = .{ .dim = .{ 0.048, 0.016, 1.38 } } }, .pos = .{ 2.88, 0.008, -2.10 }, .material = .hazard_trim },
 
-                // Landing doors: two leaves sliding apart on lift_b_north_doors (0 closed .. 1 open)
+                // Landing doors: leaves slide fully beyond the 1.32m framed opening when open.
                 .{
                     .name = "lift_landing_doors",
                     .pos = .{ 3.075, 0.0, -2.10 },
                     .rot = .{ 0, -90, 0 },
                     .children = .{
-                        .{ .use = .lift_landing_leaf, .pos = .{ "-(0.34 + 0.62 * lift_b_north_doors)", 0.0, 0.0 } },
-                        .{ .use = .lift_landing_leaf, .pos = .{ "0.34 + 0.62 * lift_b_north_doors", 0.0, 0.0 } },
+                        .{ .use = .lift_landing_leaf, .pos = .{ "-(0.34 + 0.70 * lift_b_north_doors)", 0.0, 0.0 } },
+                        .{ .use = .lift_landing_leaf, .pos = .{ "0.34 + 0.70 * lift_b_north_doors", 0.0, 0.0 } },
                     },
                 },
 
@@ -916,7 +965,7 @@
                 // A) Angled Cassette-Futuristic Bulkhead Pressure & Hull Telemetry Pedestal
                 .{
                     .name = "pressure_telemetry_console",
-                    .pos = .{ 2.12, 0.0, -1.22 },
+                    .pos = .{ 1.86, 0.0, -2.62 },
                     .rot = .{ 0, -34, 0 },
                     .shadow = .{ .size = .{ 0.56, 0.34 }, .offset = .{ 0, 0.003, 0 }, .opacity = 0.52 },
                     .children = .{
@@ -959,7 +1008,7 @@
                                 .theme = .cyan,
                                 .mode = .terminal,
                                 .font_scale = 0.82,
-                                .title = "BULKHEAD B-NORTH // SEAL MATRIX",
+                                .title = "SEAL TERMINAL // FORWARD GATE",
                                 .lines = .{
                                     "DECK B CORRIDOR : 101.3 kPa  [OPEN]",
                                     "SECTOR C SPINE  :  98.4 kPa  [SEALED]",
@@ -1046,10 +1095,10 @@
                     .glow = .{ .r = 0.24, .offset = .{ -0.44, 1.46, -0.14 }, .color = .{ 0.25, 0.88, 1.0 }, .intensity = "0.28 + 0.14 * slow_pulse" },
                 },
 
-                // B) Starboard South Bay (x = +3.08, z = +2.10): Hull Harmonics Scope & Server Rack
+                // B) Port South Service Bay (x = -3.08, z = +2.10): Hull Harmonics Scope & Server Rack
                 .{
-                    .name = "starboard_harmonics_rack",
-                    .pos = .{ 3.04, 0.0, 2.10 },
+                    .name = "port_harmonics_rack",
+                    .pos = .{ -3.04, 0.0, 2.10 },
                     .rot = .{ 0, -90, 0 },
                     .children = .{
                         // Recessed dark rack cabinet + titanium frame
@@ -1097,7 +1146,35 @@
                     },
                 },
 
-                // C) Port North Bay (x = -2.92, z = -2.10): High-Pressure Atmosphere Manifold & Valve Wheel
+                // C) Starboard South Bay (x = +3.08, z = +2.10): Cargo Bay 02 Airlock Terminal
+                .{
+                    .name = "starboard_cargo_terminal",
+                    .pos = .{ 3.04, 0.0, 2.10 },
+                    .rot = .{ 0, -90, 0 },
+                    .children = .{
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.18, 0.72, 0.30 }, .bevel = 0.018 } }, .pos = .{ 0.0, 0.36, 0.0 }, .material = .gunmetal },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.08, 0.10, 0.42 }, .bevel = 0.010 } }, .pos = .{ 0.0, 0.78, 0.02 }, .material = .retro_putty },
+                        .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.94, 0.44, 0.035 }, .bevel = 0.008 } }, .pos = .{ 0.0, 1.16, 0.13 }, .material = .crt_bezel_dark },
+                        .{
+                            .pos = .{ 0.0, 1.16, 0.155 },
+                            .screen = .{
+                                .size = .{ 0.88, 0.38 },
+                                .theme = .amber,
+                                .mode = .terminal,
+                                .font_scale = 0.82,
+                                .title = "CARGO BAY 02 // AIRLOCK",
+                                .lines = .{ "EXTERIOR : OPEN", "STATION  : SEALED", "BAY AIR  : 0.00 ATM", "> CLOSE EXTERIOR DOORS" },
+                                .states = .{
+                                    .{ .when = "!hangar_doors_open & !station_sealed", .theme = .green, .title = "CARGO BAY 02 // PRESSURE OK", .lines = .{ "EXTERIOR : CLOSED", "STATION  : OPEN", "BAY AIR  : EQUALIZING", "> ENTRY UNLOCKED" } },
+                                },
+                            },
+                        },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.025, .h = 0.16, .sides = 10 } }, .pos = .{ -0.44, 1.48, 0.13 }, .material = .led_amber_pulse },
+                        .{ .shape = .{ .cylinder = .{ .r = 0.025, .h = 0.16, .sides = 10 } }, .pos = .{ 0.44, 1.48, 0.13 }, .material = .led_green },
+                    },
+                },
+
+                // D) Port North Bay (x = -2.92, z = -2.10): High-Pressure Atmosphere Manifold & Valve Wheel
                 .{
                     .name = "port_pressure_manifold",
                     .pos = .{ -2.96, 0.0, -2.10 },

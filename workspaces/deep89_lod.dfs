@@ -1,0 +1,140 @@
+// =====================================================================================================
+// DEEP-89 ORBITAL HABITATION STATION // Exterior Deck B Floor & Station Shell (`deep89_lod.dfs`)
+//
+// Mounted in `tau9_space.dfs` at (0, 0, 0) wrapping cleanly around `cargo_bay_02.dfs` (whose hangar
+// mouth opens at z = -11.40 facing -Z, occupying x in [-2.66..+2.66], y in [-0.10..+4.00], z in [-11.5..0]),
+// and also mounted in `quincy_hub.dfs` at (-135, 22, 520) so turning around from Quincy shows DEEP-89!
+//
+// Models the entire Deck B floor exterior (Pressure Bulkhead B-North, Lift B-North vertical spine,
+// Sector Corridor, Cabin B-02 blister, Bay 04 Office panoramic viewport) plus Deck A lower engineering,
+// Deck C Bridge Spine & Command Bridge canopy, curved habitation ring, and solar-thermal wings —
+// without loading any interior rooms until the skiff docks back inside Cargo Bay 02.
+// =====================================================================================================
+.{
+    .space = 1,
+    .name = "DEEP-89 // Exterior Station Shell",
+    .description = "Exterior hull of orbital hab DEEP-89 — Deck B floor modules, Cargo Bay 02 hangar collar, Lift B-North spine, Deck A engineering keel, Deck C Command Bridge, and radiator wings.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .orbit,
+        .seat_eye = .{ -28.0, 14.0, -42.0 },
+        .target = .{ 0.0, 2.0, 4.0 },
+        .distance = 48.0,
+        .yaw = -30.0,
+        .pitch = -14.0,
+        .fov = 58.0,
+        .far = 6000.0,
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .dish_spin = "t * 360.0 / 16.0",
+    },
+
+    .materials = .{
+        .hull_plate = .{ .albedo = .{ 0.36, 0.40, 0.46 }, .roughness = 0.42, .metallic = 0.62, .pattern = .hull_panel, .pattern_scale = 0.35, .pattern_strength = 0.35 },
+        .hull_dark = .{ .albedo = .{ 0.15, 0.17, 0.21 }, .roughness = 0.44, .metallic = 0.72, .pattern = .hull_panel, .pattern_scale = 0.50, .pattern_strength = 0.30 },
+        .deck_b_mod = .{ .albedo = .{ 0.44, 0.48, 0.55 }, .roughness = 0.36, .metallic = 0.58, .pattern = .facade_guild, .pattern_scale = 0.28, .pattern_strength = 0.85 },
+        .deck_a_ind = .{ .albedo = .{ 0.40, 0.42, 0.46 }, .roughness = 0.48, .metallic = 0.64, .pattern = .facade_industrial, .pattern_scale = 0.30, .pattern_strength = 0.88 },
+        .titanium = .{ .albedo = .{ 0.58, 0.61, 0.66 }, .roughness = 0.28, .metallic = 0.80 },
+        .copper = .{ .albedo = .{ 0.74, 0.46, 0.28 }, .roughness = 0.30, .metallic = 0.80 },
+        .solar_wing = .{ .albedo = .{ 0.10, 0.18, 0.34 }, .roughness = 0.20, .metallic = 0.75, .pattern = .grid, .pattern_scale = 0.85, .pattern_strength = 0.55 },
+        .hazard = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 1.8, .pattern_strength = 0.48 },
+        .bio_dome = .{ .albedo = .{ 0.32, 0.68, 0.52 }, .roughness = 0.20, .pattern = .facade_dome, .pattern_scale = 0.45, .pattern_strength = 0.92 },
+        .win_warm = .{ .albedo = .{ 1.0, 0.84, 0.56 }, .roughness = 0.16, .emission = .{ 1.65, 1.25, 0.68 } },
+        .win_cyan = .{ .albedo = .{ 0.38, 0.88, 1.0 }, .roughness = 0.16, .emission = .{ 0.45, 1.55, 2.0 } },
+        .beacon_orange = .{ .albedo = .{ 1.0, 0.52, 0.14 }, .roughness = 0.18, .emission = "[2.6, 1.1, 0.22] * (0.55 + 0.45 * pulse)" },
+        .guide_green = .{ .albedo = .{ 0.25, 1.0, 0.55 }, .roughness = 0.18, .emission = .{ 0.3, 1.9, 0.8 } },
+    },
+
+    .nodes = .{
+        .{
+            .name = "deep89_exterior",
+            .children = .{
+                // =========================================================================
+                // 1. CARGO BAY 02 EXTERIOR HANGAR JACKET & APPROACH COLLAR
+                //    Leaves x in [-2.75..+2.75], y in [-0.15..+4.10], z in [-11.55..0.0] CLEAR
+                //    so the real `cargo_bay_02.dfs` interior sits flush inside!
+                // =========================================================================
+                // Outer armor plating wrapping left, right, top & bottom of Cargo Bay 02
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.10, 4.80, 12.2 }, .bevel = 0.08 } }, .pos = .{ -3.35, 2.00, -5.80 }, .material = .hull_plate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.10, 4.80, 12.2 }, .bevel = 0.08 } }, .pos = .{ 3.35, 2.00, -5.80 }, .material = .hull_plate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 7.80, 0.85, 12.2 }, .bevel = 0.08 } }, .pos = .{ 0.0, 4.58, -5.80 }, .material = .hull_plate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 7.80, 0.90, 14.4 }, .bevel = 0.08 } }, .pos = .{ 0.0, -0.62, -6.80 }, .material = .hull_dark },
+                // Extended approach lip & green/hazard docking threshold outside z = -11.55
+                .{ .shape = .{ .box = .{ .dim = .{ 5.60, 0.18, 2.60 } } }, .pos = .{ 0.0, -0.14, -12.75 }, .material = .hazard },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 0.16, 2.50 } } }, .pos = .{ -2.45, -0.04, -12.75 }, .material = .guide_green },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 0.16, 2.50 } } }, .pos = .{ 2.45, -0.04, -12.75 }, .material = .guide_green },
+                // Hangar mouth external beacon arch at z = -11.65 (clear around [-2.75..2.75, 0..4.0])
+                .{ .shape = .{ .box = .{ .dim = .{ 0.55, 4.90, 0.55 } } }, .pos = .{ -3.10, 2.05, -11.65 }, .material = .hazard },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.55, 4.90, 0.55 } } }, .pos = .{ 3.10, 2.05, -11.65 }, .material = .hazard },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.80, 0.55, 0.55 } } }, .pos = .{ 0.0, 4.45, -11.65 }, .material = .hazard },
+                .{ .shape = .{ .sphere = .{ .r = 0.34, .rings = 6, .sectors = 8 } }, .pos = .{ -3.10, 5.05, -11.65 }, .material = .beacon_orange },
+                .{ .shape = .{ .sphere = .{ .r = 0.34, .rings = 6, .sectors = 8 } }, .pos = .{ 3.10, 5.05, -11.65 }, .material = .beacon_orange },
+
+                // =========================================================================
+                // 2. ENTIRE DECK B FLOOR EXTERIOR MODULES (behind Cargo Bay 02 at z > +0.2)
+                // =========================================================================
+                // Pressure Bulkhead B-North Octagonal Hub (z = +0.2 .. +7.4)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 9.6, 5.2, 7.0 }, .bevel = 0.18 } }, .pos = .{ 0.0, 2.1, 3.7 }, .material = .hull_plate },
+                .{ .shape = .{ .torus = .{ .major = 5.4, .minor = 0.42, .sides = 16, .tube_sides = 6 } }, .pos = .{ 0.0, 2.1, 3.7 }, .material = .hull_dark },
+
+                // Lift B-North Vertical Inter-Deck Transit Spine (spans Decks A -> D!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.2, 26.0, 3.2 }, .bevel = 0.10 } }, .pos = .{ -5.4, 2.0, -2.1 }, .material = .hull_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 22.0, 0.65 } } }, .pos = .{ -7.05, 2.0, -2.1 }, .material = .win_warm },
+
+                // Deck B Sector Corridor Spine (extending port & aft: x = -18..+4, z = +7..+17)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 24.0, 4.6, 6.4 }, .bevel = 0.14 } }, .pos = .{ -7.5, 2.1, 10.4 }, .material = .deck_b_mod },
+                // Cabin B-02 Port Habitation Blister + Bedroom Window (looking out toward Tau-9!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.6, 3.8, 6.8 }, .bevel = 0.12 } }, .pos = .{ -9.5, 2.0, 4.2 }, .material = .hull_plate },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.8, 1.1, 0.16 } } }, .pos = .{ -9.5, 2.2, 0.75 }, .material = .win_warm },
+                // Bay 04 Workstation Office Module + Panoramic Viewport (`spaceship.dfs`!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 7.4, 4.2, 7.6 }, .bevel = 0.14 } }, .pos = .{ -16.8, 2.1, 5.2 }, .material = .hull_plate },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.4, 1.5, 0.18 } } }, .pos = .{ -16.8, 2.3, 1.32 }, .material = .win_cyan },
+
+                // =========================================================================
+                // 3. CURVED DEEP-89 HABITATION RING SEGMENTS (Port & Starboard Wings)
+                // =========================================================================
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 22.0, 5.0, 7.2 }, .bevel = 0.16 } }, .pos = .{ -28.0, 2.1, 13.5 }, .rot = .{ 0, 18, 0 }, .material = .deck_b_mod },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 22.0, 5.0, 7.2 }, .bevel = 0.16 } }, .pos = .{ 16.5, 2.1, 11.5 }, .rot = .{ 0, -18, 0 }, .material = .deck_b_mod },
+                .{ .shape = .{ .torus = .{ .major = 46.0, .minor = 1.6, .arc_deg = 120.0, .sides = 28, .tube_sides = 8 } }, .pos = .{ -4.0, 2.1, 52.0 }, .rot = .{ 90, 0, -150 }, .material = .titanium },
+
+                // =========================================================================
+                // 4. DECK A (Lower Engineering, Cargo Holds & Garden Dome, y = -9.5..-0.8)
+                // =========================================================================
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 26.0, 6.8, 14.0 }, .bevel = 0.18 } }, .pos = .{ -4.0, -4.6, 8.5 }, .material = .deck_a_ind },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 3.2, .r_top = 7.8, .h = 9.0, .sides = 18 } }, .pos = .{ -2.0, -12.5, 8.5 }, .material = .hull_dark },
+                .{ .shape = .{ .sphere = .{ .r = 1.4, .rings = 7, .sectors = 10 } }, .pos = .{ -2.0, -17.2, 8.5 }, .material = .win_cyan },
+                // Deck A Hydroponic Garden Dome
+                .{ .shape = .{ .sphere = .{ .radii = .{ 4.6, 3.2, 4.6 }, .rings = 8, .sectors = 14 } }, .pos = .{ -14.0, -2.2, 16.5 }, .material = .bio_dome },
+
+                // =========================================================================
+                // 5. DECK C (Bridge Spine & Command Bridge Bow Canopy, y = +5.0..+11.5)
+                // =========================================================================
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 18.0, 3.8, 5.4 }, .bevel = 0.12 } }, .pos = .{ 6.0, 6.8, 7.5 }, .material = .hull_plate },
+                // Command Bridge Panoramic Bow Module + Astro Chart Lounge Dome
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 9.2, 4.0, 8.4 }, .bevel = 0.16 } }, .pos = .{ 13.5, 7.4, 3.2 }, .material = .deck_b_mod },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.8, 1.4, 0.22 } } }, .pos = .{ 13.5, 7.8, -1.05 }, .material = .win_cyan },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 3.4, 2.2, 3.4 }, .rings = 8, .sectors = 12 } }, .pos = .{ 8.5, 9.8, 4.5 }, .material = .bio_dome },
+
+                // =========================================================================
+                // 6. SOLAR-THERMAL RADIATOR ARRAYS & DORSAL COMMS TOWER
+                // =========================================================================
+                // Dorsal Mast & Rotating Deep-Space Tightbeam Dish
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.65, .r_top = 0.22, .h = 14.0, .sides = 10 } }, .pos = .{ 0.0, 14.0, 6.5 }, .material = .titanium },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.4, 1.4, 0.35 } } }, .pos = .{ 0.0, 18.2, 6.5 }, .rot = .{ 0, "dish_spin", 0 }, .material = .copper },
+                .{ .shape = .{ .sphere = .{ .r = 0.55, .rings = 6, .sectors = 8 } }, .pos = .{ 0.0, 21.4, 6.5 }, .material = .beacon_orange },
+
+                // Port & Starboard 32m Solar-Thermal Radiator Trusses
+                .{ .shape = .{ .box = .{ .dim = .{ 28.0, 0.45, 0.45 } } }, .pos = .{ -51.0, 2.1, 18.0 }, .material = .titanium },
+                .{ .shape = .{ .box = .{ .dim = .{ 24.0, 0.14, 7.5 } } }, .pos = .{ -52.0, 2.1, 14.0 }, .rot = .{ 28, 0, 0 }, .material = .solar_wing },
+                .{ .shape = .{ .box = .{ .dim = .{ 24.0, 0.14, 7.5 } } }, .pos = .{ -52.0, 2.1, 22.0 }, .rot = .{ 28, 0, 0 }, .material = .solar_wing },
+
+                .{ .shape = .{ .box = .{ .dim = .{ 28.0, 0.45, 0.45 } } }, .pos = .{ 39.0, 2.1, 16.0 }, .material = .titanium },
+                .{ .shape = .{ .box = .{ .dim = .{ 24.0, 0.14, 7.5 } } }, .pos = .{ 40.0, 2.1, 12.0 }, .rot = .{ 28, 0, 0 }, .material = .solar_wing },
+                .{ .shape = .{ .box = .{ .dim = .{ 24.0, 0.14, 7.5 } } }, .pos = .{ 40.0, 2.1, 20.0 }, .rot = .{ 28, 0, 0 }, .material = .solar_wing },
+            },
+        },
+    },
+}

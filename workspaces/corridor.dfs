@@ -13,7 +13,7 @@
         .pitch = -3.5,
         .fov = 60.0,
         .walk_speed = 2.5,
-        .bounds = .{ -1.05, 1.05, -6.20, 4.55 },
+        .bounds = .{ -1.50, 1.50, -6.20, 4.55 },
     },
 
     .spawns = .{
@@ -24,7 +24,7 @@
             .pitch = -3.5,
             .fov = 60.0,
             .walk_speed = 2.5,
-            .bounds = .{ -1.05, 1.05, -6.20, 4.55 },
+            .bounds = .{ -1.50, 1.50, -6.20, 4.55 },
             .entry_from = .{ -0.92, 1.54, 3.90 },
             .entry_yaw = -58.0,
             .entry_pitch = -3.0,
@@ -36,7 +36,7 @@
             .pitch = -3.0,
             .fov = 60.0,
             .walk_speed = 2.5,
-            .bounds = .{ -1.05, 1.05, -6.20, 4.55 },
+            .bounds = .{ -1.50, 1.50, -6.20, 4.55 },
             .entry_from = .{ 0.0, 1.54, -6.45 },
             .entry_yaw = 180.0,
             .entry_pitch = -2.5,
@@ -397,7 +397,7 @@
                 .{ .use = .starboard_rail_bay, .pos = .{ 0.0, 0.0, -5.75 } },
                 .{ .use = .starboard_rail_bay, .pos = .{ 0.0, 0.0, 1.45 } },
 
-                // Port Wall (x = -1.68) with cutout in Bay 4 (z = +0.50 .. +2.40, y = 1.04 .. 2.34) for Space Window!
+                // Port Wall (x = -1.68) with 3.0m clear corridor and cutout in Bay 4 (z = +0.50 .. +2.40, y = 1.04 .. 2.34) for Space Window!
                 // Aft section (z = +2.40 .. +5.25 -> len 2.85, center +3.825)
                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.92, 2.85 } } }, .pos = .{ -1.68, 1.46, 3.825 }, .material = .hull_wall },
                 // Forward section (z = -7.20 .. +0.50) with the DOOR B-02 • CABIN opening (z = -4.01 .. -2.69, y = 0 .. 2.28):

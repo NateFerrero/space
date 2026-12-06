@@ -104,6 +104,7 @@ pub const MeshBuilder = struct {
             .wedge => |w| try self.appendWedge(w.size, w.ao_bottom, node_id, mat_id),
             .torus => |t| try self.appendTorus(t.major, t.minor, t.arc_deg, t.sides, t.tube_sides, node_id, mat_id),
             .tube => |tb| try self.appendTube(tb.points, tb.r, tb.sides, node_id, mat_id),
+            .nozzle_ring => |nr| try self.appendNozzleRing(nr.ring_r, nr.count, nr.r_bottom, nr.r_top, nr.h, nr.cup_wall, nr.cant_deg, nr.sides, nr.ao_bottom, node_id, mat_id),
         }
     }
 
@@ -686,6 +687,157 @@ pub const MeshBuilder = struct {
             }
         }
     }
+
+    /// Generates a precision circular ring of `count` individual hollow or solid micro-nozzles
+    /// in the XZ plane around the Y axis, each tilted by `cant_deg` (`< 0` tilts exit inward
+    /// toward the central meganozzle). Baked into one RuntimeNode for zero per-nozzle draw/node overhead!
+    pub fn appendNozzleRing(
+        self: *MeshBuilder,
+        ring_r_in: f32,
+        count_in: u16,
+        r_bot_in: f32,
+        r_top_in: f32,
+        h_in: f32,
+        cup_wall: f32,
+        cant_deg: f32,
+        sides_in: u16,
+        ao_bot: f32,
+        node_id: u32,
+        mat_id: u32,
+    ) !void {
+        const count: usize = @max(@as(usize, count_in), 3);
+        const sides: usize = @max(@as(usize, sides_in), 5);
+        const ring_r = @max(ring_r_in, 0.01);
+        const r_bot = @max(r_bot_in, 0.002);
+        const r_top = @max(r_top_in, 0.002);
+        const hh = @max(h_in, 0.005) * 0.5;
+        const slope_y = (r_bot - r_top) / @max(h_in, 0.005);
+        const cant_rad = math.degreesToRadians(cant_deg);
+        const cos_c = @cos(cant_rad);
+        const sin_c = @sin(cant_rad);
+        const wall = @min(cup_wall, @min(r_top, r_bot) * 0.45);
+        const su = math.tau * 0.5 * (r_bot + r_top);
+
+        for (0..count) |ki| {
+            const phi = (@as(f32, @floatFromInt(ki)) / @as(f32, @floatFromInt(count))) * math.tau;
+            const c_phi = @cos(phi);
+            const s_phi = @sin(phi);
+            const rad = m.Vec3.init(c_phi, 0.0, s_phi);
+            const tan = m.Vec3.init(-s_phi, 0.0, c_phi);
+            const center = rad.scale(ring_r);
+
+            // Local nozzle basis: axis_y points throat (-hh) -> exit (+hh), tilted radially by cant_deg.
+            const axis_y = m.Vec3.init(rad.x * sin_c, cos_c, rad.z * sin_c).normalize();
+            const axis_x = m.Vec3.init(rad.x * cos_c, -sin_c, rad.z * cos_c).normalize();
+            const axis_z = tan;
+
+            const xformPos = struct {
+                inline fn apply(ctr: m.Vec3, ax: m.Vec3, ay: m.Vec3, az: m.Vec3, lx: f32, ly: f32, lz: f32) m.Vec3 {
+                    return ctr.add(ax.scale(lx)).add(ay.scale(ly)).add(az.scale(lz));
+                }
+            }.apply;
+            const xformNrm = struct {
+                inline fn apply(ax: m.Vec3, ay: m.Vec3, az: m.Vec3, nx: f32, ny: f32, nz: f32) m.Vec3 {
+                    return ax.scale(nx).add(ay.scale(ny)).add(az.scale(nz)).normalize();
+                }
+            }.apply;
+
+            // 1. Outer micro-nozzle wall
+            const ring_start: u32 = @intCast(self.vertices.items.len);
+            for (0..sides + 1) |i| {
+                const u = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(sides));
+                const ang = u * math.tau;
+                const c = @cos(ang);
+                const s = @sin(ang);
+                const wn = xformNrm(axis_x, axis_y, axis_z, c, slope_y, s);
+                _ = try self.pushVert(xformPos(center, axis_x, axis_y, axis_z, c * r_bot, -hh, s * r_bot), wn, m.Vec2.init(u, 0), ao_bot, 0, node_id, mat_id, su, h_in);
+                _ = try self.pushVert(xformPos(center, axis_x, axis_y, axis_z, c * r_top, hh, s * r_top), wn, m.Vec2.init(u, 1), 1.0, 0, node_id, mat_id, su, h_in);
+            }
+            for (0..sides) |i| {
+                const b0 = ring_start + @as(u32, @intCast(i * 2));
+                const t0 = b0 + 1;
+                const b1 = b0 + 2;
+                const t1 = b0 + 3;
+                const mid_ang = (@as(f32, @floatFromInt(i)) + 0.5) / @as(f32, @floatFromInt(sides)) * math.tau;
+                const out_n = xformNrm(axis_x, axis_y, axis_z, @cos(mid_ang), slope_y, @sin(mid_ang));
+                try self.emitTriChecked(b0, b1, t1, out_n);
+                try self.emitTriChecked(b0, t1, t0, out_n);
+            }
+
+            // 2. Hollow micro-nozzle interior (rim + recessed inner wall + recessed throat floor) or solid cap
+            if (wall > 0.0005) {
+                const ir_top = r_top - wall;
+                const ir_bot = r_bot - wall;
+                const floor_y = -hh + wall * 1.4;
+                const n_up = axis_y;
+
+                // Exit rim annulus
+                for (0..sides) |i| {
+                    const a0 = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(sides)) * math.tau;
+                    const a1 = @as(f32, @floatFromInt(i + 1)) / @as(f32, @floatFromInt(sides)) * math.tau;
+                    const c0 = @cos(a0);
+                    const s0 = @sin(a0);
+                    const c1 = @cos(a1);
+                    const s1 = @sin(a1);
+                    try self.emitFlatQuad(
+                        xformPos(center, axis_x, axis_y, axis_z, c0 * ir_top, hh, s0 * ir_top),
+                        xformPos(center, axis_x, axis_y, axis_z, c0 * r_top, hh, s0 * r_top),
+                        xformPos(center, axis_x, axis_y, axis_z, c1 * r_top, hh, s1 * r_top),
+                        xformPos(center, axis_x, axis_y, axis_z, c1 * ir_top, hh, s1 * ir_top),
+                        n_up, 0.92, 1.0, 1.0, 0.92, 1.0, node_id, mat_id,
+                    );
+                }
+                // Inner nozzle cavity wall
+                const in_start: u32 = @intCast(self.vertices.items.len);
+                for (0..sides + 1) |i| {
+                    const u = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(sides));
+                    const ang = u * math.tau;
+                    const c = @cos(ang);
+                    const s = @sin(ang);
+                    const n_in = xformNrm(axis_x, axis_y, axis_z, -c, -slope_y, -s);
+                    _ = try self.pushVert(xformPos(center, axis_x, axis_y, axis_z, c * ir_bot, floor_y, s * ir_bot), n_in, m.Vec2.init(u, 0), 0.36, 0, node_id, mat_id, su, h_in);
+                    _ = try self.pushVert(xformPos(center, axis_x, axis_y, axis_z, c * ir_top, hh, s * ir_top), n_in, m.Vec2.init(u, 1), 0.85, 0, node_id, mat_id, su, h_in);
+                }
+                for (0..sides) |i| {
+                    const b0 = in_start + @as(u32, @intCast(i * 2));
+                    const t0 = b0 + 1;
+                    const b1 = b0 + 2;
+                    const t1 = b0 + 3;
+                    const mid_ang = (@as(f32, @floatFromInt(i)) + 0.5) / @as(f32, @floatFromInt(sides)) * math.tau;
+                    const n_in = xformNrm(axis_x, axis_y, axis_z, -@cos(mid_ang), -slope_y, -@sin(mid_ang));
+                    try self.emitTriChecked(b0, b1, t1, n_in);
+                    try self.emitTriChecked(b0, t1, t0, n_in);
+                }
+                // Inner recessed throat floor
+                const c_in = try self.pushVert(xformPos(center, axis_x, axis_y, axis_z, 0, floor_y, 0), n_up, m.Vec2.init(0.5, 0.5), 0.34, 0, node_id, mat_id, ir_bot * 2, ir_bot * 2);
+                const fl_start: u32 = @intCast(self.vertices.items.len);
+                for (0..sides) |i| {
+                    const ang = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(sides)) * math.tau;
+                    _ = try self.pushVert(xformPos(center, axis_x, axis_y, axis_z, @cos(ang) * ir_bot, floor_y, @sin(ang) * ir_bot), n_up, m.Vec2.init(0.5, 0.5), 0.40, 0, node_id, mat_id, ir_bot * 2, ir_bot * 2);
+                }
+                for (0..sides) |i| {
+                    const p0 = fl_start + @as(u32, @intCast(i));
+                    const p1 = fl_start + @as(u32, @intCast((i + 1) % sides));
+                    try self.emitTriChecked(c_in, p0, p1, n_up);
+                }
+            } else if (r_top > 0.002) {
+                const n_up = axis_y;
+                const c_idx = try self.pushVert(xformPos(center, axis_x, axis_y, axis_z, 0, hh, 0), n_up, m.Vec2.init(0.5, 0.5), 1.0, 0, node_id, mat_id, r_top * 2, r_top * 2);
+                const cap_start: u32 = @intCast(self.vertices.items.len);
+                for (0..sides) |i| {
+                    const ang = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(sides)) * math.tau;
+                    const c = @cos(ang);
+                    const s = @sin(ang);
+                    _ = try self.pushVert(xformPos(center, axis_x, axis_y, axis_z, c * r_top, hh, s * r_top), n_up, m.Vec2.init(0.5 + 0.5 * c, 0.5 + 0.5 * s), 1.0, 0, node_id, mat_id, r_top * 2, r_top * 2);
+                }
+                for (0..sides) |i| {
+                    const p0 = cap_start + @as(u32, @intCast(i));
+                    const p1 = cap_start + @as(u32, @intCast((i + 1) % sides));
+                    try self.emitTriChecked(c_idx, p0, p1, n_up);
+                }
+            }
+        }
+    }
 };
 
 test "mesh builder generates watertight outward-oriented triangles" {
@@ -700,6 +852,7 @@ test "mesh builder generates watertight outward-oriented triangles" {
     try mb.appendWedge(m.Vec3.init(0.2, 0.1, 0.2), 0.85, 2, 0);
     try mb.appendTorus(0.1, 0.02, 180.0, 10, 6, 3, 0);
     try mb.appendTube(&.{ m.Vec3.init(0, 0, 0), m.Vec3.init(0, 0.2, 0.1), m.Vec3.init(0.2, 0.2, 0.2) }, 0.01, 6, 4, 0);
+    try mb.appendNozzleRing(3.0, 24, 0.14, 0.22, 1.0, 0.04, -14.0, 8, 0.72, 5, 0);
 
     try std.testing.expect(mb.vertices.items.len > 100);
     try std.testing.expectEqual(@as(usize, 0), mb.indices.items.len % 3);

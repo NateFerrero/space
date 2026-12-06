@@ -1,8 +1,8 @@
-// Tiny distant LOD of Quincy's Trading Post — auto-loaded as a .remote outside DEEP-89 windows.
+// Tiny distant LOD of Quincy's Trading Post + Eastern Spaceport — auto-loaded as a .remote outside DEEP-89 windows.
 .{
     .space = 1,
     .name = "Quincy Far LOD",
-    .description = "Impostor city disc for window views — Quincy's Trading Post in Tau-9 orbit.",
+    .description = "Impostor city & spaceport jewel for window views — Quincy's Trading Post in Tau-9 orbit.",
     .time = .{ .duration = 32.0, .loop = true },
     .camera = .{ .mode = .orbit, .distance = 4.0, .yaw = 20, .pitch = -15, .fov = 50 },
     .vars = .{
@@ -18,18 +18,21 @@
         .sky_bottom = .{ 0.0, 0.0, 0.0 },
         .planet_radius = 0.01,
         .star_density = 0.0,
-        .sun_intensity = 0.4,
-        .ambient = 0.5,
+        .sun_intensity = 0.45,
+        .ambient = 0.52,
         .fog_density = 0.0,
     },
     .lights = .{
-        .{ .name = "city_glow", .pos = .{ 0.0, 0.3, 0.0 }, .color = .{ 1.0, 0.75, 0.4 }, .intensity = "1.2 + 0.4 * pulse", .radius = 3.0 },
+        .{ .name = "city_glow", .pos = .{ 0.15, 0.35, 0.0 }, .color = .{ 1.0, 0.76, 0.42 }, .intensity = "1.4 + 0.4 * pulse", .radius = 4.2 },
     },
     .materials = .{
-        .city = .{ .albedo = .{ 0.55, 0.58, 0.65 }, .roughness = 0.4, .metallic = 0.5 },
-        .glow = .{ .albedo = .{ 1.0, 0.7, 0.3 }, .roughness = 0.2, .emission = "[2.2, 1.4, 0.4] * (0.6 + 0.4 * pulse)" },
+        .city = .{ .albedo = .{ 0.56, 0.60, 0.68 }, .roughness = 0.34, .metallic = 0.55 },
+        .bazaar = .{ .albedo = .{ 0.72, 0.52, 0.36 }, .roughness = 0.48, .metallic = 0.35 },
+        .ind = .{ .albedo = .{ 0.36, 0.40, 0.46 }, .roughness = 0.40, .metallic = 0.68 },
+        .glow = .{ .albedo = .{ 1.0, 0.72, 0.32 }, .roughness = 0.2, .emission = "[2.4, 1.5, 0.45] * (0.65 + 0.35 * pulse)" },
+        .cyan_glow = .{ .albedo = .{ 0.35, 0.92, 1.0 }, .roughness = 0.2, .emission = .{ 0.5, 1.8, 2.4 } },
         .shield = .{ .albedo = .{ 0.35, 0.85, 1.0 }, .roughness = 0.05, .emission = "[0.2, 0.7, 1.1] * (0.45 + 0.55 * pulse)", .transmission = 0.97, .ior = 1.05 },
-        .pad = .{ .albedo = .{ 0.35, 0.38, 0.42 }, .roughness = 0.5, .metallic = 0.4 },
+        .pad = .{ .albedo = .{ 0.30, 0.33, 0.38 }, .roughness = 0.5, .metallic = 0.5 },
     },
     .nodes = .{
         .{
@@ -37,12 +40,24 @@
             // Driven by engine-published remote offsets when anchored to planet.
             .pos = .{ "quincy_distant_ox", "quincy_distant_oy", "quincy_distant_oz" },
             .children = .{
-                .{ .shape = .{ .cylinder = .{ .r = 0.55, .h = 0.08, .sides = 16 } }, .pos = .{ 0.0, 0.0, 0.0 }, .material = .pad },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 0.25, 0.35 } } }, .pos = .{ 0.0, 0.18, 0.0 }, .material = .city },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.45, 0.18 } } }, .pos = .{ 0.22, 0.28, 0.10 }, .material = .city },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.35, 0.14 } } }, .pos = .{ -0.20, 0.24, -0.12 }, .material = .city },
-                .{ .shape = .{ .sphere = .{ .r = 0.04, .rings = 4, .sectors = 6 } }, .pos = .{ 0.0, 0.42, 0.0 }, .material = .glow },
-                .{ .shape = .{ .torus = .{ .major = 0.62, .minor = 0.015, .sides = 18, .tube_sides = 6 } }, .pos = .{ 0.0, 0.15, 0.0 }, .material = .shield },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.48, 0.06, 0.86 } } }, .pos = .{ 0.24, 0.0, 0.0 }, .material = .pad },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.14, .r_top = 0.46, .h = 0.16, .sides = 14 } }, .pos = .{ 0.0, -0.11, 0.0 }, .material = .pad },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.16, .r_top = 0.42, .h = 0.18, .sides = 14 } }, .pos = .{ 0.62, -0.12, 0.0 }, .material = .pad },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.52, 0.16 } } }, .pos = .{ -0.22, 0.28, -0.08 }, .material = .city },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.40, 0.14 } } }, .pos = .{ -0.12, 0.22, -0.22 }, .material = .city },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.44, 0.18 } } }, .pos = .{ 0.02, 0.24, -0.26 }, .material = .city },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 0.18, 0.22 } } }, .pos = .{ 0.18, 0.11, 0.16 }, .material = .bazaar },
+                .{ .shape = .{ .sphere = .{ .r = 0.09, .rings = 5, .sectors = 8 } }, .pos = .{ 0.26, 0.11, -0.06 }, .material = .bazaar },
+                // Eastern 16-Dreadnaught Megawarehouse + 138m Control Tower + Edge Docks
+                .{ .shape = .{ .box = .{ .dim = .{ 0.48, 0.26, 0.68 } } }, .pos = .{ 0.68, 0.14, 0.0 }, .material = .ind },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.06, 0.38, 0.06 } } }, .pos = .{ 0.90, 0.20, 0.0 }, .material = .city },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.04, 0.56 } } }, .pos = .{ 1.00, 0.08, 0.0 }, .material = .pad },
+                .{ .shape = .{ .sphere = .{ .r = 0.045, .rings = 4, .sectors = 6 } }, .pos = .{ 0.0, 0.16, 0.06 }, .material = .glow },
+                .{ .shape = .{ .sphere = .{ .r = 0.035, .rings = 4, .sectors = 6 } }, .pos = .{ -0.22, 0.56, -0.08 }, .material = .cyan_glow },
+                .{ .shape = .{ .sphere = .{ .r = 0.040, .rings = 4, .sectors = 6 } }, .pos = .{ 0.92, 0.40, 0.0 }, .material = .cyan_glow },
+                // Coupled Twin Translucent Plasma Domes (leaving east docks in open vacuum)
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.62, 0.38, 0.52 }, .rings = 8, .sectors = 14 } }, .pos = .{ 0.04, 0.04, 0.0 }, .material = .shield },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 0.38, 0.42, 0.52 }, .rings = 8, .sectors = 14 } }, .pos = .{ 0.66, 0.06, 0.0 }, .material = .shield },
             },
         },
     },

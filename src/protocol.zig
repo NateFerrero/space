@@ -207,6 +207,23 @@ pub fn activateControl(
                     .look_at_ctrl_idx = activeProtocolControlIdx(scene, state),
                 } };
             }
+            if (ctrl.toggle_var.len > 0 and ctrl.addon.len > 0) {
+                var ready_buf: [96]u8 = undefined;
+                const ready_key = std.fmt.bufPrint(&ready_buf, "{s}_ready", .{ctrl.addon}) catch "";
+                if (state.get(ready_key) >= 0.5) {
+                    const v = try state.toggleWithDefault(ctrl.toggle_var, 0.0);
+                    if (ctrl.runtime) state.markEphemeral(ctrl.toggle_var);
+                    const msg = if (v >= 0.5)
+                        (if (ctrl.toast_on.len > 0) ctrl.toast_on else "Door closed")
+                    else
+                        (if (ctrl.toast_off.len > 0) ctrl.toast_off else "Door opened");
+                    return .{ .activated_tech = .{
+                        .toast = msg,
+                        .state_changed = true,
+                        .toggled_on = (v >= 0.5),
+                    } };
+                }
+            }
             // A summon control may also set a var first (e.g. "open the door": cabin_door_closed = 0).
             if (ctrl.set_var.len > 0) {
                 try state.set(ctrl.set_var, ctrl.set_value);
@@ -648,7 +665,8 @@ pub fn drawComputerModal(
     const disp = resolveComputerDisplay(comp, state);
     const pal = computerAccentPalette(disp.theme);
 
-    const mw = @min(ui.theme.px(644), vw - ui.theme.px(36));
+    const two_col = comp.actions.len > 4;
+    const mw = @min(ui.theme.px(if (two_col) 860 else 644), vw - ui.theme.px(36));
     const pad = ui.theme.px(18);
     const inner_w = mw - pad * 2.0;
 
@@ -659,9 +677,10 @@ pub fn drawComputerModal(
 
     const n_lines = @max(disp.lines.len, 1);
     const crt_h = ui.theme.px(30) + @as(f32, @floatFromInt(n_lines)) * ui.theme.px(18.5);
-    const act_row_h = ui.theme.px(50);
+    const act_row_h = ui.theme.px(if (two_col) 48 else 50);
+    const act_rows = if (two_col) (comp.actions.len + 1) / 2 else comp.actions.len;
     const actions_h = if (comp.actions.len > 0)
-        ui.theme.px(22) + @as(f32, @floatFromInt(comp.actions.len)) * (act_row_h + ui.theme.px(7))
+        ui.theme.px(22) + @as(f32, @floatFromInt(act_rows)) * (act_row_h + ui.theme.px(7))
     else
         0;
 
@@ -733,8 +752,10 @@ pub fn drawComputerModal(
             ui.theme.text,
         ) + ui.theme.px(3);
     }
+    var hint_buf: [96]u8 = undefined;
     const hint_s = if (comp.actions.len > 0)
-        "HOW TO OPERATE: Click a command below or press number keys [1]-[4]  •  [Esc] Step away"
+        std.fmt.bufPrint(&hint_buf, "HOW TO OPERATE: Click a command below or press number keys [1]-[{d}]  •  [Esc] Step away", .{@min(comp.actions.len, 9)}) catch
+            "HOW TO OPERATE: Click a command below or press number keys [1]-[9]  •  [Esc] Step away"
     else
         "HOW TO OPERATE: Live telemetry readout  •  Press [Esc] or Close to step away";
     ui.dl.text(atlas, x + ui.theme.px(10), gy, ui.theme.px(9.8), hint_s, pal.accent.withAlpha(0.92));
@@ -769,9 +790,16 @@ pub fn drawComputerModal(
 
         const green = m.Vec4.init(0.30, 0.90, 0.54, 1.0);
         const amber_warn = m.Vec4.init(0.96, 0.64, 0.24, 1.0);
+        const col_gap = ui.theme.px(10);
+        const card_w = if (two_col) (inner_w - col_gap) * 0.5 else inner_w;
+        const grid_top_y = y;
 
         for (comp.actions, 0..) |*act, ai| {
-            const ar = Rect{ .x = x, .y = y, .w = inner_w, .h = act_row_h };
+            const col_i: usize = if (two_col) ai % 2 else 0;
+            const row_i: usize = if (two_col) ai / 2 else ai;
+            const ax = x + @as(f32, @floatFromInt(col_i)) * (card_w + col_gap);
+            const ay = grid_top_y + @as(f32, @floatFromInt(row_i)) * (act_row_h + ui.theme.px(7));
+            const ar = Rect{ .x = ax, .y = ay, .w = card_w, .h = act_row_h };
             var aid_buf: [32]u8 = undefined;
             const aid = std.fmt.bufPrint(&aid_buf, "comp_act_{d}", .{ai}) catch "comp_act";
             const id = @import("ui/core.zig").hashId(aid);
@@ -787,7 +815,12 @@ pub fn drawComputerModal(
             }
 
             const prereq_ok = state.isSatisfied(act.requires);
-            const is_done = (act.set_var.len > 0 and act.toggle_var.len == 0 and state.get(act.set_var) >= 0.5);
+            var job_slot: u8 = 0;
+            if (std.mem.startsWith(u8, act.set_var, "qtp_job_pick_")) {
+                job_slot = std.fmt.parseInt(u8, act.set_var["qtp_job_pick_".len..], 10) catch 0;
+            }
+            const is_active_job = job_slot != 0 and @as(u8, @intFromFloat(@round(state.get("qtp_job_active")))) == job_slot;
+            const is_done = is_active_job or (act.set_var.len > 0 and act.toggle_var.len == 0 and state.get(act.set_var) >= 0.5);
             const is_toggled_on = (act.toggle_var.len > 0 and state.get(act.toggle_var) >= 0.5);
 
             const row_bg = if (hovered)
@@ -810,7 +843,7 @@ pub fn drawComputerModal(
             const key_r = Rect{
                 .x = ar.x + ui.theme.px(8),
                 .y = ar.y + ui.theme.px(8),
-                .w = ui.theme.px(34),
+                .w = ui.theme.px(32),
                 .h = ar.h - ui.theme.px(16),
             };
             var k_buf: [12]u8 = undefined;
@@ -818,22 +851,33 @@ pub fn drawComputerModal(
             const key_bg = if (hovered and prereq_ok) pal.accent else ui.theme.control_bg;
             const key_fg = if (hovered and prereq_ok) ui.theme.accent_fg else pal.accent;
             ui.dl.roundedRect(key_r, key_bg, ui.theme.px(6), ui.theme.border, 1.0, 0);
-            ui.dl.textInRect(atlas, key_r, ui.theme.px(11.2), k_lbl, key_fg, .center);
+            ui.dl.textInRect(atlas, key_r, ui.theme.px(11.0), k_lbl, key_fg, .center);
 
             // Right status badge
-            const badge_w = ui.theme.px(78);
+            const badge_w = ui.theme.px(if (two_col) 64 else 78);
             const badge_r = Rect{
-                .x = ar.x + ar.w - badge_w - ui.theme.px(10),
-                .y = ar.y + ui.theme.px(12),
+                .x = ar.x + ar.w - badge_w - ui.theme.px(8),
+                .y = ar.y + ui.theme.px(11),
                 .w = badge_w,
-                .h = ar.h - ui.theme.px(24),
+                .h = ar.h - ui.theme.px(22),
             };
-            const badge_txt = if (!prereq_ok)
-                "LOCKED"
-            else if (is_done)
+            var cd_buf: [16]u8 = undefined;
+            const badge_txt: []const u8 = if (!prereq_ok) blk: {
+                if (job_slot != 0) {
+                    var cd_var_buf: [20]u8 = undefined;
+                    const cd_var = std.fmt.bufPrint(&cd_var_buf, "qtp_job_cd_{d}", .{job_slot}) catch "";
+                    const rem: u32 = @intFromFloat(@ceil(@max(state.get(cd_var), 0.0)));
+                    if (rem > 0) {
+                        break :blk std.fmt.bufPrint(&cd_buf, "{d}s", .{rem}) catch "WAIT";
+                    }
+                }
+                break :blk "LOCKED";
+            } else if (is_done)
                 "ACTIVE"
             else if (act.toggle_var.len > 0)
                 (if (is_toggled_on) "ON" else "OFF")
+            else if (job_slot != 0)
+                "TAKE >>"
             else
                 "RUN >>";
             const badge_col = if (!prereq_ok)
@@ -843,24 +887,23 @@ pub fn drawComputerModal(
             else
                 pal.accent;
             ui.dl.roundedRect(badge_r, badge_col.withAlpha(0.16), ui.theme.px(5), badge_col.withAlpha(0.55), 1.0, 0);
-            ui.dl.textInRect(atlas, badge_r, ui.theme.px(9.8), badge_txt, badge_col, .center);
+            ui.dl.textInRect(atlas, badge_r, ui.theme.px(9.6), badge_txt, badge_col, .center);
 
             // Center title + simple instruction subtitle (clipped cleanly before status badge)
-            const tx = key_r.x + key_r.w + ui.theme.px(10);
-            const max_txt_w = @max(badge_r.x - tx - ui.theme.px(10), ui.theme.px(60));
+            const tx = key_r.x + key_r.w + ui.theme.px(9);
+            const max_txt_w = @max(badge_r.x - tx - ui.theme.px(8), ui.theme.px(60));
             ui.dl.pushClip(.{ .x = tx, .y = ar.y, .w = max_txt_w, .h = ar.h });
             const main_lbl = if (is_done and act.done_label.len > 0) act.done_label else act.label;
-            ui.dl.text(atlas, tx, ar.y + ui.theme.px(7), ui.theme.px(11.5), main_lbl, ui.theme.text);
+            ui.dl.text(atlas, tx, ar.y + ui.theme.px(7), ui.theme.px(if (two_col) 10.8 else 11.5), main_lbl, ui.theme.text);
 
             const sub_txt = if (!prereq_ok and act.blocked_msg.len > 0) act.blocked_msg else act.desc;
             const sub_col = if (!prereq_ok) amber_warn.withAlpha(0.95) else ui.theme.text_muted;
             if (sub_txt.len > 0) {
-                ui.dl.text(atlas, tx, ar.y + ui.theme.px(26), ui.theme.px(9.8), sub_txt, sub_col);
+                ui.dl.text(atlas, tx, ar.y + ui.theme.px(25), ui.theme.px(if (two_col) 9.2 else 9.8), sub_txt, sub_col);
             }
             ui.dl.popClip();
-
-            y += act_row_h + ui.theme.px(7);
         }
+        y = grid_top_y + @as(f32, @floatFromInt(act_rows)) * (act_row_h + ui.theme.px(7));
     }
 
     return out;
@@ -949,6 +992,53 @@ test "3-step unseal protocol unlocks sealed blast gate via actions and computer 
     const transit = try activateControl(&sc, 0, &state);
     try std.testing.expect(transit == .begin_transition);
     try std.testing.expectEqual(@as(usize, 0), transit.begin_transition);
+}
+
+test "ready summon door pad closes and reopens its linked doorway" {
+    const gpa = std.testing.allocator;
+    const dfs_parser = @import("scene/dfs_parser.zig");
+    const src: [:0]const u8 =
+        \\.{
+        \\    .addons = .{
+        \\        .{ .name = "room", .scene = "room.dfs", .closed_var = .room_door_closed },
+        \\    },
+        \\    .controls = .{
+        \\        .{ .name = "room_door", .addon = .room, .prompt = "Open Door" },
+        \\    },
+        \\}
+    ;
+    const parsed = try dfs_parser.parseScene(gpa, src, "door_control_test.dfs");
+    var sc = parsed.ok;
+    defer sc.deinit();
+
+    try std.testing.expectEqualStrings("room_door_closed", sc.controls[0].toggle_var);
+    try std.testing.expect(sc.controls[0].runtime);
+
+    var state = StateStore.init(gpa);
+    defer state.deinit();
+    try state.setRuntime("room_ready", 1.0, true);
+
+    const close = try activateControl(&sc, 0, &state);
+    try std.testing.expect(close == .activated_tech);
+    try std.testing.expect(close.activated_tech.state_changed);
+    try std.testing.expect(close.activated_tech.toggled_on);
+    try std.testing.expectEqualStrings("Door closed", close.activated_tech.toast);
+    try std.testing.expect(state.isSatisfied("room_door_closed"));
+
+    const close_var_is_ephemeral = for (state.entries.items) |entry| {
+        if (std.mem.eql(u8, entry.name, "room_door_closed")) break entry.ephemeral;
+    } else false;
+    try std.testing.expect(close_var_is_ephemeral);
+
+    const open = try activateControl(&sc, 0, &state);
+    try std.testing.expect(open == .activated_tech);
+    try std.testing.expect(!open.activated_tech.toggled_on);
+    try std.testing.expectEqualStrings("Door opened", open.activated_tech.toast);
+    try std.testing.expect(!state.isSatisfied("room_door_closed"));
+
+    try state.setRuntime("room_ready", 0.0, true);
+    const summon = try activateControl(&sc, 0, &state);
+    try std.testing.expect(summon == .summon_link);
 }
 
 test "pullchain toggle control starts default_on, toggles off/on with pull impulse, and respects saved state" {

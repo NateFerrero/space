@@ -80,6 +80,11 @@ pub const BankUi = struct {
             .locked => self.paintPin(disp, "ENTER PIN TO UNLOCK"),
             .home => self.paintHome(disp, state),
         }
+        // The VM draws its cursor before host-painted bank pages. Redraw it
+        // last so bank controls never erase the pointer or leave a stale smear.
+        if (mx >= 0 and my >= 0) {
+            disp.drawCursor(mx, my, down);
+        }
     }
 
     fn hit(x: i16, y: i16, rx: i32, ry: i32, rw: i32, rh: i32) bool {
@@ -158,27 +163,32 @@ pub const BankUi = struct {
     fn paintHome(self: *BankUi, disp: *eink.EinkDisplay, state: *const state_mod.StateStore) void {
         _ = self;
         const nm = bank.bankName(state);
-        disp.drawText(12, 28, nm.label(), Col.black, 1);
-        disp.drawText(12, 42, "AVAILABLE BALANCE", Col.dark, 1);
+        disp.drawText(12, 26, nm.label(), Col.black, 1);
+        disp.drawText(12, 38, "AVAILABLE BALANCE", Col.dark, 1);
 
         var buf: [32]u8 = undefined;
         const cr = bank.creditsWhole(state);
         const bal = std.fmt.bufPrint(&buf, "{d} CR", .{cr}) catch "CR";
-        disp.drawText(12, 56, bal, Col.black, 2);
+        disp.drawText(12, 50, bal, Col.black, 2);
 
         const fuel = state.getOrDefault(vehicle.FUEL_VAR, vehicle.START_FUEL);
+        const on_quincy = state.getOrDefault(bank.QUINCY_DRONE_AVAIL_VAR, 0.0) >= 0.5;
+        const drone_busy = state.getOrDefault(bank.QUINCY_DRONE_BUSY_VAR, 0.0) >= 0.5;
         var fbuf: [32]u8 = undefined;
         const fs = std.fmt.bufPrint(&fbuf, "Fuel {d:.0}%", .{fuel * 100.0}) catch "fuel";
-        disp.drawText(210, 64, fs, Col.mid, 1);
+        disp.drawText(214, 50, fs, if (fuel <= vehicle.LOW_FUEL) Col.rust else Col.mid, 1);
+        if (on_quincy) {
+            disp.drawText(214, 60, "QUINCY LINK", Col.teal, 1);
+        }
 
-        disp.fillRect(12, 84, 336, 1, Col.mid);
-        disp.drawText(12, 90, "RECENT ACTIVITY", Col.black, 1);
+        disp.fillRect(12, 72, 336, 1, Col.mid);
+        disp.drawText(12, 77, "RECENT ACTIVITY", Col.black, 1);
 
-        var txns: [5]bank.TxnView = undefined;
+        var txns: [3]bank.TxnView = undefined;
         const n = bank.recentTxns(state, &txns);
         var i: usize = 0;
         while (i < n) : (i += 1) {
-            const y: i32 = 106 + @as(i32, @intCast(i)) * 16;
+            const y: i32 = 89 + @as(i32, @intCast(i)) * 13;
             disp.drawText(16, y, bank.txnKindLabel(txns[i].kind), Col.dark, 1);
             var abuf: [24]u8 = undefined;
             const amt = txns[i].amount;
@@ -188,15 +198,41 @@ pub const BankUi = struct {
                 std.fmt.bufPrint(&abuf, "{d:.0} cr", .{amt}) catch "-"
             else
                 std.fmt.bufPrint(&abuf, "+{d:.0} cr", .{amt}) catch "+";
-            disp.drawText(250, y, as, if (amt < 0) Col.rust else Col.jade, 1);
+            disp.drawText(254, y, as, if (amt < 0) Col.rust else Col.jade, 1);
         }
         if (n == 0) {
-            disp.drawText(16, 110, "No transactions yet", Col.mid, 1);
+            disp.drawText(16, 94, "No transactions yet", Col.mid, 1);
         }
 
-        disp.roundRect(14, 192, 100, 22, 3, Col.white, Col.black);
-        disp.drawText(40, 198, "LOCK", Col.black, 1);
-        disp.drawText(130, 198, "Saved to ship log", Col.mid, 1);
+        disp.fillRect(12, 131, 336, 1, Col.mid);
+        const drone_hdr_col = if (on_quincy and fuel <= 0.02)
+            Col.rust
+        else if (on_quincy)
+            Col.teal
+        else
+            Col.dark;
+        disp.drawText(12, 137, "QUINCY EMERGENCY FUEL DRONE", drone_hdr_col, 1);
+        if (drone_busy) {
+            disp.roundRect(12, 149, 336, 24, 3, Col.teal, Col.black);
+            disp.drawText(54, 157, "DRONE EN ROUTE • REFUELING SKIFF", Col.white, 1);
+        } else {
+            const needs_fuel = fuel < 0.99;
+            const can_emerg = on_quincy and needs_fuel and @as(f32, @floatFromInt(cr)) >= vehicle.DroneFuelTier.emergency_reserve.cost();
+            const can_full = on_quincy and needs_fuel and @as(f32, @floatFromInt(cr)) >= vehicle.DroneFuelTier.full_tank.cost();
+            disp.roundRect(12, 149, 164, 24, 3, if (can_emerg) Col.teal else Col.silver, Col.black);
+            disp.drawText(22, 157, vehicle.DroneFuelTier.emergency_reserve.shortLabel(), if (can_emerg) Col.white else Col.dark, 1);
+            disp.roundRect(184, 149, 164, 24, 3, if (can_full) Col.amber else Col.silver, Col.black);
+            disp.drawText(194, 157, vehicle.DroneFuelTier.full_tank.shortLabel(), if (can_full) Col.black else Col.dark, 1);
+        }
+
+        disp.drawText(12, 179, "QTP TOW PROVIDERS • SPACE EMERGENCY", Col.black, 1);
+        const providers = [_]vehicle.TowProvider{ .qtp_rescue, .orbital_recovery, .blue_comet };
+        var provider_i: usize = 0;
+        while (provider_i < providers.len) : (provider_i += 1) {
+            const x: i32 = 12 + @as(i32, @intCast(provider_i)) * 112;
+            disp.roundRect(x, 190, 106, 22, 3, Col.white, Col.black);
+            disp.drawText(x + 5, 194, providers[provider_i].shortLabel(), Col.black, 1);
+        }
     }
 
     fn pushDigit(self: *BankUi, d: i32) void {
@@ -249,10 +285,30 @@ pub const BankUi = struct {
                 }
             },
             .home => {
-                if (hit(mx, my, 14, 192, 100, 22)) {
-                    session.unlocked = false;
-                    self.mode = .locked;
-                    self.clearPin();
+                if (hit(mx, my, 12, 149, 164, 24)) {
+                    state.setEx(bank.DRONE_FUEL_REQUEST_VAR, @floatFromInt(@intFromEnum(vehicle.DroneFuelTier.emergency_reserve) + 1), true) catch {};
+                    persist.* = true;
+                    return;
+                }
+                if (hit(mx, my, 184, 149, 164, 24)) {
+                    state.setEx(bank.DRONE_FUEL_REQUEST_VAR, @floatFromInt(@intFromEnum(vehicle.DroneFuelTier.full_tank) + 1), true) catch {};
+                    persist.* = true;
+                    return;
+                }
+                if (hit(mx, my, 12, 190, 106, 22)) {
+                    state.setEx(bank.TOW_REQUEST_VAR, @floatFromInt(@intFromEnum(vehicle.TowProvider.qtp_rescue) + 1), true) catch {};
+                    persist.* = true;
+                    return;
+                }
+                if (hit(mx, my, 124, 190, 106, 22)) {
+                    state.setEx(bank.TOW_REQUEST_VAR, @floatFromInt(@intFromEnum(vehicle.TowProvider.orbital_recovery) + 1), true) catch {};
+                    persist.* = true;
+                    return;
+                }
+                if (hit(mx, my, 236, 190, 106, 22)) {
+                    state.setEx(bank.TOW_REQUEST_VAR, @floatFromInt(@intFromEnum(vehicle.TowProvider.blue_comet) + 1), true) catch {};
+                    persist.* = true;
+                    return;
                 }
             },
         }

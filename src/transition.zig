@@ -103,7 +103,7 @@ pub fn projectControl(
     const rx = m.clamp(ax + off_x - cw * 0.5, pad_x, @max(logical_w - pad_x - cw, pad_x));
     const ry = m.clamp(ay + off_y - ch * 0.5, pad_top, @max(logical_h - pad_bot - ch, pad_top));
     const card = Rect{ .x = rx, .y = ry, .w = cw, .h = ch };
-    const near_anchor = std.math.hypot(probe_x - ax, probe_y - ay) <= (26.0 * sc);
+    const near_anchor = std.math.hypot(probe_x - ax, probe_y - ay) <= (36.0 * sc);
 
     return .{
         .ctrl_idx = ctrl_idx,
@@ -111,7 +111,7 @@ pub fn projectControl(
         .anchor_y = ay,
         .card_rect = card,
         .distance = dist,
-        .hovered = card.contains(probe_x, probe_y) or near_anchor,
+        .hovered = near_anchor,
     };
 }
 
@@ -205,20 +205,23 @@ pub fn drawFloatingControlsEx(
 
         const unlocked = if (state_opt) |st| st.isSatisfied(ctrl.requires) else (ctrl.requires.len == 0);
         const sv = summonView(ctrl, state_opt);
-        const is_done = if (state_opt) |st|
-            ((ctrl.kind == .action and ctrl.set_var.len > 0 and ctrl.toggle_var.len == 0 and st.get(ctrl.set_var) >= 0.5) or
-                (ctrl.kind == .summon and sv.ready and !sv.rejected and
-                    (ctrl.set_var.len == 0 or st.getOrDefault(ctrl.set_var, 0.0) == ctrl.set_value)))
-        else
-            false;
-
         const is_stateful_toggle = (ctrl.kind == .action and ctrl.toggle_var.len > 0 and
-            (ctrl.off_prompt.len > 0 or ctrl.off_label.len > 0 or ctrl.default_value != null));
+            (ctrl.off_prompt.len > 0 or ctrl.off_label.len > 0 or ctrl.default_value != null)) or
+            (ctrl.kind == .summon and sv.ready and ctrl.toggle_var.len > 0);
         const toggle_def = ctrl.default_value orelse 0.0;
-        const is_toggled_on = if (ctrl.kind == .action and ctrl.toggle_var.len > 0) blk: {
+        const is_toggled_on = if (ctrl.toggle_var.len > 0) blk: {
             const cur = if (state_opt) |st| st.getOrDefault(ctrl.toggle_var, toggle_def) else toggle_def;
             break :blk cur >= 0.5;
         } else false;
+        const is_done = if (state_opt) |st|
+            ((ctrl.kind == .action and ctrl.set_var.len > 0 and ctrl.toggle_var.len == 0 and st.get(ctrl.set_var) >= 0.5) or
+                (ctrl.kind == .summon and sv.ready and !sv.rejected and
+                    (if (ctrl.toggle_var.len > 0)
+                        !is_toggled_on
+                    else
+                        (ctrl.set_var.len == 0 or st.getOrDefault(ctrl.set_var, 0.0) == ctrl.set_value))))
+        else
+            false;
 
         const accent_col = if (!unlocked or sv.rejected)
             m.Vec4.init(0.95, 0.44, 0.22, 1.0)
@@ -234,9 +237,30 @@ pub fn drawFloatingControlsEx(
             ui.theme.accent;
 
         const r = pc.card_rect;
-        if (is_hot) {
-            ui.registerSurface(r);
+        if (!is_hot) {
+            // Collapsed marker only until the cursor/crosshair approaches it.
+            const ring_r = ui.theme.px(if (is_proto_target) (12.0 + 2.5 * pulse) else (9.5 + 1.5 * pulse));
+            const dot_r = ui.theme.px(if (is_proto_target) 4.2 else 3.4);
+            const border_a: f32 = if (is_proto_target) 0.92 else 0.72;
+            ui.dl.circle(
+                pc.anchor_x,
+                pc.anchor_y,
+                ring_r,
+                m.Vec4.init(0.08, 0.09, 0.11, 0.55 * alpha),
+                accent_col.withAlpha(border_a * alpha),
+                if (is_proto_target) 1.75 else 1.35,
+            );
+            ui.dl.circle(
+                pc.anchor_x,
+                pc.anchor_y,
+                dot_r,
+                accent_col.withAlpha(0.95 * alpha),
+                m.Vec4{},
+                0,
+            );
+            continue;
         }
+        ui.registerSurface(r);
 
         // If card was clamped or offset away from the 3D anchor, draw a crisp framing ring + tether to card edge
         const near_x = m.clamp(pc.anchor_x, r.x, r.x + r.w);
@@ -340,8 +364,12 @@ pub fn drawFloatingControlsEx(
             "DENIED"
         else if (sv.loading)
             "LOAD"
+        else if (is_stateful_toggle and ctrl.kind == .summon and is_toggled_on)
+            "CLOSED"
         else if (is_done)
             (if (ctrl.kind == .summon and ctrl.done_badge.len > 0) ctrl.done_badge else "DONE")
+        else if (is_stateful_toggle and ctrl.kind == .summon)
+            "OPEN"
         else if (ctrl.kind == .computer)
             (if (is_hot) "SPACE" else "TERM")
         else
@@ -367,6 +395,10 @@ pub fn drawFloatingControlsEx(
         else if (is_stateful_toggle) blk: {
             if (!is_toggled_on and ctrl.off_label.len > 0) break :blk ctrl.off_label;
             if (is_toggled_on and ctrl.on_label.len > 0) break :blk ctrl.on_label;
+            if (ctrl.kind == .summon) {
+                var closed_buf: [112]u8 = undefined;
+                break :blk std.fmt.bufPrint(&closed_buf, "{s} • CLOSED", .{ctrl.label}) catch ctrl.label;
+            }
             const st_tag = if (is_toggled_on) "ON" else "OFF";
             break :blk std.fmt.bufPrint(&toggle_lbl_buf, "{s} • {s}", .{ ctrl.label, st_tag }) catch ctrl.label;
         } else ctrl.label;
@@ -379,6 +411,8 @@ pub fn drawFloatingControlsEx(
             "Loading…"
         else if (sv.offline and !sv.ready and ctrl.off_prompt.len > 0)
             ctrl.off_prompt
+        else if (is_stateful_toggle and ctrl.kind == .summon)
+            (if (is_toggled_on) ctrl.prompt else (if (ctrl.off_prompt.len > 0) ctrl.off_prompt else "Close Door"))
         else if (is_done and ctrl.done_prompt.len > 0)
             ctrl.done_prompt
         else if (is_stateful_toggle and !is_toggled_on and ctrl.off_prompt.len > 0)

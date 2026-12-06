@@ -10,6 +10,10 @@ pub const NAME_ID_VAR = "bank_name_id";
 pub const PIN_VAR = "bank_pin";
 pub const TXN_HEAD_VAR = "bank_txn_head";
 pub const TXN_COUNT_VAR = "bank_txn_count";
+pub const TOW_REQUEST_VAR = "qtp_tow_request";
+pub const DRONE_FUEL_REQUEST_VAR = "qtp_drone_fuel_request";
+pub const QUINCY_DRONE_AVAIL_VAR = "qtp_drone_fuel_avail";
+pub const QUINCY_DRONE_BUSY_VAR = "qtp_drone_fuel_busy";
 
 pub const MAX_TXNS: usize = 8;
 pub const MAX_NAME_ID: i32 = 2;
@@ -21,6 +25,8 @@ pub const TxnKind = enum(u8) {
     fuel_50 = 3,
     tow = 4,
     fuel_hose = 5,
+    drone_fuel = 6,
+    job_payout = 7,
 };
 
 pub const BankName = enum(u8) {
@@ -53,6 +59,8 @@ pub fn txnKindLabel(kind: TxnKind) []const u8 {
         .fuel_50 => "Fuel pack 50%",
         .tow => "Emergency tow",
         .fuel_hose => "Bay fuel hose",
+        .drone_fuel => "Emergency fuel drone",
+        .job_payout => "Quincy job payout",
     };
 }
 
@@ -88,6 +96,8 @@ pub fn seedDefaults(state: *state_mod.StateStore) void {
     state.seedDefault(PIN_VAR, 0.0) catch {};
     state.seedDefault(TXN_HEAD_VAR, 0.0) catch {};
     state.seedDefault(TXN_COUNT_VAR, 0.0) catch {};
+    state.seedDefault(TOW_REQUEST_VAR, 0.0) catch {};
+    state.seedDefault(DRONE_FUEL_REQUEST_VAR, 0.0) catch {};
     var i: usize = 0;
     while (i < MAX_TXNS) : (i += 1) {
         state.seedDefault(txnAmtVar(i), 0.0) catch {};
@@ -161,7 +171,7 @@ pub fn recentTxns(state: *const state_mod.StateStore, out: []TxnView) usize {
     while (i < n) : (i += 1) {
         const idx = (head + MAX_TXNS - 1 - i) % MAX_TXNS;
         const k: u8 = @intFromFloat(@min(@max(state.getOrDefault(txnKindVar(idx), 0.0), 0.0), 255.0));
-        const kind: TxnKind = if (k <= @intFromEnum(TxnKind.fuel_hose)) @enumFromInt(k) else .none;
+        const kind: TxnKind = if (k <= @intFromEnum(TxnKind.job_payout)) @enumFromInt(k) else .none;
         out[i] = .{
             .kind = kind,
             .amount = state.getOrDefault(txnAmtVar(idx), 0.0),
@@ -224,10 +234,13 @@ test "bank configure pin and ledger" {
 
     appendTxn(&st, .fuel_25, -35.0);
     appendTxn(&st, .fuel_50, -60.0);
+    appendTxn(&st, .drone_fuel, -45.0);
     var buf: [8]TxnView = undefined;
     const n = recentTxns(&st, &buf);
-    try std.testing.expect(n >= 3);
-    try std.testing.expectEqual(TxnKind.fuel_50, buf[0].kind);
-    try std.testing.expectEqual(TxnKind.fuel_25, buf[1].kind);
-    try std.testing.expectEqual(TxnKind.opening, buf[2].kind);
+    try std.testing.expect(n >= 4);
+    try std.testing.expectEqual(TxnKind.drone_fuel, buf[0].kind);
+    try std.testing.expectApproxEqAbs(@as(f32, -45.0), buf[0].amount, 1e-4);
+    try std.testing.expectEqual(TxnKind.fuel_50, buf[1].kind);
+    try std.testing.expectEqual(TxnKind.fuel_25, buf[2].kind);
+    try std.testing.expectEqual(TxnKind.opening, buf[3].kind);
 }

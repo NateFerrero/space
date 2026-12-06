@@ -10,6 +10,8 @@ const dfs_parser = @import("scene/dfs_parser.zig");
 const eval = @import("scene/evaluator.zig");
 const protocol_mod = @import("protocol.zig");
 const save_mod = @import("save.zig");
+const inventory_mod = @import("inventory.zig");
+const addon_mod = @import("scene/addon.zig");
 
 pub const HeadlessCtx = opaque {};
 pub extern fn df_headless_create(width: c_int, height: c_int) ?*HeadlessCtx;
@@ -75,13 +77,35 @@ pub fn runHeadless(gpa: Allocator, io: Io, opts: BenchOptions) !u8 {
 
     var state = protocol_mod.StateStore.init(gpa);
     defer state.deinit();
+    var inv = inventory_mod.Inventory.init(gpa);
+    defer inv.deinit();
+    var empty_links = addon_mod.LinkSet.init(gpa);
+    defer empty_links.deinit();
     if (opts.save_path) |svp| {
         _ = save_mod.loadStateFromDisk(gpa, io, svp, &state) catch false;
+        inv.configureSavePath(svp) catch {};
+        _ = inv.loadFromDisk(io) catch false;
+        if (inv.batched_vertices.items.len > 0) {
+            _ = renderer.uploadItemMesh(inv.batched_vertices.items, inv.batched_indices.items);
+        }
     }
     try protocol_mod.seedSceneDefaults(&sc, &state);
 
     if (opts.shot_path) |sp| {
         try frame.evaluateWithState(&sc, &comp, &atlas, cam.basis(), 2.4, &state);
+        inv.evaluateFrame(
+            opts.scene_path,
+            &empty_links,
+            cam.basis(),
+            null,
+            0.0,
+            0.0,
+            false,
+            false,
+            2.4,
+            &atlas,
+            &frame,
+        );
         renderer.render(
             df_headless_fbo(hctx),
             opts.width,
@@ -91,7 +115,10 @@ pub fn runHeadless(gpa: Allocator, io: Io, opts: BenchOptions) !u8 {
             cam.basis(),
             &sc.environment,
             &frame,
-            .{},
+            .{
+                .item_nodes = inv.node_gpus.items,
+                .item_mats = inv.mat_gpus.items,
+            },
             2.4,
             &.{},
         );

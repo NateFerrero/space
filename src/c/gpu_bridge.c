@@ -470,7 +470,16 @@ DfPipeline df_gpu_create_mesh_pipeline(
         .image_type = SG_IMAGETYPE_2D,
         .sample_type = SG_IMAGESAMPLETYPE_FLOAT,
     };
+    sdesc.views[3].texture = (sg_shader_texture_view){
+        .stage = SG_SHADERSTAGE_FRAGMENT,
+        .image_type = SG_IMAGETYPE_2D,
+        .sample_type = SG_IMAGESAMPLETYPE_FLOAT,
+    };
     sdesc.samplers[0] = (sg_shader_sampler){
+        .stage = SG_SHADERSTAGE_FRAGMENT,
+        .sampler_type = SG_SAMPLERTYPE_FILTERING,
+    };
+    sdesc.samplers[1] = (sg_shader_sampler){
         .stage = SG_SHADERSTAGE_FRAGMENT,
         .sampler_type = SG_SAMPLERTYPE_FILTERING,
     };
@@ -479,6 +488,12 @@ DfPipeline df_gpu_create_mesh_pipeline(
         .view_slot = 2,
         .sampler_slot = 0,
         .glsl_name = "u_facade_atlas",
+    };
+    sdesc.texture_sampler_pairs[1] = (sg_shader_texture_sampler_pair){
+        .stage = SG_SHADERSTAGE_FRAGMENT,
+        .view_slot = 3,
+        .sampler_slot = 1,
+        .glsl_name = "u_mirror",
     };
 
     begin_err_capture(err_buf, err_cap);

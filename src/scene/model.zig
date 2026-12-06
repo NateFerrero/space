@@ -60,6 +60,8 @@ pub const PatternKind = enum(u8) {
     facade_neon = 15,
     city_plaza = 16,
     facade_dome = 17,
+    /// Marks a material as a planar mirror; the renderer samples the scene reflected across Scene.mirror.
+    mirror = 18,
 };
 
 pub const Material = struct {
@@ -172,6 +174,17 @@ pub const Shape = union(enum) {
         r: f32 = 0.010,
         sides: u16 = 6,
     },
+    nozzle_ring: struct {
+        ring_r: f32 = 3.0,
+        count: u16 = 24,
+        r_bottom: f32 = 0.14,
+        r_top: f32 = 0.22,
+        h: f32 = 1.0,
+        cup_wall: f32 = 0.04,
+        cant_deg: f32 = -14.0,
+        sides: u16 = 8,
+        ao_bottom: f32 = 0.72,
+    },
 };
 
 pub const RepeatSpec = struct {
@@ -220,6 +233,11 @@ pub const Environment = struct {
     planet_dir: m.Vec3 = m.Vec3.init(-0.35, 0.22, -0.91),
     planet_color: m.Vec3 = m.Vec3.init(0.76, 0.56, 0.38),
     planet_radius: f32 = 0.16,
+    /// Optional world-space planet center. When non-zero, the planet is rendered as a real distant body
+    /// with camera parallax instead of a view-direction backdrop.
+    planet_center: m.Vec3 = m.Vec3.zero,
+    /// World-space planet radius (metres) used when planet_center is set.
+    planet_radius_world: f32 = 0.0,
     star_density: f32 = 1.0,
 
     sun_dir: Vec3Val = .{ .constant = m.Vec3.init(-0.42, 0.48, -0.77) },
@@ -305,6 +323,8 @@ pub const ControlDef = struct {
 
     set_var: []const u8 = "",
     set_value: f32 = 1.0,
+    /// Stateful controls toggle this var. For summon pads, the parser infers it from the linked
+    /// add-on's `closed_var`, allowing the pad to close/reopen the doorway once the link is ready.
     toggle_var: []const u8 = "",
     /// Session-only state: the var this control sets/toggles is runtime state (never saved; reset when the
     /// scene changes) — e.g. a door that is closed/locked from inside.
@@ -371,12 +391,17 @@ pub const ProtocolSpec = struct {
     steps: []const ProtocolStep = &.{},
 };
 
-/// Axis-aligned walkable floor rectangle (XZ plane).
+/// Axis-aligned walkable floor rectangle (XZ plane, with optional floor height or ramp slope).
 pub const WalkRect = struct {
     min_x: f32,
     max_x: f32,
     min_z: f32,
     max_z: f32,
+    /// Floor elevation (metres, default 0.0). When `ramp_axis != 0`, `y0` is elevation at `min` and `y1` at `max`.
+    y0: f32 = 0.0,
+    y1: f32 = 0.0,
+    /// 0 = flat at `y0`, 1 = linear ramp along X (`min_x -> max_x`), 2 = linear ramp along Z (`min_z -> max_z`).
+    ramp_axis: u8 = 0,
 };
 
 /// An "add-on link": a standalone `.dfs` scene (e.g. an elevator car or a deck lobby) that is
@@ -451,8 +476,18 @@ pub const TileGridDef = struct {
     prefix: []const u8 = "",
     /// Edge length of one square tile in metres.
     tile_size: f32 = 80.0,
-    /// Half-extent of authored tiles (loads only files that exist).
+    /// Symmetric fallback extent (also populates min_x..max_y when symmetric).
     max_abs: i32 = 8,
+    min_x: i32 = -8,
+    max_x: i32 = 8,
+    min_y: i32 = -8,
+    max_y: i32 = 8,
+};
+
+/// One planar mirror surface in the workspace. Its matching material uses `.pattern = .mirror`.
+pub const MirrorDef = struct {
+    pos: m.Vec3 = m.Vec3.zero,
+    normal: m.Vec3 = m.Vec3.init(0, 0, 1),
 };
 
 pub const Scene = struct {
@@ -473,6 +508,7 @@ pub const Scene = struct {
     remotes: []const RemoteDef = &.{},
     /// When set, the hub streams `prefix-<x>-<y>.dfs` tiles in a 3×3 ring around the player.
     tile_grid: ?TileGridDef = null,
+    mirror: ?MirrorDef = null,
     glances: []const GlanceDef = &.{},
     vars: []const VarDef = &.{},
     /// Runtime-only integrated variables (fill/drain pumps). Never persisted.

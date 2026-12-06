@@ -31,7 +31,7 @@ pub const Phase = enum { read, parse, compile, travel };
 /// Seconds a rejection / "you are here" acknowledgement stays lit.
 const FLASH_SEC: f32 = 2.2;
 /// Walkable rectangles a single link can contribute from its linked scene.
-const MAX_SCENE_WALK: usize = 8;
+const MAX_SCENE_WALK: usize = 96;
 /// Doors must be at least this open before a stitched scene's floor becomes walkable.
 const DOORS_WALKABLE: f32 = 0.82;
 
@@ -147,6 +147,7 @@ pub fn assemble(
     var lights: std.ArrayList(model.PointLight) = .empty;
     var controls: std.ArrayList(model.ControlDef) = .empty;
     var computers: std.ArrayList(model.ComputerDef) = .empty;
+    var mirror = base_scene.mirror;
 
     try verts.appendSlice(gpa, base_comp.vertices);
     try idxs.appendSlice(gpa, base_comp.indices);
@@ -188,6 +189,7 @@ pub fn assemble(
         const node_off: u32 = @intCast(nodes.items.len);
         const mat_off: u32 = @intCast(mats.items.len);
         const vert_off: u32 = @intCast(verts.items.len);
+        const idx_off: u32 = @intCast(idxs.items.len);
         const node_off_f: f32 = @floatFromInt(node_off);
         const mat_off_f: f32 = @floatFromInt(mat_off);
 
@@ -195,6 +197,9 @@ pub fn assemble(
             var nrn = rn;
             nrn.parent_idx = if (rn.parent_idx) |p| p + node_off else mount;
             nrn.mat_id = rn.mat_id + mat_off;
+            if (rn.idx_count > 0) {
+                nrn.idx_start = rn.idx_start + idx_off;
+            }
             try nodes.append(gpa, nrn);
         }
         try verts.ensureUnusedCapacity(gpa, comp.vertices.len);
@@ -230,9 +235,20 @@ pub fn assemble(
             }
             try lights.append(a, nl);
         }
+        if (mirror == null) {
+            if (part.scene.mirror) |part_mirror| {
+                const origin = part.world.transformPoint(m.Vec3.zero);
+                mirror = .{
+                    .pos = part.world.transformPoint(part_mirror.pos),
+                    .normal = part.world.transformPoint(part_mirror.normal).sub(origin).normalize(),
+                };
+            }
+        }
         for (part.scene.controls) |ct| {
             var placed = transformControl(part.world, ct);
-            if (placed.scope.len == 0) placed.scope = try a.dupe(u8, part.name);
+            if (placed.scope.len == 0 and !std.mem.startsWith(u8, part.name, "tile_") and !std.mem.startsWith(u8, part.name, "city_")) {
+                placed.scope = try a.dupe(u8, part.name);
+            }
             try controls.append(a, placed);
         }
         try computers.appendSlice(a, part.scene.computers);
@@ -268,6 +284,7 @@ pub fn assemble(
             .addons = base_scene.addons,
             .remotes = base_scene.remotes,
             .tile_grid = base_scene.tile_grid,
+            .mirror = mirror,
             .glances = base_scene.glances,
             .vars = vars.items,
             .sims = sims.items,
@@ -457,26 +474,50 @@ pub const LinkSet = struct {
         try self.registerOne(io, al, scene_path, null, m.Mat4.identity, state);
     }
 
-    /// Unload a previously ready/loading link and rebuild the composite if needed.
+    /// Unload a previously ready/loading link (and any nested child links) and rebuild the composite if needed.
     pub fn dropLink(self: *LinkSet, name: []const u8, state: *state_mod.StateStore) void {
         const i = self.find(name) orelse return;
+        // Recursively drop any nested links parented to this link first
+        var ci: usize = 0;
+        while (ci < self.links.items.len) : (ci += 1) {
+            if (self.links.items[ci].parent == i and self.links.items[ci].stage != .idle) {
+                var cname_buf: [128]u8 = undefined;
+                const cname = std.fmt.bufPrint(&cname_buf, "{s}", .{self.links.items[ci].name}) catch continue;
+                self.dropLink(cname, state);
+            }
+        }
         const l = &self.links.items[i];
         const was_ready = l.stage == .ready and !l.resident;
+        l.stage = .idle;
+        l.phase = .read;
+        l.progress = 0;
+        l.elapsed = 0;
+        l.scene_walk_n = 0;
+        if (was_ready) {
+            // The live composite still points into this scene (var names, node
+            // pointers). Freeing it here segfaults the next evaluate. `rebuild`
+            // drops the payload once the composite no longer references it.
+            self.dirty = true;
+            self.seq += 1;
+        } else {
+            self.releaseIdlePayload(l);
+        }
+        self.publish(state, i);
+    }
+
+    /// Free a link's scene and mesh. Only safe once no composite references them.
+    fn releaseIdlePayload(self: *LinkSet, l: *Link) void {
         if (l.compiled) |*c| c.deinit();
         l.compiled = null;
         if (l.scene) |*s| s.deinit();
         l.scene = null;
         if (l.source) |s| self.gpa.free(s);
         l.source = null;
-        l.stage = .idle;
-        l.phase = .read;
-        l.progress = 0;
-        l.scene_walk_n = 0;
-        l.approach = null;
-        self.publish(state, i);
-        if (was_ready) {
-            self.dirty = true;
-            self.seq += 1;
+    }
+
+    fn releaseIdlePayloads(self: *LinkSet) void {
+        for (self.links.items) |*l| {
+            if (l.stage == .idle) self.releaseIdlePayload(l);
         }
     }
 
@@ -492,7 +533,10 @@ pub const LinkSet = struct {
         switch (l.stage) {
             .ready => return .ready,
             .loading => return .loading,
-            .idle, .failed => {},
+            .idle, .failed => {
+                // Scene is still owned until rebuild swaps the composite out.
+                if (l.scene != null or l.compiled != null) return .loading;
+            },
         }
         if (l.offline) {
             l.flash_rejected = FLASH_SEC;
@@ -568,6 +612,8 @@ pub const LinkSet = struct {
                 var k: usize = 0;
                 while (k < self.links.items.len) : (k += 1) self.publish(state, k);
             } else {
+                // Keep the retired scenes until a rebuild actually swaps the composite.
+                self.dirty = true;
                 for (self.links.items, 0..) |*l, li| {
                     if (l.stage == .ready and !l.resident and l.stitch_seq > seq_before) {
                         _ = self.failMsg(li, "could not stitch add-on into the active scene");
@@ -709,7 +755,16 @@ pub const LinkSet = struct {
         }
         for (jobs.items) |j| {
             for (j.addons) |al| {
-                if (self.find(al.name) != null) continue;
+                if (self.find(al.name)) |existing_idx| {
+                    var el = &self.links.items[existing_idx];
+                    el.parent = j.parent;
+                    el.local_pos = al.pos;
+                    el.local_rot = al.rot;
+                    el.world = j.world.mul(m.Mat4.fromTRS(al.pos, al.rot, m.Vec3.one));
+                    el.approach = if (al.has_approach) rectToPrimary(j.world, al.approach) else null;
+                    if (al.auto) _ = self.summon(al.name, state);
+                    continue;
+                }
                 self.registerOne(io, al, j.path, j.parent, j.world, state) catch {};
                 if (al.auto) _ = self.summon(al.name, state);
             }
@@ -746,6 +801,7 @@ pub const LinkSet = struct {
         if (order.items.len == 0) {
             if (self.composite) |*old| old.deinit();
             self.composite = null;
+            self.releaseIdlePayloads();
             return true;
         }
 
@@ -774,6 +830,7 @@ pub const LinkSet = struct {
         const next = assemble(self.gpa, base_scene, base_comp, parts) catch return false;
         if (self.composite) |*old| old.deinit();
         self.composite = next;
+        self.releaseIdlePayloads();
         return true;
     }
 
@@ -787,7 +844,7 @@ pub const LinkSet = struct {
         var best_area: f32 = 1e18;
         for (self.links.items) |*l| {
             if (l.stage != .ready or l.resident) continue;
-            if (std.mem.eql(u8, l.name, "skiff_cockpit")) continue;
+            if (std.mem.eql(u8, l.name, "skiff_cockpit") or std.mem.startsWith(u8, l.name, "tile_") or std.mem.startsWith(u8, l.name, "city_")) continue;
             var area: f32 = 0;
             var inside = false;
             for (l.scene_walk[0..l.scene_walk_n]) |r| {
@@ -822,7 +879,15 @@ pub const LinkSet = struct {
 
     fn pushRect(out: []cam_mod.WalkBounds, n: usize, r: model.WalkRect) usize {
         if (n >= out.len) return n;
-        out[n] = .{ .min_x = r.min_x, .max_x = r.max_x, .min_z = r.min_z, .max_z = r.max_z };
+        out[n] = .{
+            .min_x = r.min_x,
+            .max_x = r.max_x,
+            .min_z = r.min_z,
+            .max_z = r.max_z,
+            .y0 = r.y0,
+            .y1 = r.y1,
+            .ramp_axis = r.ramp_axis,
+        };
         return n + 1;
     }
 
@@ -861,6 +926,17 @@ fn setVar(state: *state_mod.StateStore, name: []const u8, comptime suffix: []con
     state.setRuntime(key, val, instant) catch {};
 }
 
+/// Mark exactly one link in a destination group as current.
+pub fn publishCurrentLinkGroup(
+    state: *state_mod.StateStore,
+    names: []const []const u8,
+    current: []const u8,
+) void {
+    for (names) |name| {
+        setVar(state, name, "_current", if (std.mem.eql(u8, name, current)) 1.0 else 0.0, true);
+    }
+}
+
 fn fileExists(io: Io, path: []const u8) bool {
     if (path.len == 0) return false;
     const f = Io.Dir.cwd().openFile(io, path, .{}) catch return false;
@@ -872,17 +948,56 @@ fn fileExists(io: Io, path: []const u8) bool {
 /// in 90° steps, which is how mounts are authored).
 fn rectToPrimary(xf: m.Mat4, r: model.WalkRect) model.WalkRect {
     const c = [4]m.Vec3{
-        xf.transformPoint(m.Vec3.init(r.min_x, 0, r.min_z)),
-        xf.transformPoint(m.Vec3.init(r.max_x, 0, r.min_z)),
-        xf.transformPoint(m.Vec3.init(r.min_x, 0, r.max_z)),
-        xf.transformPoint(m.Vec3.init(r.max_x, 0, r.max_z)),
+        xf.transformPoint(m.Vec3.init(r.min_x, r.y0, r.min_z)),
+        xf.transformPoint(m.Vec3.init(r.max_x, r.y0, r.min_z)),
+        xf.transformPoint(m.Vec3.init(r.min_x, r.y0, r.max_z)),
+        xf.transformPoint(m.Vec3.init(r.max_x, r.y0, r.max_z)),
     };
-    var out = model.WalkRect{ .min_x = c[0].x, .max_x = c[0].x, .min_z = c[0].z, .max_z = c[0].z };
+    var out = model.WalkRect{
+        .min_x = c[0].x,
+        .max_x = c[0].x,
+        .min_z = c[0].z,
+        .max_z = c[0].z,
+        .y0 = c[0].y,
+        .y1 = c[0].y,
+        .ramp_axis = 0,
+    };
     for (c[1..]) |p| {
         out.min_x = @min(out.min_x, p.x);
         out.max_x = @max(out.max_x, p.x);
         out.min_z = @min(out.min_z, p.z);
         out.max_z = @max(out.max_z, p.z);
+    }
+    if (r.ramp_axis == 1 or r.ramp_axis == 2) {
+        const mid_x = 0.5 * (r.min_x + r.max_x);
+        const mid_z = 0.5 * (r.min_z + r.max_z);
+        const p0 = if (r.ramp_axis == 1)
+            xf.transformPoint(m.Vec3.init(r.min_x, r.y0, mid_z))
+        else
+            xf.transformPoint(m.Vec3.init(mid_x, r.y0, r.min_z));
+        const p1 = if (r.ramp_axis == 1)
+            xf.transformPoint(m.Vec3.init(r.max_x, r.y1, mid_z))
+        else
+            xf.transformPoint(m.Vec3.init(mid_x, r.y1, r.max_z));
+        if (@abs(p1.x - p0.x) >= @abs(p1.z - p0.z)) {
+            out.ramp_axis = 1;
+            if (p0.x <= p1.x) {
+                out.y0 = p0.y;
+                out.y1 = p1.y;
+            } else {
+                out.y0 = p1.y;
+                out.y1 = p0.y;
+            }
+        } else {
+            out.ramp_axis = 2;
+            if (p0.z <= p1.z) {
+                out.y0 = p0.y;
+                out.y1 = p1.y;
+            } else {
+                out.y0 = p1.y;
+                out.y1 = p0.y;
+            }
+        }
     }
     return out;
 }
@@ -1062,4 +1177,89 @@ test "link set registers links, publishes state, rejects offline links and ackno
     for (0..40) |_| _ = set.step(std.testing.io, 0.1, &host, &comp_dummy, &state);
     try std.testing.expect(!state.isSatisfied("car_rejected"));
     try std.testing.expect(!state.isSatisfied("here_here"));
+}
+
+test "current link group keeps exactly one destination selected" {
+    const gpa = std.testing.allocator;
+    var state = state_mod.StateStore.init(gpa);
+    defer state.deinit();
+
+    publishCurrentLinkGroup(&state, &.{ "deck_a", "deck_b" }, "deck_a");
+    try std.testing.expect(state.isSatisfied("deck_a_current"));
+    try std.testing.expect(!state.isSatisfied("deck_b_current"));
+
+    publishCurrentLinkGroup(&state, &.{ "deck_a", "deck_b" }, "deck_b");
+    try std.testing.expect(!state.isSatisfied("deck_a_current"));
+    try std.testing.expect(state.isSatisfied("deck_b_current"));
+    for (state.entries.items) |entry| try std.testing.expect(entry.ephemeral);
+}
+
+test "dropping a stitched link keeps its scene until the composite is rebuilt" {
+    const gpa = std.testing.allocator;
+    var host = try testParse(test_host_src, "host.dfs");
+    defer host.deinit();
+    var host_c = try eval.compileWorkspace(gpa, &host);
+    defer host_c.deinit();
+
+    var state = state_mod.StateStore.init(gpa);
+    defer state.deinit();
+    var set = LinkSet.init(gpa);
+    defer set.deinit();
+
+    const name = try gpa.dupe(u8, "car");
+    const label = try gpa.dupe(u8, "CAR");
+    const path = try gpa.dupe(u8, "car.dfs");
+    const closed_var = try gpa.dupe(u8, "");
+    var car = try testParse(test_car_src, "car.dfs");
+    var car_c = try eval.compileWorkspace(gpa, &car);
+    var handed = false;
+    defer if (!handed) {
+        gpa.free(name);
+        gpa.free(label);
+        gpa.free(path);
+        gpa.free(closed_var);
+        car_c.deinit();
+        car.deinit();
+    };
+    try set.links.append(gpa, .{
+        .name = name,
+        .label = label,
+        .path = path,
+        .parent = null,
+        .local_pos = m.Vec3.zero,
+        .local_rot = m.Vec3.zero,
+        .world = m.Mat4.identity,
+        .resident = false,
+        .min_load_sec = 0,
+        .closed_var = closed_var,
+        .stage = .ready,
+        .stitch_seq = 1,
+        .scene = car,
+        .compiled = car_c,
+    });
+    handed = true;
+    set.seq = 1;
+    set.dirty = true;
+    try std.testing.expect(set.step(std.testing.io, 0.016, &host, &host_c, &state).stitched);
+    try std.testing.expectEqualStrings("car_doors", set.composite.?.scene.vars[1].name);
+
+    set.dropLink("car", &state);
+    try std.testing.expect(set.links.items[0].scene != null);
+    try std.testing.expectEqualStrings("car_doors", set.composite.?.scene.vars[1].name);
+
+    var frame = eval.FrameState.init(gpa);
+    defer frame.deinit();
+    const cam = cam_mod.CameraBasis{
+        .pos = m.Vec3.zero,
+        .right = m.Vec3.init(1, 0, 0),
+        .up = m.Vec3.init(0, 1, 0),
+        .fwd = m.Vec3.init(0, 0, -1),
+        .fov_deg = 60,
+        .fov_tan = 0.577,
+    };
+    try frame.evaluateWithState(&set.composite.?.scene, &set.composite.?.compiled, null, cam, 0.0, &state);
+
+    _ = set.step(std.testing.io, 0.016, &host, &host_c, &state);
+    try std.testing.expect(set.composite == null);
+    try std.testing.expect(set.links.items[0].scene == null);
 }

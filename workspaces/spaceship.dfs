@@ -293,6 +293,8 @@
         .led_green = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = .{ 0.25, 1.85, 0.55 } },
         .led_amber_pulse = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.1, 1.15, 0.2] * (0.45 + 0.55 * pulse)" },
         .led_cyan_pulse = .{ .albedo = .{ 0.2, 0.85, 1.0 }, .roughness = 0.2, .emission = "[0.28, 1.55, 1.95] * (0.65 + 0.35 * pulse)" },
+        .hull_slate = .{ .albedo = .{ 0.18, 0.20, 0.24 }, .roughness = 0.45, .metallic = 0.62, .pattern = .hull_panel, .pattern_scale = 0.25, .pattern_strength = 0.45 },
+        .win_cyan = .{ .albedo = .{ 0.30, 0.82, 0.96 }, .roughness = 0.15, .emission = .{ 0.35, 1.15, 1.45 } },
     },
 
     .prefabs = .{
@@ -447,8 +449,11 @@
                 .{ .shape = .{ .cylinder = .{ .r = 0.014, .h = 1.55, .sides = 10 } }, .pos = .{ 2.34, 1.96, 0.58 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
                 .{ .shape = .{ .cylinder = .{ .r = 0.012, .h = 1.55, .sides = 10 } }, .pos = .{ 2.34, 2.02, 0.58 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
 
-                // Rear Bulkhead Wall (z = +2.68) with Spaceship Cabin Airlock Door & Cozy Corner Lamp!
-                .{ .shape = .{ .box = .{ .dim = .{ 4.90, 2.86, 0.08 } } }, .pos = .{ 0.0, 1.43, 2.68 }, .material = .hull_wall },
+                // Rear Bulkhead Wall (z = +2.68) with a real through-opening for the corridor door.
+                // The side piers and header leave the 1.16m airlock opening unobstructed from either side.
+                .{ .shape = .{ .box = .{ .dim = .{ 1.87, 2.86, 0.08 } } }, .pos = .{ -1.515, 1.43, 2.68 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.87, 2.86, 0.08 } } }, .pos = .{ 1.515, 1.43, 2.68 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.16, 0.68, 0.08 } } }, .pos = .{ 0.0, 2.52, 2.68 }, .material = .hull_wall },
                 // Chamfered sliding airlock door
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.16, 2.18, 0.08 }, .bevel = 0.02 } }, .pos = .{ 0.0, 1.09, 2.62 }, .material = .titanium },
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.96, 2.04, 0.05 }, .bevel = 0.015 } }, .pos = .{ 0.0, 1.06, 2.59 }, .material = .hull_cream },
@@ -1250,6 +1255,33 @@
                         },
                     },
                 },
+            },
+        },
+
+        // =================================================================
+        // 2. EXTERIOR STATION VIEW THROUGH THE PANORAMIC WINDOW
+        //    This is the close, high-detail view model. The station frames the
+        //    sightline, but leaves the center open so the distant Quincy LOD remains visible.
+        // =================================================================
+        .{
+            .name = "deep89_window_view",
+            .role = .architecture,
+            .children = .{
+                // Main spine: lower armor and high outer framing leave the entire viewport sightline open.
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 8.80, 1.90, 2.40 }, .bevel = 0.12 } }, .pos = .{ 0.0, 0.90, -8.40 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 7.60, 0.32, 2.10 }, .bevel = 0.08 } }, .pos = .{ 0.0, 6.40, -8.40 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 5.90, 2.10 }, .bevel = 0.04 } }, .pos = .{ -4.25, 3.30, -8.40 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 5.90, 2.10 }, .bevel = 0.04 } }, .pos = .{ 4.25, 3.30, -8.40 }, .material = .hull_wall },
+                // B-02 cabin blister sits off the port shoulder instead of in the viewport.
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.20, 2.55, 2.25 }, .bevel = 0.16 } }, .pos = .{ -5.7, 1.55, -6.75 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.85, 0.72, 0.10 }, .bevel = 0.03 } }, .pos = .{ -5.7, 1.55, -5.57 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.45, 0.08, 0.04 } } }, .pos = .{ -5.7, 1.55, -5.50 }, .material = .strip_warm },
+                // Corridor lights and ribs stay on the shoulders, clear of the forward view.
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.72, 0.08 } } }, .pos = .{ -4.20, 2.00, -7.15 }, .material = .win_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.72, 0.08 } } }, .pos = .{ -4.20, 1.10, -7.15 }, .material = .win_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.72, 0.08 } } }, .pos = .{ 4.20, 2.00, -7.15 }, .material = .win_cyan },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 5.90, 0.18 }, .bevel = 0.02 } }, .pos = .{ -4.00, 3.30, -8.40 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 5.90, 0.18 }, .bevel = 0.02 } }, .pos = .{ 4.00, 3.30, -8.40 }, .material = .titanium },
             },
         },
     },

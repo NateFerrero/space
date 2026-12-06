@@ -1,0 +1,1009 @@
+// =====================================================================================================
+// DECK A // Lobby, Engineering, Cargo & Conservatory
+//
+// Add-on level for LIFT B-NORTH (`lift_b_north.dfs`). The lift summons this scene when the player
+// selects Deck A; it is stitched at the lift landing (no scene transition, no cutscene).
+//
+// FRAME  Local origin = centre of the lift landing doorway at floor level (matches the lift car).
+//        +Z points OUT of the lift into the lobby. -Z is back through the doorway into the lift car.
+//        +X is to your right as you step out of the lift. The player exits the lift around z ~ 0 and
+//        walks forward (+Z) into the lobby.
+// =====================================================================================================
+.{
+    .space = 1,
+    .name = "DECK A // Engineering, Cargo & Conservatory",
+    .description = "Deck A on DEEP-89: arrival lobby, comprehensive engineering lab, fabrication bay, server room, cargo holds, storage facilities, and the indoor hydroponic garden.",
+    .time = .{ .duration = 28.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.0, 1.58, 1.10 },
+        .target = .{ 0.0, 1.42, 4.50 },
+        .distance = 3.2,
+        .yaw = 0.0,
+        .pitch = -2.5,
+        .fov = 64.0,
+        .walk_speed = 2.8,
+        // Walkable lobby floor (stitched into lift composite as extra bounds)
+        .bounds = .{ -2.85, 2.85, 0.25, 7.55 },
+    },
+
+    .walkable = .{
+        // Lift threshold overlaps the car floor and lobby bounds, but stays inside the 1.44m doorway.
+        .{ -0.66, 0.66, -0.45, 0.40 },
+        // West wing: connector, Engineering Lab, Fabrication Bay, Server Room
+        .{ -4.75, -2.75, 3.50, 6.70 },
+        .{ -14.20, -4.55, 1.50, 9.50 },
+        .{ -10.40, -8.60, 0.90, 2.10 },
+        .{ -14.20, -4.70, -6.20, 1.20 },
+        .{ -10.40, -8.60, 8.90, 10.10 },
+        .{ -14.20, -4.70, 9.50, 17.20 },
+        // East wing: connector, Cargo Holds, Storage Facilities
+        .{ 2.75, 4.85, 3.50, 6.70 },
+        .{ 4.55, 15.20, 1.00, 10.20 },
+        .{ 8.60, 10.40, 0.40, 1.60 },
+        .{ 4.70, 15.20, -6.70, 0.70 },
+        // North wing: corridor + Indoor Garden & Rejuvenation
+        .{ -1.60, 1.60, 7.30, 11.80 },
+        .{ -6.20, 6.20, 11.60, 23.20 },
+    },
+
+    .glances = .{
+        .{ .name = "Lobby & Directory", .yaw = 0.0, .pitch = -2.0, .lean = 0.0 },
+        .{ .name = "Engineering Desk", .yaw = -32.0, .pitch = -6.0, .lean = 0.10 },
+        .{ .name = "Cargo Board", .yaw = 32.0, .pitch = -4.0, .lean = 0.08 },
+        .{ .name = "Vending Nook", .yaw = 78.0, .pitch = -3.0, .lean = 0.06 },
+        .{ .name = "Back to Lift", .yaw = 180.0, .pitch = -2.0, .lean = 0.0 },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .slow_pulse = "0.5 + 0.5 * sin(t * tau / 7.0)",
+        .flicker = "0.85 + 0.15 * sin(t * tau * 9.0)",
+        .vending_thunk = 0.0,
+        .dispatch_paged = 0.0,
+        .lobby_lamp = 1.0,
+        .eng_rig_active = 1.0,
+        .fab_gantry_on = 1.0,
+        .garden_mist_on = 1.0,
+    },
+
+    .computers = .{
+        .engineering_dispatch = .{
+            .title = "DECK A // ENGINEERING DISPATCH",
+            .subtitle = "CARGO & MAINTENANCE COORDINATION • RING TAU-9",
+            .theme = .amber,
+            .usage_guide = "Deck A dispatch terminal. Page engineering, or acknowledge the cargo manifest.",
+            .lines = .{
+                "SHIFT           : B-CREW (ON DUTY)",
+                "ENGINEERING     : WEST WING [OPEN]",
+                "CARGO & STORAGE : EAST WING [OPEN]",
+                "CONSERVATORY    : NORTH     [OPEN]",
+                "> [1] PAGE ENGINEERING  [2] ACK MANIFEST",
+            },
+            .states = .{
+                .{
+                    .when = "dispatch_paged",
+                    .theme = .green,
+                    .lines = .{
+                        "SHIFT           : B-CREW (ON DUTY)",
+                        "ENGINEERING     : PAGED    [ACK 00:12]",
+                        "CARGO & STORAGE : EAST WING [OPEN]",
+                        "CONSERVATORY    : NORTH     [OPEN]",
+                        "> ENGINEERING NOTIFIED • STAND BY",
+                    },
+                },
+            },
+            .actions = .{
+                .{
+                    .label = "Page Engineering Crew",
+                    .done_label = "Engineering Paged",
+                    .desc = "Sends a page to the on-duty engineering crew.",
+                    .set_var = .dispatch_paged,
+                    .toast = "Engineering paged — B-crew acknowledges.",
+                },
+                .{
+                    .label = "Acknowledge Cargo Manifest",
+                    .desc = "Marks the current cargo manifest as seen.",
+                    .toast = "Manifest acknowledged. Cargo Bay 02 still smells like coolant.",
+                },
+            },
+        },
+        .eng_lab_console = .{
+            .title = "PROPULSION & DIAGNOSTICS LAB",
+            .subtitle = "DECK A WEST // TEST RIG ALPHA",
+            .theme = .cyan,
+            .usage_guide = "Monitor plasma containment coils and toggle the test rig.",
+            .lines = .{
+                "COIL TEMP       : 312 K  [NOMINAL]",
+                "THRUST HARMONIC : 99.4%  [LOCKED]",
+                "FAB GANTRY      : STANDBY",
+                "> LAB SYSTEMS ONLINE",
+            },
+        },
+        .server_console = .{
+            .title = "AERIES CORE // SERVER ROOM",
+            .subtitle = "DECK A NORTH-WEST // CRYO RACKS",
+            .theme = .green,
+            .usage_guide = "Station telemetry, NVRAM mirror, and Tau-9 nav cache status.",
+            .lines = .{
+                "RACKS A1-A4     : ONLINE (18 C)",
+                "RACKS B1-B4     : ONLINE (19 C)",
+                "CHILLER LOOP    : 1.4 BAR [NOMINAL]",
+                "> ALL NODES HEALTHY",
+            },
+        },
+        .garden_console = .{
+            .title = "HYDROPONIC CONSERVATORY",
+            .subtitle = "DECK A NORTH // FOOD & REJUVENATION",
+            .theme = .green,
+            .usage_guide = "Monitor crop yields, O2 scrubbing, and misting cycles.",
+            .lines = .{
+                "LEAFY GREENS    : HARVEST READY",
+                "TOMATO & HERBS  : BLOOM STAGE",
+                "O2 OUTPUT       : +18.4% STATION SHARE",
+                "HUMIDITY        : 64%  [MIST ACTIVE]",
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "use_dispatch_terminal",
+            .computer = .engineering_dispatch,
+            .label = "Engineering Dispatch",
+            .prompt = "Use Dispatch Terminal",
+            .instructions = "Deck A dispatch terminal: page engineering or acknowledge the manifest.",
+            .pos = .{ -1.78, 1.02, 3.55 },
+            .normal = .{ 0.85, 0.0, -0.53 },
+            .max_distance = 4.5,
+        },
+        .{
+            .name = "lobby_vending_button",
+            .toggle_var = .vending_thunk,
+            .label = "Vending Machine",
+            .prompt = "Vend Mystery Snack",
+            .off_prompt = "Vend Mystery Snack",
+            .hint = "Press button",
+            .instructions = "The vending machine accepts no credits and dispenses only confidence. Press anyway.",
+            .toast_on = "THUNK. The machine dispenses a bolt. Again.",
+            .toast_off = "The vending machine whirs, considers, and keeps your dignity.",
+            .pos = .{ 2.62, 1.08, 2.10 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 3.2,
+        },
+        .{
+            .name = "lobby_lamp_switch",
+            .toggle_var = .lobby_lamp,
+            .default_on = true,
+            .label = "Lobby Lamp",
+            .prompt = "Turn Off Lamp",
+            .off_prompt = "Turn On Lamp",
+            .hint = "Toggle lamp",
+            .toast_on = "Lobby lamp turned ON",
+            .toast_off = "Lobby lamp turned OFF",
+            .instructions = "A small desk lamp at dispatch. For paperwork that never ends.",
+            .pos = .{ -2.05, 1.18, 4.05 },
+            .normal = .{ 0.86, 0.0, -0.50 },
+            .max_distance = 3.8,
+        },
+        .{
+            .name = "use_eng_lab_console",
+            .computer = .eng_lab_console,
+            .label = "Propulsion Lab Console",
+            .prompt = "Inspect Test Rig",
+            .pos = .{ -8.20, 1.15, 5.50 },
+            .max_distance = 4.0,
+        },
+        .{
+            .name = "toggle_eng_rig",
+            .toggle_var = .eng_rig_active,
+            .default_on = true,
+            .label = "Plasma Test Coil",
+            .prompt = "Power Down Coil",
+            .off_prompt = "Energize Coil",
+            .toast_on = "Test coil energized",
+            .toast_off = "Test coil powered down",
+            .pos = .{ -9.50, 1.25, 5.50 },
+            .max_distance = 4.2,
+        },
+        .{
+            .name = "toggle_fab_gantry",
+            .toggle_var = .fab_gantry_on,
+            .default_on = true,
+            .label = "Sintering Gantry",
+            .prompt = "Pause Gantry",
+            .off_prompt = "Start Gantry",
+            .toast_on = "Fabrication gantry active",
+            .toast_off = "Fabrication gantry paused",
+            .pos = .{ -9.50, 1.20, -2.50 },
+            .max_distance = 4.5,
+        },
+        .{
+            .name = "use_server_console",
+            .computer = .server_console,
+            .label = "Aeries Core Terminal",
+            .prompt = "Check Server Cluster",
+            .pos = .{ -9.50, 1.20, 11.20 },
+            .max_distance = 4.2,
+        },
+        .{
+            .name = "use_garden_console",
+            .computer = .garden_console,
+            .label = "Conservatory Monitor",
+            .prompt = "Check Hydroponics",
+            .pos = .{ 0.0, 1.15, 14.50 },
+            .max_distance = 4.2,
+        },
+        .{
+            .name = "toggle_garden_mist",
+            .toggle_var = .garden_mist_on,
+            .default_on = true,
+            .label = "Aeroponic Misters",
+            .prompt = "Pause Misters",
+            .off_prompt = "Start Misters",
+            .toast_on = "Conservatory misters active — air feels fresh",
+            .toast_off = "Conservatory misters paused",
+            .pos = .{ 2.80, 1.10, 17.50 },
+            .max_distance = 4.5,
+        },
+    },
+
+    .environment = .{
+        .sky_top = .{ 0.0015, 0.003, 0.009 },
+        .sky_horizon = .{ 0.006, 0.015, 0.034 },
+        .sky_bottom = .{ 0.002, 0.003, 0.007 },
+        .nebula_color = .{ 0.06, 0.25, 0.36 },
+        .nebula_accent = .{ 0.58, 0.23, 0.11 },
+        .planet_dir = .{ -0.84, 0.17, -0.51 },
+        .planet_color = .{ 0.85, 0.63, 0.41 },
+        .planet_radius = 0.120,
+        .star_density = 1.30,
+        .sun_dir = .{ -0.80, 0.42, -0.43 },
+        .sun_color = .{ 0.82, 0.90, 1.0 },
+        .sun_intensity = 0.34,
+        .hemi_sky = .{ 0.16, 0.20, 0.28 },
+        .hemi_ground = .{ 0.22, 0.15, 0.10 },
+        .ambient = 0.32,
+        .fog_color = .{ 0.024, 0.028, 0.040 },
+        .fog_density = 0.010,
+    },
+
+    .lights = .{
+        .{
+            .name = "lobby_overhead",
+            .pos = .{ 0.0, 2.75, 3.80 },
+            .color = .{ 1.0, 0.90, 0.74 },
+            .intensity = 2.4,
+            .radius = 7.5,
+        },
+        .{
+            .name = "dispatch_desk_warm",
+            .pos = .{ -1.9, 1.55, 3.90 },
+            .color = .{ 1.0, 0.78, 0.44 },
+            .intensity = "1.4 + 0.8 * lobby_lamp",
+            .radius = 3.8,
+        },
+        .{
+            .name = "directory_cyan",
+            .pos = .{ 0.0, 1.85, 7.2 },
+            .color = .{ 0.34, 0.88, 1.0 },
+            .intensity = "1.2 + 0.15 * pulse",
+            .radius = 3.8,
+        },
+        .{
+            .name = "vending_glow",
+            .pos = .{ 2.45, 1.45, 2.1 },
+            .color = .{ 0.55, 1.0, 0.72 },
+            .intensity = "0.9 + 0.25 * flicker",
+            .radius = 2.8,
+        },
+        .{
+            .name = "eng_lab_main",
+            .pos = .{ -9.5, 2.8, 5.5 },
+            .color = .{ 0.85, 0.94, 1.0 },
+            .intensity = 2.8,
+            .radius = 9.0,
+        },
+        .{
+            .name = "eng_rig_glow",
+            .pos = .{ -9.5, 1.4, 5.5 },
+            .color = .{ 0.25, 0.88, 1.0 },
+            .intensity = "(1.5 + 0.4 * pulse) * eng_rig_active",
+            .radius = 5.0,
+        },
+        .{
+            .name = "fab_bay_warm",
+            .pos = .{ -9.5, 2.8, -2.5 },
+            .color = .{ 1.0, 0.78, 0.44 },
+            .intensity = 2.6,
+            .radius = 9.0,
+        },
+        .{
+            .name = "server_room_cool",
+            .pos = .{ -9.5, 2.7, 13.5 },
+            .color = .{ 0.32, 0.88, 0.96 },
+            .intensity = 2.4,
+            .radius = 8.5,
+        },
+        .{
+            .name = "cargo_hold_light",
+            .pos = .{ 10.0, 3.0, 5.8 },
+            .color = .{ 1.0, 0.90, 0.72 },
+            .intensity = 3.0,
+            .radius = 10.5,
+        },
+        .{
+            .name = "storage_bay_light",
+            .pos = .{ 10.0, 2.8, -3.0 },
+            .color = .{ 1.0, 0.86, 0.66 },
+            .intensity = 2.6,
+            .radius = 9.5,
+        },
+        .{
+            .name = "garden_sun_1",
+            .pos = .{ -2.5, 3.1, 17.5 },
+            .color = .{ 0.96, 1.0, 0.86 },
+            .intensity = 3.2,
+            .radius = 11.0,
+        },
+        .{
+            .name = "garden_sun_2",
+            .pos = .{ 2.5, 3.1, 17.5 },
+            .color = .{ 0.96, 1.0, 0.86 },
+            .intensity = 3.2,
+            .radius = 11.0,
+        },
+    },
+
+    .materials = .{
+        .deck_floor = .{ .albedo = .{ 0.14, 0.15, 0.17 }, .roughness = 0.52, .metallic = 0.18, .pattern = .hull_panel, .pattern_scale = 1.1, .pattern_strength = 0.24 },
+        .walkway_runner = .{ .albedo = .{ 0.10, 0.11, 0.13 }, .roughness = 0.68, .metallic = 0.10, .pattern = .grid, .pattern_scale = 2.0, .pattern_strength = 0.24 },
+        .hull_wall = .{ .albedo = .{ 0.22, 0.24, 0.28 }, .roughness = 0.56, .metallic = 0.18, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.18 },
+        .hull_cream = .{ .albedo = .{ 0.74, 0.71, 0.65 }, .roughness = 0.52, .metallic = 0.05, .pattern = .hull_panel, .pattern_scale = 0.9, .pattern_strength = 0.10 },
+        .hull_slate = .{ .albedo = .{ 0.28, 0.32, 0.36 }, .roughness = 0.50, .metallic = 0.24, .pattern = .hull_panel, .pattern_scale = 1.0, .pattern_strength = 0.16 },
+        .titanium = .{ .albedo = .{ 0.58, 0.60, 0.64 }, .roughness = 0.28, .metallic = 0.78, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.20 },
+        .gunmetal = .{ .albedo = .{ 0.13, 0.14, 0.16 }, .roughness = 0.36, .metallic = 0.66, .pattern = .brushed_metal, .pattern_scale = 2.5, .pattern_strength = 0.16 },
+        .brass = .{ .albedo = .{ 0.86, 0.64, 0.30 }, .roughness = 0.24, .metallic = 0.86, .pattern = .brushed_metal, .pattern_scale = 4.0, .pattern_strength = 0.14 },
+        .walnut = .{ .albedo = .{ 0.40, 0.23, 0.125 }, .roughness = 0.38, .metallic = 0.02, .pattern = .wood, .pattern_scale = 2.4, .pattern_strength = 0.26 },
+        .cognac_leather = .{ .albedo = .{ 0.52, 0.26, 0.13 }, .roughness = 0.50, .pattern = .fabric, .pattern_scale = 4.0, .pattern_strength = 0.12, .sheen = 0.25 },
+        .canvas = .{ .albedo = .{ 0.78, 0.74, 0.64 }, .roughness = 0.86, .pattern = .fabric, .pattern_scale = 5.0, .pattern_strength = 0.18, .sheen = 0.18 },
+        .paper = .{ .albedo = .{ 0.90, 0.87, 0.78 }, .roughness = 0.86, .pattern = .fabric, .pattern_scale = 9.0, .pattern_strength = 0.10 },
+        .cork = .{ .albedo = .{ 0.62, 0.46, 0.28 }, .roughness = 0.96, .pattern = .fabric, .pattern_scale = 10.0, .pattern_strength = 0.24 },
+        .retro_beige = .{ .albedo = .{ 0.78, 0.74, 0.65 }, .roughness = 0.42, .metallic = 0.02 },
+        .crt_bezel = .{ .albedo = .{ 0.06, 0.065, 0.075 }, .roughness = 0.24, .metallic = 0.08 },
+        .accent_orange = .{ .albedo = .{ 0.90, 0.33, 0.12 }, .roughness = 0.32, .metallic = 0.04 },
+        .accent_teal = .{ .albedo = .{ 0.16, 0.52, 0.56 }, .roughness = 0.36, .metallic = 0.06 },
+        .hazard_trim = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 2.6, .pattern_strength = 0.48 },
+        .strip_warm = .{ .albedo = .{ 1.0, 0.90, 0.74 }, .roughness = 0.2, .emission = .{ 2.4, 1.8, 1.0 } },
+        .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.2, .emission = .{ 1.8, 1.0, 0.24 } },
+        .strip_cyan = .{ .albedo = .{ 0.25, 0.88, 1.0 }, .roughness = 0.2, .emission = .{ 0.35, 1.55, 1.95 } },
+        .led_green = .{ .albedo = .{ 0.2, 0.9, 0.4 }, .roughness = 0.2, .emission = .{ 0.25, 1.85, 0.55 } },
+        .led_amber_pulse = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.1, 1.1, 0.2] * (0.45 + 0.55 * pulse)" },
+        .lamp_bulb = .{
+            .albedo = "mix([0.32,0.30,0.28], [1.0,0.92,0.75], lobby_lamp)",
+            .roughness = 0.2,
+            .emission = "[3.0, 2.2, 1.1] * lobby_lamp",
+        },
+        .vending_mint = .{ .albedo = .{ 0.48, 0.78, 0.62 }, .roughness = 0.38, .metallic = 0.12, .pattern = .hull_panel, .pattern_scale = 1.2, .pattern_strength = 0.10 },
+        .vending_glass = .{ .albedo = .{ 0.55, 0.95, 0.70 }, .roughness = 0.18, .metallic = 0.0, .emission = "[0.18, 0.55, 0.30] * (0.7 + 0.3 * flicker)" },
+        .hardhat_yellow = .{ .albedo = .{ 0.96, 0.74, 0.12 }, .roughness = 0.42, .metallic = 0.08 },
+        .crate_wood = .{ .albedo = .{ 0.52, 0.36, 0.20 }, .roughness = 0.72, .metallic = 0.0, .pattern = .wood, .pattern_scale = 1.8, .pattern_strength = 0.30 },
+        // Lived-in wear
+        .scuff_dark = .{ .albedo = .{ 0.10, 0.11, 0.12 }, .roughness = 0.96, .metallic = 0.0 },
+        .scuff_rub = .{ .albedo = .{ 0.22, 0.23, 0.24 }, .roughness = 0.90, .metallic = 0.05 },
+        .worn_paint = .{ .albedo = .{ 0.60, 0.58, 0.52 }, .roughness = 0.78, .metallic = 0.04 },
+        .tape_patch = .{ .albedo = .{ 0.76, 0.74, 0.68 }, .roughness = 0.72, .metallic = 0.0 },
+        .coffee_stain = .{ .albedo = .{ 0.20, 0.14, 0.10 }, .roughness = 0.60, .metallic = 0.0 },
+        // Deck A wing & garden materials
+        .copper = .{ .albedo = .{ 0.82, 0.44, 0.24 }, .roughness = 0.26, .metallic = 0.88, .pattern = .brushed_metal, .pattern_scale = 3.0, .pattern_strength = 0.16 },
+        .plasma_cyan = .{ .albedo = .{ 0.30, 0.92, 1.0 }, .roughness = 0.12, .emission = "[0.45, 2.10, 2.60] * eng_rig_active" },
+        .laser_amber = .{ .albedo = .{ 1.0, 0.68, 0.18 }, .roughness = 0.14, .emission = "[2.4, 1.3, 0.2] * fab_gantry_on" },
+        .foliage_green = .{ .albedo = .{ 0.18, 0.52, 0.20 }, .roughness = 0.78, .metallic = 0.0, .pattern = .foliage, .pattern_scale = 6.0, .pattern_strength = 0.24 },
+        .foliage_bright = .{ .albedo = .{ 0.32, 0.68, 0.26 }, .roughness = 0.72, .metallic = 0.0, .pattern = .foliage, .pattern_scale = 6.0, .pattern_strength = 0.22 },
+        .soil_rich = .{ .albedo = .{ 0.18, 0.12, 0.08 }, .roughness = 0.96, .metallic = 0.0 },
+        .water_pond = .{ .albedo = .{ 0.14, 0.48, 0.58 }, .roughness = 0.08, .metallic = 0.12, .clearcoat = 0.9, .clearcoat_roughness = 0.05 },
+        .grow_light = .{ .albedo = .{ 0.95, 1.0, 0.90 }, .roughness = 0.2, .emission = .{ 2.2, 2.5, 1.9 } },
+    },
+
+    .prefabs = .{
+        .mug = .{
+            .children = .{
+                .{ .shape = .{ .cylinder = .{ .r = 0.030, .r_top = 0.034, .h = 0.070, .sides = 10 } }, .pos = .{ 0, 0.035, 0 }, .material = .accent_teal },
+                .{ .shape = .{ .torus = .{ .major = 0.022, .minor = 0.004, .arc_deg = 180, .sides = 10, .tube_sides = 6 } }, .pos = .{ 0.034, 0.036, 0 }, .rot = .{ 0, 90, 0 }, .material = .accent_teal },
+            },
+        },
+        .hardhat = .{
+            .children = .{
+                .{ .shape = .{ .sphere = .{ .r = 0.090, .rings = 8, .sectors = 12 } }, .pos = .{ 0, 0.02, 0 }, .material = .hardhat_yellow },
+                .{ .shape = .{ .cylinder = .{ .r = 0.115, .h = 0.012, .sides = 14 } }, .pos = .{ 0, 0.02, 0 }, .material = .hardhat_yellow },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.06, 0.16 }, .bevel = 0.004 } }, .pos = .{ 0, 0.05, 0 }, .material = .hardhat_yellow },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =================================================================
+        // 1. LOBBY SHELL (Deck A)
+        //    Origin = lift landing doorway centre at floor level.
+        //    +Z into lobby, -Z back into lift car, +X right when exiting lift.
+        // =================================================================
+        .{
+            .name = "lobby_shell",
+            .role = .architecture,
+            .children = .{
+                // Floor + ceiling
+                .{ .shape = .{ .box = .{ .dim = .{ 6.20, 0.08, 7.80 } } }, .pos = .{ 0.0, -0.04, 3.90 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.20, 0.08, 7.80 } } }, .pos = .{ 0.0, 2.84, 3.90 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.80, 0.012, 6.60 }, .bevel = 0.004 } }, .pos = .{ 0.0, 0.006, 3.90 }, .material = .walkway_runner },
+                // Amber guide strips from lift
+                .{ .shape = .{ .box = .{ .dim = .{ 0.022, 0.014, 6.20 } } }, .pos = .{ -0.96, 0.011, 3.70 }, .material = .strip_amber },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.022, 0.014, 6.20 } } }, .pos = .{ 0.96, 0.011, 3.70 }, .material = .strip_amber },
+
+                // Walls: left/right split around 3.2m west/east hallways z=[3.5, 6.7], far wall split around 3.2m north hallway x=[-1.6, 1.6]
+                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.88, 3.50 } } }, .pos = .{ -3.14, 1.40, 1.75 }, .material = .hull_wall },
+                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.88, 1.14 } } }, .pos = .{ -3.14, 1.40, 7.27 }, .material = .hull_wall },
+                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.64, 3.20 } } }, .pos = .{ -3.14, 2.52, 5.10 }, .material = .hull_wall },
+
+                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.88, 3.50 } } }, .pos = .{ 3.14, 1.40, 1.75 }, .material = .hull_wall },
+                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.88, 1.14 } } }, .pos = .{ 3.14, 1.40, 7.27 }, .material = .hull_wall },
+                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.64, 3.20 } } }, .pos = .{ 3.14, 2.52, 5.10 }, .material = .hull_wall },
+
+                 .{ .shape = .{ .box = .{ .dim = .{ 1.54, 2.88, 0.08 } } }, .pos = .{ -2.37, 1.40, 7.84 }, .material = .hull_wall },
+                 .{ .shape = .{ .box = .{ .dim = .{ 1.54, 2.88, 0.08 } } }, .pos = .{ 2.37, 1.40, 7.84 }, .material = .hull_wall },
+                 .{ .shape = .{ .box = .{ .dim = .{ 3.20, 0.64, 0.08 } } }, .pos = .{ 0.0, 2.52, 7.84 }, .material = .hull_wall },
+                // Near wall segments flanking lift opening (opening width 1.44 centered)
+                .{ .shape = .{ .box = .{ .dim = .{ 2.38, 2.88, 0.10 } } }, .pos = .{ -1.91, 1.40, 0.0 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.38, 2.88, 0.10 } } }, .pos = .{ 1.91, 1.40, 0.0 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.44, 0.72, 0.10 } } }, .pos = .{ 0.0, 2.48, 0.0 }, .material = .hull_wall },
+
+                // Cream wainscot (split around doorways)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.90, 3.40 }, .bevel = 0.008 } }, .pos = .{ -3.08, 0.50, 1.75 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.90, 1.00 }, .bevel = 0.008 } }, .pos = .{ -3.08, 0.50, 7.25 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.90, 3.40 }, .bevel = 0.008 } }, .pos = .{ 3.08, 0.50, 1.75 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.90, 1.00 }, .bevel = 0.008 } }, .pos = .{ 3.08, 0.50, 7.25 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.30, 0.90, 0.03 }, .bevel = 0.008 } }, .pos = .{ -2.35, 0.50, 7.78 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.30, 0.90, 0.03 }, .bevel = 0.008 } }, .pos = .{ 2.35, 0.50, 7.78 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.30, 0.025, 0.02 } } }, .pos = .{ -2.35, 0.96, 7.76 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.30, 0.025, 0.02 } } }, .pos = .{ 2.35, 0.96, 7.76 }, .material = .brass },
+
+                // Lift landing frame trim (facing lobby)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 2.24, 0.16 }, .bevel = 0.014 } }, .pos = .{ -0.72, 1.12, 0.04 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.10, 2.24, 0.16 }, .bevel = 0.014 } }, .pos = .{ 0.72, 1.12, 0.04 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.54, 0.12, 0.16 }, .bevel = 0.014 } }, .pos = .{ 0.0, 2.30, 0.04 }, .material = .titanium },
+                .{
+                    .pos = .{ 0.0, 2.58, 0.08 },
+                    .screen = .{
+                        .size = .{ 0.88, 0.12 },
+                        .theme = .plaque,
+                        .mode = .label,
+                        .title = "LIFT B-NORTH • DECK A",
+                    },
+                },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.30, 0.03, 0.05 } } }, .pos = .{ 0.0, 0.015, 0.10 }, .material = .hazard_trim },
+
+                // Ceiling strips
+                .{ .shape = .{ .box = .{ .dim = .{ 3.60, 0.02, 0.10 } } }, .pos = .{ 0.0, 2.77, 2.20 }, .material = .strip_warm },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.60, 0.02, 0.10 } } }, .pos = .{ 0.0, 2.77, 5.60 }, .material = .strip_warm },
+
+                // Far wall: "DECK A" big directory plaque + department labels
+                .{
+                    .pos = .{ 0.0, 2.52, 7.78 },
+                    .rot = .{ 0, 180, 0 },
+                    .screen = .{
+                        .size = .{ 2.10, 0.22 },
+                        .theme = .amber,
+                        .mode = .label,
+                        .title = "NORTH ^ CONSERVATORY GARDEN",
+                    },
+                },
+                .{
+                    .pos = .{ -2.35, 1.55, 7.78 },
+                    .rot = .{ 0, 180, 0 },
+                    .screen = .{ .size = .{ 1.30, 0.44 }, .theme = .cyan, .mode = .terminal, .font_scale = 0.90,
+                        .title = "DEPARTMENTS",
+                        .lines = .{ "ENG / FAB    <- WEST", "SERVER ROOM  <- N-W", "CARGO / STOR   EAST ->", "GARDEN       ^ NORTH" } },
+                },
+                .{
+                    .pos = .{ 2.35, 1.55, 7.78 },
+                    .rot = .{ 0, 180, 0 },
+                    .screen = .{ .size = .{ 1.30, 0.44 }, .theme = .green, .mode = .terminal, .font_scale = 0.90,
+                        .title = "STATUS BOARD",
+                        .lines = .{ "BAY 02      : DOCKED", "GRAVITY     : 0.89 G", "GARDEN O2   : +18.4%", "COFFEE      : CRITICAL" } },
+                },
+
+                // Open archway frames into Engineering (West) and Cargo (East)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.20, 0.12 }, .bevel = 0.012 } }, .pos = .{ -3.08, 1.10, 6.72 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.20, 0.12 }, .bevel = 0.012 } }, .pos = .{ -3.08, 1.10, 3.48 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.12, 3.32 }, .bevel = 0.012 } }, .pos = .{ -3.08, 2.24, 5.10 }, .material = .titanium },
+                .{ .pos = .{ -3.02, 2.42, 5.10 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.86, 0.12 }, .theme = .plaque, .mode = .label, .title = "ENGINEERING & FAB" } },
+
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.20, 0.12 }, .bevel = 0.012 } }, .pos = .{ 3.08, 1.10, 6.72 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.20, 0.12 }, .bevel = 0.012 } }, .pos = .{ 3.08, 1.10, 3.48 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.12, 3.32 }, .bevel = 0.012 } }, .pos = .{ 3.08, 2.24, 5.10 }, .material = .titanium },
+                .{ .pos = .{ 3.02, 2.42, 5.10 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.86, 0.12 }, .theme = .plaque, .mode = .label, .title = "CARGO & STORAGE" } },
+
+                // Lived-in wear
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 0.002, 0.06 } } }, .pos = .{ -0.30, 0.0015, 0.60 }, .rot = .{ 0, 12, 0 }, .material = .scuff_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 0.002, 0.05 } } }, .pos = .{ 0.40, 0.0015, 1.10 }, .rot = .{ 0, -16, 0 }, .material = .scuff_rub },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.05, 0.003 } } }, .pos = .{ -1.20, 0.44, 7.764 }, .rot = .{ 0, 0, -4 }, .material = .tape_patch },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.004, 0.18, 0.30 } } }, .pos = .{ -3.06, 0.86, 2.10 }, .material = .worn_paint },
+            },
+        },
+
+        // =================================================================
+        // 2. ENGINEERING DISPATCH DESK (left side)
+        // =================================================================
+        .{
+            .name = "dispatch_desk",
+            .role = .furniture,
+            .pos = .{ -2.10, 0.0, 3.80 },
+            .rot = .{ 0, 30, 0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.20, 0.05, 0.70 }, .bevel = 0.010 } }, .pos = .{ 0, 0.78, 0 }, .material = .walnut },
+                .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.76, .sides = 10 } }, .pos = .{ -0.52, 0.38, -0.28 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.76, .sides = 10 } }, .pos = .{ 0.52, 0.38, -0.28 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.76, .sides = 10 } }, .pos = .{ -0.52, 0.38, 0.28 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.76, .sides = 10 } }, .pos = .{ 0.52, 0.38, 0.28 }, .material = .gunmetal },
+
+                // Terminal
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.38, 0.24, 0.06 }, .bevel = 0.008 } }, .pos = .{ -0.10, 0.96, -0.18 }, .rot = .{ -16, 0, 0 }, .material = .retro_beige },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.20, 0.02 }, .bevel = 0.006 } }, .pos = .{ -0.10, 0.965, -0.155 }, .rot = .{ -16, 0, 0 }, .material = .crt_bezel },
+                .{
+                    .pos = .{ -0.10, 0.968, -0.142 },
+                    .rot = .{ -16, 0, 0 },
+                    .screen = .{
+                        .size = .{ 0.30, 0.16 },
+                        .theme = .amber,
+                        .mode = .terminal,
+                        .font_scale = 0.72,
+                        .title = "DISPATCH A",
+                        .lines = .{ "B-CREW ON DUTY", "BAY 02 DOCKED" },
+                        .states = .{ .{ .when = "dispatch_paged", .theme = .green, .lines = .{ "ENGINEERING PAGED", "ACK 00:12" } } },
+                    },
+                },
+
+                // Desk lamp
+                .{ .shape = .{ .cylinder = .{ .r = 0.07, .h = 0.02, .sides = 12 } }, .pos = .{ 0.42, 0.815, -0.18 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.010, .h = 0.28, .sides = 8 } }, .pos = .{ 0.42, 0.96, -0.18 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 0.09, .r_top = 0.05, .h = 0.10, .sides = 12 } }, .pos = .{ 0.42, 1.12, -0.18 }, .material = .accent_orange },
+                .{ .shape = .{ .sphere = .{ .r = 0.025, .rings = 6, .sectors = 8 } }, .pos = .{ 0.42, 1.09, -0.18 }, .material = .lamp_bulb },
+
+                // Paperwork clutter + mug + coffee stain
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 0.006, 0.30 } } }, .pos = .{ 0.25, 0.809, 0.10 }, .rot = .{ 0, -8, 0 }, .material = .paper },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 0.006, 0.28 } } }, .pos = .{ 0.28, 0.815, 0.14 }, .rot = .{ 0, 10, 0 }, .material = .paper },
+                .{ .shape = .{ .cylinder = .{ .r = 0.034, .h = 0.0015, .sides = 14 } }, .pos = .{ -0.38, 0.807, 0.12 }, .material = .coffee_stain },
+                .{ .use = .mug, .pos = .{ -0.42, 0.805, 0.18 } },
+                // Clipboard
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.015, 0.26 }, .bevel = 0.004 } }, .pos = .{ 0.05, 0.814, 0.20 }, .rot = .{ 0, -18, 0 }, .material = .walnut },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.15, 0.004, 0.22 } } }, .pos = .{ 0.05, 0.824, 0.20 }, .rot = .{ 0, -18, 0 }, .material = .paper },
+            },
+        },
+
+        // Stool
+        .{
+            .name = "dispatch_stool",
+            .role = .furniture,
+            .pos = .{ -1.35, 0.0, 3.55 },
+            .children = .{
+                .{ .shape = .{ .cylinder = .{ .r = 0.18, .h = 0.04, .sides = 14 } }, .pos = .{ 0, 0.46, 0 }, .material = .cognac_leather },
+                .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.44, .sides = 10 } }, .pos = .{ 0, 0.22, 0 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.16, .h = 0.02, .sides = 14 } }, .pos = .{ 0, 0.01, 0 }, .material = .gunmetal },
+            },
+        },
+
+        // =================================================================
+        // 3. VENDING MACHINE NOOK (right side) + cargo props
+        // =================================================================
+        .{
+            .name = "vending_machine",
+            .role = .props,
+            .pos = .{ 2.78, 0.0, 2.10 },
+            .rot = .{ 0, -90, 0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.90, 1.90, 0.72 }, .bevel = 0.018 } }, .pos = .{ 0, 0.95, 0 }, .material = .vending_mint },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.95, 0.03 }, .bevel = 0.010 } }, .pos = .{ -0.05, 1.15, 0.36 }, .material = .vending_glass },
+                // snack rows (fun little rectangles)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.08, 0.04 } } }, .pos = .{ -0.20, 1.35, 0.30 }, .material = .accent_orange },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.08, 0.04 } } }, .pos = .{ -0.05, 1.35, 0.30 }, .material = .accent_teal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.08, 0.04 } } }, .pos = .{ 0.10, 1.35, 0.30 }, .material = .hardhat_yellow },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.08, 0.04 } } }, .pos = .{ -0.20, 1.15, 0.30 }, .material = .accent_teal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.08, 0.04 } } }, .pos = .{ -0.05, 1.15, 0.30 }, .material = .accent_orange },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.12, 0.08, 0.04 } } }, .pos = .{ 0.10, 1.15, 0.30 }, .material = .accent_teal },
+                // button + coin slot + dispense tray
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 0.02, .sides = 12 } }, .pos = .{ 0.32, 1.18, 0.36 }, .rot = .{ 90, 0, 0 }, .material = .accent_orange },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.06, 0.01 } } }, .pos = .{ 0.32, 1.02, 0.365 }, .material = .gunmetal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.46, 0.16, 0.08 }, .bevel = 0.008 } }, .pos = .{ -0.05, 0.52, 0.34 }, .material = .gunmetal },
+                // "OUT OF ORDER (KINDA)" label
+                .{ .pos = .{ -0.05, 1.74, 0.365 }, .screen = .{ .size = .{ 0.50, 0.10 }, .theme = .green, .mode = .label, .title = "SNACK-O-MATIC 3000" } },
+            },
+        },
+
+        // Cargo props near right wall
+        .{
+            .name = "cargo_props",
+            .role = .props,
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.60, 0.42, 0.50 }, .bevel = 0.010 } }, .pos = .{ 2.30, 0.21, 5.80 }, .material = .crate_wood },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.46, 0.34, 0.42 }, .bevel = 0.010 } }, .pos = .{ 2.45, 0.59, 5.86 }, .rot = .{ 0, 12, 0 }, .material = .crate_wood },
+                .{ .use = .hardhat, .pos = .{ 2.18, 0.42, 5.65 }, .rot = .{ -12, 20, 8 } },
+                .{ .use = .hardhat, .pos = .{ 2.72, 0.01, 4.90 }, .rot = .{ 0, -30, 0 } },
+                // Wall-mounted manifest clipboard
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.46, 0.03 }, .bevel = 0.006 } }, .pos = .{ 3.06, 1.45, 2.90 }, .material = .walnut },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 0.36, 0.01 } } }, .pos = .{ 3.055, 1.44, 2.90 }, .material = .paper },
+            },
+        },
+
+        // Notice board on left wall near entrance
+        .{
+            .name = "lobby_notice_board",
+            .role = .props,
+            .pos = .{ -3.04, 1.50, 1.80 },
+            .rot = .{ 0, 90, 0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.90, 0.60, 0.04 }, .bevel = 0.010 } }, .material = .walnut },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.82, 0.52, 0.02 } } }, .pos = .{ 0, 0, 0.02 }, .material = .cork },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.14, 0.006 } } }, .pos = .{ -0.22, 0.10, 0.035 }, .rot = .{ 0, 0, -5 }, .material = .paper },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 0.12, 0.006 } } }, .pos = .{ 0.14, 0.08, 0.035 }, .rot = .{ 0, 0, 7 }, .material = .paper },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.10, 0.006 } } }, .pos = .{ -0.04, -0.14, 0.035 }, .rot = .{ 0, 0, -2 }, .material = .paper },
+                .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ -0.22, 0.17, 0.042 }, .material = .accent_orange },
+                .{ .shape = .{ .sphere = .{ .r = 0.010, .rings = 6, .sectors = 8 } }, .pos = .{ 0.14, 0.14, 0.042 }, .material = .accent_teal },
+            },
+        },
+
+        // =================================================================
+        // 4. WEST WING: ENGINEERING LAB, FABRICATION BAY & SERVER ROOM
+        // =================================================================
+        .{
+            .name = "west_connector_and_eng_lab",
+            .role = .architecture,
+            .children = .{
+                // Connector hallway x=[-4.50, -3.10], clear width 3.20m z=[3.50, 6.70]
+                .{ .shape = .{ .box = .{ .dim = .{ 1.44, 0.08, 3.24 } } }, .pos = .{ -3.82, -0.04, 5.10 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.44, 0.08, 3.24 } } }, .pos = .{ -3.82, 2.84, 5.10 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.44, 2.88, 0.08 } } }, .pos = .{ -3.82, 1.40, 3.46 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.44, 2.88, 0.08 } } }, .pos = .{ -3.82, 1.40, 6.74 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.20, 0.02, 0.12 } } }, .pos = .{ -3.82, 2.77, 5.10 }, .material = .strip_cyan },
+
+                // Engineering Lab Shell: x=[-14.50, -4.50] (10m), z=[1.50, 9.50] (8m), center (-9.5, 5.5)
+                .{ .shape = .{ .box = .{ .dim = .{ 10.0, 0.08, 8.0 } } }, .pos = .{ -9.50, -0.04, 5.50 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 10.0, 0.08, 8.0 } } }, .pos = .{ -9.50, 3.14, 5.50 }, .material = .hull_wall },
+                // West wall
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.20, 8.0 } } }, .pos = .{ -14.54, 1.56, 5.50 }, .material = .hull_wall },
+                // East wall split around the full 3.2m lobby connector z=[3.5, 6.7]
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.20, 2.00 } } }, .pos = .{ -4.46, 1.56, 2.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.20, 2.80 } } }, .pos = .{ -4.46, 1.56, 8.10 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.90, 3.20 } } }, .pos = .{ -4.46, 2.70, 5.10 }, .material = .hull_wall },
+                // South wall split around Fab Bay doorway x=[-10.5, -8.5] at z=1.50
+                .{ .shape = .{ .box = .{ .dim = .{ 4.00, 3.20, 0.10 } } }, .pos = .{ -12.50, 1.56, 1.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.00, 3.20, 0.10 } } }, .pos = .{ -6.50, 1.56, 1.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.00, 0.90, 0.10 } } }, .pos = .{ -9.50, 2.70, 1.50 }, .material = .hull_wall },
+                // North wall split around Server Room doorway x=[-10.5, -8.5] at z=9.50
+                .{ .shape = .{ .box = .{ .dim = .{ 4.00, 3.20, 0.10 } } }, .pos = .{ -12.50, 1.56, 9.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.00, 3.20, 0.10 } } }, .pos = .{ -6.50, 1.56, 9.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.00, 0.90, 0.10 } } }, .pos = .{ -9.50, 2.70, 9.50 }, .material = .hull_wall },
+                // Ceiling light strips
+                .{ .shape = .{ .box = .{ .dim = .{ 7.0, 0.02, 0.14 } } }, .pos = .{ -9.5, 3.07, 3.5 }, .material = .strip_warm },
+                .{ .shape = .{ .box = .{ .dim = .{ 7.0, 0.02, 0.14 } } }, .pos = .{ -9.5, 3.07, 7.5 }, .material = .strip_warm },
+                // Signage
+                .{ .pos = .{ -9.50, 2.52, 1.56 }, .screen = .{ .size = .{ 1.50, 0.18 }, .theme = .amber, .mode = .label, .title = "SOUTH v FABRICATION BAY" } },
+                .{ .pos = .{ -9.50, 2.52, 9.44 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 1.50, 0.18 }, .theme = .cyan, .mode = .label, .title = "NORTH ^ SERVER ROOM" } },
+            },
+        },
+        .{
+            .name = "eng_lab_equipment",
+            .role = .props,
+            .children = .{
+                // Central Plasma Propulsion Test Rig at (-9.5, 0, 5.5)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.40, 0.78, 1.40 }, .bevel = 0.020 } }, .pos = .{ -9.50, 0.39, 5.50 }, .material = .hull_slate },
+                .{ .shape = .{ .cylinder = .{ .r = 0.44, .h = 0.14, .sides = 18 } }, .pos = .{ -9.50, 0.85, 5.50 }, .material = .titanium },
+                .{ .shape = .{ .torus = .{ .major = 0.42, .minor = 0.055, .arc_deg = 360, .sides = 18, .tube_sides = 10 } }, .pos = .{ -9.50, 1.32, 5.50 }, .rot = .{ 90, 0, 0 }, .material = .copper },
+                .{ .shape = .{ .torus = .{ .major = 0.32, .minor = 0.035, .arc_deg = 360, .sides = 16, .tube_sides = 8 } }, .pos = .{ -9.50, 1.32, 5.50 }, .rot = .{ 90, 0, 0 }, .material = .plasma_cyan },
+                .{ .shape = .{ .tube = .{ .points = .{ .{ -10.4, 0.82, 5.5 }, .{ -10.4, 1.65, 5.5 }, .{ -9.85, 1.65, 5.5 } }, .r = 0.045, .sides = 8 } }, .material = .copper },
+                .{ .shape = .{ .tube = .{ .points = .{ .{ -8.6, 0.82, 5.5 }, .{ -8.6, 1.65, 5.5 }, .{ -9.15, 1.65, 5.5 } }, .r = 0.045, .sides = 8 } }, .material = .copper },
+                // Diagnostics console beside rig
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.80, 1.05, 0.56 }, .bevel = 0.014 } }, .pos = .{ -8.10, 0.525, 5.50 }, .material = .gunmetal },
+                .{ .pos = .{ -7.68, 1.15, 5.50 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.62, 0.38 }, .theme = .cyan, .mode = .oscilloscope, .title = "PLASMA HARMONICS" } },
+                // West wall engineering benches
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.85, 0.86, 4.60 }, .bevel = 0.014 } }, .pos = .{ -13.80, 0.43, 5.50 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.55, 0.36, 0.55 }, .bevel = 0.010 } }, .pos = .{ -13.75, 1.04, 4.20 }, .material = .crt_bezel },
+                .{ .pos = .{ -13.46, 1.04, 4.20 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.44, 0.28 }, .theme = .amber, .mode = .telemetry, .title = "LAB BENCH A" } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.38, 0.45 }, .bevel = 0.010 } }, .pos = .{ -13.75, 1.05, 6.60 }, .material = .accent_teal },
+            },
+        },
+
+        // Fabrication Bay: x=[-14.50, -4.50], z=[-6.50, 1.50]
+        .{
+            .name = "fabrication_bay",
+            .role = .architecture,
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 10.0, 0.08, 8.0 } } }, .pos = .{ -9.50, -0.04, -2.50 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 10.0, 0.08, 8.0 } } }, .pos = .{ -9.50, 3.14, -2.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.20, 8.0 } } }, .pos = .{ -14.54, 1.56, -2.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.20, 8.0 } } }, .pos = .{ -4.46, 1.56, -2.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 10.0, 3.20, 0.10 } } }, .pos = .{ -9.50, 1.56, -6.54 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 7.0, 0.02, 0.14 } } }, .pos = .{ -9.5, 3.07, -2.5 }, .material = .strip_amber },
+                // CNC / Laser Sintering Gantry
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.20, 0.24, 2.20 }, .bevel = 0.018 } }, .pos = .{ -9.50, 0.12, -2.50 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.40, 0.02, 2.40 } } }, .pos = .{ -9.50, 0.01, -2.50 }, .material = .hazard_trim },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 2.30, 0.16 }, .bevel = 0.014 } }, .pos = .{ -11.00, 1.25, -3.50 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 2.30, 0.16 }, .bevel = 0.014 } }, .pos = .{ -8.00, 1.25, -3.50 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 2.30, 0.16 }, .bevel = 0.014 } }, .pos = .{ -11.00, 1.25, -1.50 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.16, 2.30, 0.16 }, .bevel = 0.014 } }, .pos = .{ -8.00, 1.25, -1.50 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.30, 0.18, 0.26 }, .bevel = 0.014 } }, .pos = .{ -9.50, 2.35, -2.50 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.14, .h = 0.42, .sides = 12 } }, .pos = .{ -9.50, 2.05, -2.50 }, .material = .gunmetal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.025, .h = 1.60, .sides = 8 } }, .pos = .{ -9.50, 1.05, -2.50 }, .material = .laser_amber },
+                // Alloy & raw stock rack on west wall
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.80, 1.80, 3.60 }, .bevel = 0.014 } }, .pos = .{ -13.90, 0.90, -2.50 }, .material = .hull_slate },
+                .{ .shape = .{ .cylinder = .{ .r = 0.09, .h = 2.80, .sides = 10 } }, .pos = .{ -13.80, 0.55, -2.50 }, .rot = .{ 90, 0, 0 }, .material = .titanium },
+                .{ .shape = .{ .cylinder = .{ .r = 0.09, .h = 2.80, .sides = 10 } }, .pos = .{ -13.80, 1.15, -2.50 }, .rot = .{ 90, 0, 0 }, .material = .copper },
+                .{ .pos = .{ -9.50, 2.35, -6.46 }, .screen = .{ .size = .{ 2.20, 0.22 }, .theme = .amber, .mode = .label, .title = "FABRICATION & SINTERING BAY" } },
+            },
+        },
+
+        // Server Room: x=[-14.50, -4.50], z=[9.50, 17.50]
+        .{
+            .name = "server_room",
+            .role = .architecture,
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 10.0, 0.08, 8.0 } } }, .pos = .{ -9.50, -0.04, 13.50 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 10.0, 0.08, 8.0 } } }, .pos = .{ -9.50, 3.14, 13.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.20, 8.0 } } }, .pos = .{ -14.54, 1.56, 13.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.20, 8.0 } } }, .pos = .{ -4.46, 1.56, 13.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 10.0, 3.20, 0.10 } } }, .pos = .{ -9.50, 1.56, 17.54 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 7.0, 0.02, 0.14 } } }, .pos = .{ -9.5, 3.07, 13.5 }, .material = .strip_cyan },
+                // Twin rows of Aeries Core Server Racks
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.90, 2.20, 4.40 }, .bevel = 0.016 } }, .pos = .{ -12.40, 1.10, 13.60 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.06, 4.00 } } }, .pos = .{ -11.94, 1.75, 13.60 }, .material = .led_green },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.06, 4.00 } } }, .pos = .{ -11.94, 1.25, 13.60 }, .material = .strip_cyan },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.90, 2.20, 4.40 }, .bevel = 0.016 } }, .pos = .{ -6.60, 1.10, 13.60 }, .material = .gunmetal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.06, 4.00 } } }, .pos = .{ -7.06, 1.75, 13.60 }, .material = .led_green },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.02, 0.06, 4.00 } } }, .pos = .{ -7.06, 1.25, 13.60 }, .material = .strip_cyan },
+                // Sysadmin terminal pedestal
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.90, 1.05, 0.55 }, .bevel = 0.014 } }, .pos = .{ -9.50, 0.525, 11.20 }, .material = .hull_slate },
+                .{ .pos = .{ -9.50, 1.22, 10.91 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.64, 0.36 }, .theme = .green, .mode = .terminal, .title = "AERIES CLUSTER", .lines = .{ "NODES: 8/8 ONLINE", "TEMP : 18.4 C", "SYNC : NOMINAL" } } },
+                .{ .pos = .{ -9.50, 2.40, 17.46 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 2.20, 0.22 }, .theme = .cyan, .mode = .label, .title = "AERIES CORE // SERVER ROOM" } },
+            },
+        },
+
+        // =================================================================
+        // 5. EAST WING: CARGO HOLDS & STORAGE FACILITIES
+        // =================================================================
+        .{
+            .name = "east_wing_cargo_and_storage",
+            .role = .architecture,
+            .children = .{
+                // Connector hallway x=[3.10, 4.50], clear width 3.20m z=[3.50, 6.70]
+                .{ .shape = .{ .box = .{ .dim = .{ 1.44, 0.08, 3.24 } } }, .pos = .{ 3.82, -0.04, 5.10 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.44, 0.08, 3.24 } } }, .pos = .{ 3.82, 2.84, 5.10 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.44, 2.88, 0.08 } } }, .pos = .{ 3.82, 1.40, 3.46 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.44, 2.88, 0.08 } } }, .pos = .{ 3.82, 1.40, 6.74 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.20, 0.02, 0.12 } } }, .pos = .{ 3.82, 2.77, 5.10 }, .material = .strip_amber },
+
+                // Cargo Holds: x=[4.50, 15.50] (11m), z=[1.00, 10.50] (9.5m), center (10.0, 5.75)
+                .{ .shape = .{ .box = .{ .dim = .{ 11.0, 0.08, 9.50 } } }, .pos = .{ 10.0, -0.04, 5.75 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 11.0, 0.08, 9.50 } } }, .pos = .{ 10.0, 3.44, 5.75 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.50, 9.50 } } }, .pos = .{ 15.54, 1.71, 5.75 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 11.0, 3.50, 0.10 } } }, .pos = .{ 10.0, 1.71, 10.54 }, .material = .hull_wall },
+                // West wall split around the full 3.2m lobby connector z=[3.5, 6.7]
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.50, 2.50 } } }, .pos = .{ 4.46, 1.71, 2.25 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.50, 3.80 } } }, .pos = .{ 4.46, 1.71, 8.60 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 1.20, 3.20 } } }, .pos = .{ 4.46, 2.86, 5.10 }, .material = .hull_wall },
+                // South wall split around Storage doorway x=[8.5, 10.5] at z=1.00
+                .{ .shape = .{ .box = .{ .dim = .{ 4.00, 3.50, 0.10 } } }, .pos = .{ 6.50, 1.71, 1.00 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.00, 3.50, 0.10 } } }, .pos = .{ 13.00, 1.71, 1.00 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.00, 1.20, 0.10 } } }, .pos = .{ 9.50, 2.86, 1.00 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 8.0, 0.02, 0.14 } } }, .pos = .{ 10.0, 3.37, 4.0 }, .material = .strip_warm },
+                .{ .shape = .{ .box = .{ .dim = .{ 8.0, 0.02, 0.14 } } }, .pos = .{ 10.0, 3.37, 7.5 }, .material = .strip_warm },
+                // Freight containers
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.40, 1.90, 1.80 }, .bevel = 0.022 } }, .pos = .{ 12.60, 0.95, 7.80 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.40, 1.90, 1.80 }, .bevel = 0.022 } }, .pos = .{ 12.60, 0.95, 4.40 }, .material = .accent_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.80, 1.40, 1.40 }, .bevel = 0.020 } }, .pos = .{ 7.20, 0.70, 8.20 }, .material = .crate_wood },
+                .{ .pos = .{ 9.50, 2.52, 1.08 }, .screen = .{ .size = .{ 1.60, 0.18 }, .theme = .amber, .mode = .label, .title = "SOUTH v STORAGE" } },
+                .{ .pos = .{ 10.00, 2.55, 10.46 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 2.20, 0.22 }, .theme = .amber, .mode = .label, .title = "DECK A // CARGO HOLDS 1-4" } },
+
+                // Storage Facilities: x=[4.50, 15.50], z=[-7.00, 1.00]
+                .{ .shape = .{ .box = .{ .dim = .{ 11.0, 0.08, 8.0 } } }, .pos = .{ 10.0, -0.04, -3.00 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 11.0, 0.08, 8.0 } } }, .pos = .{ 10.0, 3.14, -3.00 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.20, 8.0 } } }, .pos = .{ 15.54, 1.56, -3.00 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.20, 8.0 } } }, .pos = .{ 4.46, 1.56, -3.00 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 11.0, 3.20, 0.10 } } }, .pos = .{ 10.0, 1.56, -7.04 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 8.0, 0.02, 0.14 } } }, .pos = .{ 10.0, 3.07, -3.0 }, .material = .strip_warm },
+                // Open A-M and N-Z archive racks. Leave a broad north/south aisle between each bank.
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.08, 3.80 }, .bevel = 0.010 } }, .pos = .{ 6.50, 0.32, -3.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.08, 3.80 }, .bevel = 0.010 } }, .pos = .{ 6.50, 0.82, -3.20 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.08, 3.80 }, .bevel = 0.010 } }, .pos = .{ 6.50, 1.32, -3.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.08, 3.80 }, .bevel = 0.010 } }, .pos = .{ 6.50, 1.82, -3.20 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 6.06, 1.05, -1.32 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 6.94, 1.05, -1.32 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 6.06, 1.05, -3.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 6.94, 1.05, -3.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 6.06, 1.05, -5.08 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 6.94, 1.05, -5.08 }, .material = .titanium },
+
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.08, 3.80 }, .bevel = 0.010 } }, .pos = .{ 12.50, 0.32, -3.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.08, 3.80 }, .bevel = 0.010 } }, .pos = .{ 12.50, 0.82, -3.20 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.08, 3.80 }, .bevel = 0.010 } }, .pos = .{ 12.50, 1.32, -3.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.08, 3.80 }, .bevel = 0.010 } }, .pos = .{ 12.50, 1.82, -3.20 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 12.06, 1.05, -1.32 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 12.94, 1.05, -1.32 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 12.06, 1.05, -3.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 12.94, 1.05, -3.20 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 12.06, 1.05, -5.08 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 2.10, 0.08 }, .bevel = 0.008 } }, .pos = .{ 12.94, 1.05, -5.08 }, .material = .titanium },
+
+                // Stored cases, bins, and boxed components on the open shelves.
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 6.50, 0.54, -1.85 }, .material = .crate_wood },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 6.50, 0.54, -3.20 }, .material = .accent_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 6.50, 0.54, -4.55 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 12.50, 0.54, -1.85 }, .material = .accent_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 12.50, 0.54, -3.20 }, .material = .crate_wood },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 12.50, 0.54, -4.55 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 6.50, 1.04, -2.50 }, .material = .accent_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 6.50, 1.04, -3.90 }, .material = .crate_wood },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 12.50, 1.04, -2.50 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 0.32, 0.48 }, .bevel = 0.012 } }, .pos = .{ 12.50, 1.04, -3.90 }, .material = .accent_teal },
+
+                // Numeric archive rack along the south bulkhead; keep a full 1.2m approach aisle.
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.80, 0.08, 0.56 }, .bevel = 0.010 } }, .pos = .{ 10.00, 0.30, -6.65 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.80, 0.08, 0.56 }, .bevel = 0.010 } }, .pos = .{ 10.00, 0.78, -6.65 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.80, 0.08, 0.56 }, .bevel = 0.010 } }, .pos = .{ 10.00, 1.26, -6.65 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.80, 0.08, 0.56 }, .bevel = 0.010 } }, .pos = .{ 10.00, 1.74, -6.65 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 1.90, 0.08 }, .bevel = 0.008 } }, .pos = .{ 7.64, 0.95, -6.65 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 1.90, 0.08 }, .bevel = 0.008 } }, .pos = .{ 9.20, 0.95, -6.65 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 1.90, 0.08 }, .bevel = 0.008 } }, .pos = .{ 10.80, 0.95, -6.65 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 1.90, 0.08 }, .bevel = 0.008 } }, .pos = .{ 12.36, 0.95, -6.65 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 8.10, 0.53, -6.65 }, .material = .crate_wood },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 9.35, 0.53, -6.65 }, .material = .accent_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 10.60, 0.53, -6.65 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 11.85, 0.53, -6.65 }, .material = .crate_wood },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 8.10, 1.01, -6.65 }, .material = .accent_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 9.35, 1.01, -6.65 }, .material = .crate_wood },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 10.60, 1.01, -6.65 }, .material = .accent_teal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 11.85, 1.01, -6.65 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 8.10, 1.49, -6.65 }, .material = .crate_wood },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 9.35, 1.49, -6.65 }, .material = .accent_orange },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 10.60, 1.49, -6.65 }, .material = .crate_wood },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.92, 0.30, 0.40 }, .bevel = 0.012 } }, .pos = .{ 11.85, 1.49, -6.65 }, .material = .accent_teal },
+                .{ .pos = .{ 8.10, 2.12, -6.30 }, .screen = .{ .size = .{ 0.90, 0.14 }, .theme = .amber, .mode = .label, .title = "00-24" } },
+                .{ .pos = .{ 9.35, 2.12, -6.30 }, .screen = .{ .size = .{ 0.90, 0.14 }, .theme = .amber, .mode = .label, .title = "25-49" } },
+                .{ .pos = .{ 10.60, 2.12, -6.30 }, .screen = .{ .size = .{ 0.90, 0.14 }, .theme = .amber, .mode = .label, .title = "50-74" } },
+                .{ .pos = .{ 11.85, 2.12, -6.30 }, .screen = .{ .size = .{ 0.90, 0.14 }, .theme = .amber, .mode = .label, .title = "75-99" } },
+                .{ .pos = .{ 10.00, 2.44, -6.30 }, .screen = .{ .size = .{ 2.40, 0.16 }, .theme = .cyan, .mode = .label, .title = "NUMERIC ARCHIVE 00-99" } },
+                .{ .pos = .{ 10.00, 2.78, -6.96 }, .screen = .{ .size = .{ 2.40, 0.20 }, .theme = .amber, .mode = .label, .title = "STORAGE // A-Z + 00-99" } },
+            },
+        },
+
+        .{
+            .name = "storage_alpha_labels",
+            .role = .props,
+            .children = .{
+                // A-M face the central aisle on the west rack.
+                .{ .pos = .{ 6.985, 2.22, -1.42 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "A" } },
+                .{ .pos = .{ 6.985, 2.22, -1.70 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "B" } },
+                .{ .pos = .{ 6.985, 2.22, -1.98 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "C" } },
+                .{ .pos = .{ 6.985, 2.22, -2.26 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "D" } },
+                .{ .pos = .{ 6.985, 2.22, -2.54 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "E" } },
+                .{ .pos = .{ 6.985, 2.22, -2.82 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "F" } },
+                .{ .pos = .{ 6.985, 2.22, -3.10 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "G" } },
+                .{ .pos = .{ 6.985, 2.22, -3.38 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "H" } },
+                .{ .pos = .{ 6.985, 2.22, -3.66 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "I" } },
+                .{ .pos = .{ 6.985, 2.22, -3.94 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "J" } },
+                .{ .pos = .{ 6.985, 2.22, -4.22 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "K" } },
+                .{ .pos = .{ 6.985, 2.22, -4.50 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "L" } },
+                .{ .pos = .{ 6.985, 2.22, -4.78 }, .rot = .{ 0, 90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .amber, .mode = .label, .title = "M" } },
+
+                // N-Z face the same aisle on the east rack.
+                .{ .pos = .{ 12.015, 2.22, -1.42 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "N" } },
+                .{ .pos = .{ 12.015, 2.22, -1.70 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "O" } },
+                .{ .pos = .{ 12.015, 2.22, -1.98 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "P" } },
+                .{ .pos = .{ 12.015, 2.22, -2.26 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "Q" } },
+                .{ .pos = .{ 12.015, 2.22, -2.54 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "R" } },
+                .{ .pos = .{ 12.015, 2.22, -2.82 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "S" } },
+                .{ .pos = .{ 12.015, 2.22, -3.10 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "T" } },
+                .{ .pos = .{ 12.015, 2.22, -3.38 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "U" } },
+                .{ .pos = .{ 12.015, 2.22, -3.66 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "V" } },
+                .{ .pos = .{ 12.015, 2.22, -3.94 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "W" } },
+                .{ .pos = .{ 12.015, 2.22, -4.22 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "X" } },
+                .{ .pos = .{ 12.015, 2.22, -4.50 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "Y" } },
+                .{ .pos = .{ 12.015, 2.22, -4.78 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.18, 0.14 }, .theme = .cyan, .mode = .label, .title = "Z" } },
+            },
+        },
+
+        // =================================================================
+        // 6. NORTH WING: INDOOR GARDEN & REJUVENATION CONSERVATORY
+        // =================================================================
+        .{
+            .name = "north_conservatory_garden",
+            .role = .architecture,
+            .children = .{
+                // North hallway: clear width 3.20m x=[-1.60, 1.60], z=[7.80, 11.50]
+                .{ .shape = .{ .box = .{ .dim = .{ 3.20, 0.08, 3.70 } } }, .pos = .{ 0.0, -0.04, 9.65 }, .material = .deck_floor },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.20, 0.08, 3.70 } } }, .pos = .{ 0.0, 2.84, 9.65 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.88, 3.70 } } }, .pos = .{ -1.64, 1.40, 9.65 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.88, 3.70 } } }, .pos = .{ 1.64, 1.40, 9.65 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 0.02, 3.20 } } }, .pos = .{ 0.0, 2.77, 9.65 }, .material = .grow_light },
+
+                // Conservatory Shell: x=[-6.50, 6.50] (13m), z=[11.50, 23.50] (12m), center (0.0, 17.50)
+                .{ .shape = .{ .box = .{ .dim = .{ 13.0, 0.08, 12.0 } } }, .pos = .{ 0.0, -0.04, 17.50 }, .material = .hull_cream },
+                .{ .shape = .{ .box = .{ .dim = .{ 13.0, 0.08, 12.0 } } }, .pos = .{ 0.0, 3.54, 17.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.60, 12.0 } } }, .pos = .{ -6.54, 1.76, 17.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.10, 3.60, 12.0 } } }, .pos = .{ 6.54, 1.76, 17.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 13.0, 3.60, 0.10 } } }, .pos = .{ 0.0, 1.76, 23.54 }, .material = .hull_wall },
+                // South wall split around 3.2m hallway x=[-1.60, 1.60] at z=11.50
+                .{ .shape = .{ .box = .{ .dim = .{ 4.90, 3.60, 0.10 } } }, .pos = .{ -4.10, 1.76, 11.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.90, 3.60, 0.10 } } }, .pos = .{ 4.10, 1.76, 11.50 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.20, 1.20, 0.10 } } }, .pos = .{ 0.0, 2.96, 11.50 }, .material = .hull_wall },
+                // Overhead full-spectrum grow-light array
+                .{ .shape = .{ .box = .{ .dim = .{ 9.0, 0.03, 0.18 } } }, .pos = .{ 0.0, 3.46, 14.50 }, .material = .grow_light },
+                .{ .shape = .{ .box = .{ .dim = .{ 9.0, 0.03, 0.18 } } }, .pos = .{ 0.0, 3.46, 17.50 }, .material = .grow_light },
+                .{ .shape = .{ .box = .{ .dim = .{ 9.0, 0.03, 0.18 } } }, .pos = .{ 0.0, 3.46, 20.50 }, .material = .grow_light },
+
+                // Central Rejuvenation Pond
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.20, 0.24, 3.20 }, .bevel = 0.03 } }, .pos = .{ 0.0, 0.12, 17.50 }, .material = .hull_slate },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.70, 0.04, 2.70 } } }, .pos = .{ 0.0, 0.23, 17.50 }, .material = .water_pond },
+                // Rest benches
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.80, 0.42, 0.55 }, .bevel = 0.014 } }, .pos = .{ 0.0, 0.21, 15.20 }, .material = .walnut },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.80, 0.42, 0.55 }, .bevel = 0.014 } }, .pos = .{ 0.0, 0.21, 19.80 }, .material = .walnut },
+
+                // Raised Hydroponic Grow Beds (West & East)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.60, 0.56, 6.80 }, .bevel = 0.018 } }, .pos = .{ -4.10, 0.28, 17.50 }, .material = .walnut },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.36, 0.08, 6.50 } } }, .pos = .{ -4.10, 0.56, 17.50 }, .material = .soil_rich },
+                .{ .shape = .{ .sphere = .{ .r = 0.52, .rings = 8, .sectors = 10 } }, .pos = .{ -4.10, 0.92, 15.20 }, .material = .foliage_green },
+                .{ .shape = .{ .sphere = .{ .r = 0.58, .rings = 8, .sectors = 10 } }, .pos = .{ -4.10, 0.96, 17.50 }, .material = .foliage_bright },
+                .{ .shape = .{ .sphere = .{ .r = 0.50, .rings = 8, .sectors = 10 } }, .pos = .{ -4.10, 0.92, 19.80 }, .material = .foliage_green },
+
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.60, 0.56, 6.80 }, .bevel = 0.018 } }, .pos = .{ 4.10, 0.28, 17.50 }, .material = .walnut },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.36, 0.08, 6.50 } } }, .pos = .{ 4.10, 0.56, 17.50 }, .material = .soil_rich },
+                .{ .shape = .{ .sphere = .{ .r = 0.52, .rings = 8, .sectors = 10 } }, .pos = .{ 4.10, 0.92, 15.20 }, .material = .foliage_bright },
+                .{ .shape = .{ .sphere = .{ .r = 0.58, .rings = 8, .sectors = 10 } }, .pos = .{ 4.10, 0.96, 17.50 }, .material = .foliage_green },
+                .{ .shape = .{ .sphere = .{ .r = 0.50, .rings = 8, .sectors = 10 } }, .pos = .{ 4.10, 0.92, 19.80 }, .material = .foliage_bright },
+
+                // Vertical Aeroponic Towers
+                .{ .shape = .{ .cylinder = .{ .r = 0.28, .h = 2.40, .sides = 14 } }, .pos = .{ 2.80, 1.20, 17.50 }, .material = .titanium },
+                .{ .shape = .{ .torus = .{ .major = 0.34, .minor = 0.04, .arc_deg = 360, .sides = 14, .tube_sides = 8 } }, .pos = .{ 2.80, 1.50, 17.50 }, .rot = .{ 90, 0, 0 }, .material = .foliage_bright },
+                .{ .shape = .{ .cylinder = .{ .r = 0.28, .h = 2.40, .sides = 14 } }, .pos = .{ -2.80, 1.20, 17.50 }, .material = .titanium },
+                .{ .shape = .{ .torus = .{ .major = 0.34, .minor = 0.04, .arc_deg = 360, .sides = 14, .tube_sides = 8 } }, .pos = .{ -2.80, 1.50, 17.50 }, .rot = .{ 90, 0, 0 }, .material = .foliage_green },
+
+                // Conservatory monitor & plaque
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.70, 1.05, 0.45 }, .bevel = 0.012 } }, .pos = .{ 0.0, 0.525, 14.30 }, .material = .walnut },
+                .{ .pos = .{ 0.0, 1.22, 14.06 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.58, 0.34 }, .theme = .green, .mode = .telemetry, .title = "HYDROPONICS", .lines = .{ "O2 SHARE : +18.4%", "HUMIDITY : 64%", "CROPS    : READY" } } },
+                .{ .pos = .{ 0.0, 2.75, 23.46 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 2.40, 0.24 }, .theme = .green, .mode = .label, .title = "BOTANICAL REJUVENATION CONSERVATORY" } },
+            },
+        },
+
+        // =================================================================
+        // 7. REAR-SIDE DOORWAY TRIM
+        //     Every Deck A opening is a real through-opening: the jambs and headers
+        //     are repeated on the room side so the same doorway reads from either side.
+        // =================================================================
+        .{
+            .name = "opposite_side_door_frames",
+            .role = .architecture,
+            .children = .{
+                // Engineering / lobby west hallway end (x = -4.40, z = 3.50..6.70)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.20, 0.12 }, .bevel = 0.012 } }, .pos = .{ -4.40, 1.10, 3.50 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.20, 0.12 }, .bevel = 0.012 } }, .pos = .{ -4.40, 1.10, 6.70 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.12, 3.32 }, .bevel = 0.012 } }, .pos = .{ -4.40, 2.24, 5.10 }, .material = .titanium },
+                // Cargo / lobby east hallway end
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.20, 0.12 }, .bevel = 0.012 } }, .pos = .{ 4.40, 1.10, 3.50 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 2.20, 0.12 }, .bevel = 0.012 } }, .pos = .{ 4.40, 1.10, 6.70 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.14, 0.12, 3.32 }, .bevel = 0.012 } }, .pos = .{ 4.40, 2.24, 5.10 }, .material = .titanium },
+                // Fabrication, server and storage room-side door frames
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.20, 0.14 }, .bevel = 0.012 } }, .pos = .{ -10.56, 1.10, 1.56 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.20, 0.14 }, .bevel = 0.012 } }, .pos = .{ -8.44, 1.10, 1.56 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.12, 0.12, 0.14 }, .bevel = 0.012 } }, .pos = .{ -9.50, 2.24, 1.56 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.20, 0.14 }, .bevel = 0.012 } }, .pos = .{ -10.56, 1.10, 9.44 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.20, 0.14 }, .bevel = 0.012 } }, .pos = .{ -8.44, 1.10, 9.44 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.12, 0.12, 0.14 }, .bevel = 0.012 } }, .pos = .{ -9.50, 2.24, 9.44 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.20, 0.14 }, .bevel = 0.012 } }, .pos = .{ 8.44, 1.10, 1.06 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.20, 0.14 }, .bevel = 0.012 } }, .pos = .{ 10.56, 1.10, 1.06 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.12, 0.12, 0.14 }, .bevel = 0.012 } }, .pos = .{ 9.50, 2.24, 1.06 }, .material = .titanium },
+                // Garden-side frame at the widened north hallway
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.20, 0.14 }, .bevel = 0.012 } }, .pos = .{ -1.66, 1.10, 11.56 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.20, 0.14 }, .bevel = 0.012 } }, .pos = .{ 1.66, 1.10, 11.56 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 3.32, 0.12, 0.14 }, .bevel = 0.012 } }, .pos = .{ 0.0, 2.24, 11.56 }, .material = .titanium },
+            },
+        },
+    },
+}

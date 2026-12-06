@@ -308,6 +308,7 @@ const Walker = struct {
             .{ "plaza", .city_plaza },
             .{ "facade_dome", .facade_dome },
             .{ "dome", .facade_dome },
+            .{ "mirror", .mirror },
         });
         return map.get(name) orelse self.failAt(idx, "unknown material pattern '.{s}'", .{name});
     }
@@ -561,6 +562,58 @@ const Walker = struct {
                 } else return self.failAt(fv, "unknown tube field '.{s}'", .{fnm});
             }
             return .{ .tube = .{ .points = pts, .r = r, .sides = sides } };
+        } else if (std.mem.eql(u8, tag, "nozzle_ring")) {
+            var ring_r: f32 = 3.0;
+            var count: u16 = 24;
+            var r_bottom: f32 = 0.14;
+            var r_top: f32 = 0.22;
+            var h: f32 = 1.0;
+            var cup_wall: f32 = 0.04;
+            var cant_deg: f32 = -14.0;
+            var sides: u16 = 8;
+            var ao_bottom: f32 = 0.72;
+            const bst = switch (body_idx.get(self.zoir)) {
+                .struct_literal => |s| s,
+                else => return self.failAt(body_idx, "nozzle_ring requires struct", .{}),
+            };
+            for (bst.names, 0..) |nm, i| {
+                const fnm = nm.get(self.zoir);
+                const fv = bst.vals.at(@intCast(i));
+                if (std.mem.eql(u8, fnm, "ring_r") or std.mem.eql(u8, fnm, "R")) {
+                    ring_r = try self.asFloat(fv);
+                } else if (std.mem.eql(u8, fnm, "count") or std.mem.eql(u8, fnm, "n")) {
+                    count = @intFromFloat(m.clamp(try self.asFloat(fv), 3, 64));
+                } else if (std.mem.eql(u8, fnm, "r") or std.mem.eql(u8, fnm, "radius")) {
+                    const rv = try self.asFloat(fv);
+                    r_bottom = rv;
+                    r_top = rv;
+                } else if (std.mem.eql(u8, fnm, "r_bottom") or std.mem.eql(u8, fnm, "rb")) {
+                    r_bottom = try self.asFloat(fv);
+                } else if (std.mem.eql(u8, fnm, "r_top") or std.mem.eql(u8, fnm, "rt")) {
+                    r_top = try self.asFloat(fv);
+                } else if (std.mem.eql(u8, fnm, "h") or std.mem.eql(u8, fnm, "height")) {
+                    h = try self.asFloat(fv);
+                } else if (std.mem.eql(u8, fnm, "cup_wall") or std.mem.eql(u8, fnm, "wall")) {
+                    cup_wall = try self.asFloat(fv);
+                } else if (std.mem.eql(u8, fnm, "cant_deg") or std.mem.eql(u8, fnm, "cant")) {
+                    cant_deg = try self.asFloat(fv);
+                } else if (std.mem.eql(u8, fnm, "sides")) {
+                    sides = @intFromFloat(m.clamp(try self.asFloat(fv), 5, 24));
+                } else if (std.mem.eql(u8, fnm, "ao_bottom")) {
+                    ao_bottom = try self.asFloat(fv);
+                } else return self.failAt(fv, "unknown nozzle_ring field '.{s}'", .{fnm});
+            }
+            return .{ .nozzle_ring = .{
+                .ring_r = ring_r,
+                .count = count,
+                .r_bottom = r_bottom,
+                .r_top = r_top,
+                .h = h,
+                .cup_wall = cup_wall,
+                .cant_deg = cant_deg,
+                .sides = sides,
+                .ao_bottom = ao_bottom,
+            } };
         }
 
         return self.failAt(idx, "unknown shape '.{s}'", .{tag});
@@ -1134,15 +1187,29 @@ const Walker = struct {
     fn parseWalkRect(self: *Walker, idx: Zoir.Node.Index) WalkError!model.WalkRect {
         const br = switch (idx.get(self.zoir)) {
             .array_literal => |ar| ar,
-            else => return self.failAt(idx, "walkable rect must be a 4-element tuple .{{ min_x, max_x, min_z, max_z }}", .{}),
+            else => return self.failAt(idx, "walkable rect must be a tuple .{{ min_x, max_x, min_z, max_z [, y] }}", .{}),
         };
-        if (br.len != 4) return self.failAt(idx, "walkable rect must have 4 numbers .{{ min_x, max_x, min_z, max_z }}", .{});
-        return .{
+        if (br.len != 4 and br.len != 5 and br.len != 7) {
+            return self.failAt(idx, "walkable rect must have 4, 5, or 7 numbers", .{});
+        }
+        var r = model.WalkRect{
             .min_x = try self.asFloat(br.at(0)),
             .max_x = try self.asFloat(br.at(1)),
             .min_z = try self.asFloat(br.at(2)),
             .max_z = try self.asFloat(br.at(3)),
         };
+        if (br.len == 5) {
+            const fy = try self.asFloat(br.at(4));
+            r.y0 = fy;
+            r.y1 = fy;
+            r.ramp_axis = 0;
+        } else if (br.len == 7) {
+            r.y0 = try self.asFloat(br.at(4));
+            r.y1 = try self.asFloat(br.at(5));
+            const ax_f = try self.asFloat(br.at(6));
+            r.ramp_axis = if (ax_f >= 1.5) 2 else if (ax_f >= 0.5) 1 else 0;
+        }
+        return r;
     }
 
     fn parseWalkable(self: *Walker, idx: Zoir.Node.Index) WalkError![]const model.WalkRect {
@@ -1281,6 +1348,7 @@ const Walker = struct {
             else => return self.failAt(idx, ".tile_grid must be a struct", .{}),
         };
         var grid = model.TileGridDef{};
+        var has_asym = false;
         for (st.names, 0..) |nm, i| {
             const fnm = nm.get(self.zoir);
             const fv = st.vals.at(@intCast(i));
@@ -1290,12 +1358,56 @@ const Walker = struct {
                 grid.tile_size = @max(try self.asFloat(fv), 1.0);
             } else if (std.mem.eql(u8, fnm, "max_abs") or std.mem.eql(u8, fnm, "extent")) {
                 grid.max_abs = @intFromFloat(@max(try self.asFloat(fv), 0.0));
+                if (!has_asym) {
+                    grid.min_x = -grid.max_abs;
+                    grid.max_x = grid.max_abs;
+                    grid.min_y = -grid.max_abs;
+                    grid.max_y = grid.max_abs;
+                }
+            } else if (std.mem.eql(u8, fnm, "min_x")) {
+                has_asym = true;
+                grid.min_x = @intFromFloat(try self.asFloat(fv));
+            } else if (std.mem.eql(u8, fnm, "max_x")) {
+                has_asym = true;
+                grid.max_x = @intFromFloat(try self.asFloat(fv));
+            } else if (std.mem.eql(u8, fnm, "min_y") or std.mem.eql(u8, fnm, "min_z")) {
+                has_asym = true;
+                grid.min_y = @intFromFloat(try self.asFloat(fv));
+            } else if (std.mem.eql(u8, fnm, "max_y") or std.mem.eql(u8, fnm, "max_z")) {
+                has_asym = true;
+                grid.max_y = @intFromFloat(try self.asFloat(fv));
             } else {
                 return self.failAt(fv, "unknown tile_grid field '.{s}'", .{fnm});
             }
         }
+        if (has_asym) {
+            const mx = @max(@abs(grid.min_x), @abs(grid.max_x));
+            const my = @max(@abs(grid.min_y), @abs(grid.max_y));
+            grid.max_abs = @intCast(@max(mx, my));
+        }
         if (grid.prefix.len == 0) return self.failAt(idx, ".tile_grid needs a .prefix", .{});
         return grid;
+    }
+
+    fn parseMirror(self: *Walker, idx: Zoir.Node.Index) WalkError!model.MirrorDef {
+        const st = switch (idx.get(self.zoir)) {
+            .struct_literal => |s| s,
+            else => return self.failAt(idx, ".mirror must be a struct", .{}),
+        };
+        var mirror = model.MirrorDef{};
+        for (st.names, 0..) |nm, i| {
+            const fnm = nm.get(self.zoir);
+            const fv = st.vals.at(@intCast(i));
+            if (std.mem.eql(u8, fnm, "pos") or std.mem.eql(u8, fnm, "position")) {
+                mirror.pos = try self.asVec3Const(fv);
+            } else if (std.mem.eql(u8, fnm, "normal")) {
+                mirror.normal = (try self.asVec3Const(fv)).normalize();
+            } else {
+                return self.failAt(fv, "unknown mirror field '.{s}'", .{fnm});
+            }
+        }
+        if (mirror.normal.lenSq() < 0.99) return self.failAt(idx, "mirror normal must not be zero", .{});
+        return mirror;
     }
 
     fn parseComputerActions(self: *Walker, idx: Zoir.Node.Index) WalkError![]const model.ComputerAction {
@@ -1492,7 +1604,7 @@ const Walker = struct {
         for (st.names, 0..) |nm, i| {
             const fnm = nm.get(self.zoir);
             const fv = st.vals.at(@intCast(i));
-            if (std.mem.eql(u8, fnm, "sky_top")) env.sky_top = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "sky_horizon")) env.sky_horizon = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "sky_bottom")) env.sky_bottom = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "nebula_color")) env.nebula_color = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "nebula_accent")) env.nebula_accent = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "planet_dir")) env.planet_dir = (try self.asVec3Const(fv)).normalize() else if (std.mem.eql(u8, fnm, "planet_color")) env.planet_color = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "planet_radius")) env.planet_radius = try self.asFloat(fv) else if (std.mem.eql(u8, fnm, "star_density")) env.star_density = try self.asFloat(fv) else if (std.mem.eql(u8, fnm, "sun_dir")) env.sun_dir = try self.parseVec3Val(fv) else if (std.mem.eql(u8, fnm, "sun_color")) env.sun_color = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "sun_intensity")) env.sun_intensity = try self.parseScalarVal(fv) else if (std.mem.eql(u8, fnm, "hemi_sky")) env.hemi_sky = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "hemi_ground")) env.hemi_ground = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "ambient")) env.ambient = try self.parseScalarVal(fv) else if (std.mem.eql(u8, fnm, "fog_color")) env.fog_color = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "fog_density")) env.fog_density = try self.asFloat(fv) else return self.failAt(fv, "unknown environment field '.{s}'", .{fnm});
+            if (std.mem.eql(u8, fnm, "sky_top")) env.sky_top = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "sky_horizon")) env.sky_horizon = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "sky_bottom")) env.sky_bottom = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "nebula_color")) env.nebula_color = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "nebula_accent")) env.nebula_accent = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "planet_dir")) env.planet_dir = (try self.asVec3Const(fv)).normalize() else if (std.mem.eql(u8, fnm, "planet_color")) env.planet_color = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "planet_radius")) env.planet_radius = try self.asFloat(fv) else if (std.mem.eql(u8, fnm, "planet_center")) env.planet_center = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "planet_radius_world")) env.planet_radius_world = try self.asFloat(fv) else if (std.mem.eql(u8, fnm, "star_density")) env.star_density = try self.asFloat(fv) else if (std.mem.eql(u8, fnm, "sun_dir")) env.sun_dir = try self.parseVec3Val(fv) else if (std.mem.eql(u8, fnm, "sun_color")) env.sun_color = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "sun_intensity")) env.sun_intensity = try self.parseScalarVal(fv) else if (std.mem.eql(u8, fnm, "hemi_sky")) env.hemi_sky = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "hemi_ground")) env.hemi_ground = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "ambient")) env.ambient = try self.parseScalarVal(fv) else if (std.mem.eql(u8, fnm, "fog_color")) env.fog_color = try self.asVec3Const(fv) else if (std.mem.eql(u8, fnm, "fog_density")) env.fog_density = try self.asFloat(fv) else return self.failAt(fv, "unknown environment field '.{s}'", .{fnm});
         }
         return env;
     }
@@ -1626,6 +1738,8 @@ const Walker = struct {
                 out_scene.remotes = try self.parseRemotes(fv);
             } else if (std.mem.eql(u8, fnm, "tile_grid") or std.mem.eql(u8, fnm, "tiles")) {
                 out_scene.tile_grid = try self.parseTileGrid(fv);
+            } else if (std.mem.eql(u8, fnm, "mirror")) {
+                out_scene.mirror = try self.parseMirror(fv);
             } else if (std.mem.eql(u8, fnm, "glances")) {
                 out_scene.glances = try self.parseGlances(fv);
             } else if (std.mem.eql(u8, fnm, "vars")) {
@@ -1711,6 +1825,18 @@ pub fn parseScene(gpa: Allocator, source: [:0]const u8, file_label: []const u8) 
         },
     };
 
+    // A summon pad for a link with a closed_var also acts as that door's open/close control
+    // once the linked scene is ready.
+    for (@constCast(scene.controls)) |*ctrl| {
+        if (ctrl.kind != .summon or ctrl.toggle_var.len > 0) continue;
+        if (scene.findAddon(ctrl.addon)) |link| {
+            if (link.closed_var.len > 0) {
+                ctrl.toggle_var = link.closed_var;
+                ctrl.runtime = true;
+            }
+        }
+    }
+
     return .{ .ok = scene };
 }
 
@@ -1753,6 +1879,30 @@ test "parse workspace scene with prefabs, repeats, screens, and lights" {
             try std.testing.expectEqual(@as(usize, 1), sc.controls.len);
             try std.testing.expectEqualStrings("corridor.dfs", sc.controls[0].target_scene);
             try std.testing.expect(sc.findSpawn("from_hall") != null);
+        },
+        .err => |*e| {
+            defer e.deinit();
+            return error.TestUnexpectedResult;
+        },
+    }
+}
+
+test "parse planar mirror plane and mirror material" {
+    const src: [:0]const u8 =
+        \\.{
+        \\    .name = "Mirror Test",
+        \\    .mirror = .{ .pos = .{ -1.14, 1.58, -5.05 }, .normal = .{ 1, 0, 0 } },
+        \\    .materials = .{ .silver = .{ .pattern = .mirror } },
+        \\}
+    ;
+    var res = try parseScene(std.testing.allocator, src, "mirror_test.dfs");
+    switch (res) {
+        .ok => |*sc| {
+            defer sc.deinit();
+            try std.testing.expect(sc.mirror != null);
+            try std.testing.expectApproxEqAbs(@as(f32, -1.14), sc.mirror.?.pos.x, 0.0001);
+            try std.testing.expectApproxEqAbs(@as(f32, 1.0), sc.mirror.?.normal.x, 0.0001);
+            try std.testing.expectEqual(model.PatternKind.mirror, sc.materials[0].pattern);
         },
         .err => |*e| {
             defer e.deinit();
@@ -1835,7 +1985,7 @@ test "parse add-on links and summon controls" {
         \\    .space = 1,
         \\    .name = "Linked Bulkhead",
         \\    .addons = .{
-        \\        .{ .name = "lift", .label = "LIFT", .scene = "lift.dfs", .pos = .{ 3.2, 0, -2.1 }, .rot = .{ 0, -90, 0 }, .min_load = 1.5, .approach = .{ 1.5, 3.6, -2.4, -1.8 } },
+        \\        .{ .name = "lift", .label = "LIFT", .scene = "lift.dfs", .pos = .{ 3.2, 0, -2.1 }, .rot = .{ 0, -90, 0 }, .min_load = 1.5, .closed_var = .lift_closed, .approach = .{ 1.5, 3.6, -2.4, -1.8 } },
         \\        .{ .name = "deck_b", .resident = true },
         \\    },
         \\    .controls = .{
@@ -1862,6 +2012,7 @@ test "parse add-on links and summon controls" {
             // `.addon = ...` on a control implies the summon kind
             try std.testing.expectEqual(model.ControlKind.summon, sc.controls[0].kind);
             try std.testing.expectEqualStrings("lift", sc.controls[0].addon);
+            try std.testing.expectEqualStrings("lift_closed", sc.controls[0].toggle_var);
             try std.testing.expectEqualStrings("OPEN", sc.controls[0].done_badge);
             try std.testing.expectEqual(model.ControlKind.portal, sc.controls[1].kind);
         },
@@ -1889,6 +2040,36 @@ test "add-on links without a scene or resident flag are rejected" {
         .err => |*e| {
             defer e.deinit();
             try std.testing.expect(std.mem.indexOf(u8, e.diag.message, "lonely") != null);
+        },
+    }
+}
+
+test "parse nozzle_ring shape for hollow engine micro-nozzle rings" {
+    const src: [:0]const u8 =
+        \\.{
+        \\    .space = 1,
+        \\    .name = "Engine Test",
+        \\    .materials = .{ .trim = .{ .albedo = .{ 0.5, 0.5, 0.5 } } },
+        \\    .nodes = .{
+        \\        .{ .shape = .{ .nozzle_ring = .{ .ring_r = 3.16, .count = 32, .r_bottom = 0.12, .r_top = 0.22, .h = 1.35, .cup_wall = 0.036, .cant_deg = -15.0, .sides = 8 } }, .material = .trim },
+        \\    },
+        \\}
+    ;
+    var res = try parseScene(std.testing.allocator, src, "engine_ring.dfs");
+    switch (res) {
+        .ok => |*sc| {
+            defer sc.deinit();
+            try std.testing.expectEqual(@as(usize, 1), sc.nodes.len);
+            const nr = sc.nodes[0].shape.nozzle_ring;
+            try std.testing.expectEqual(@as(u16, 32), nr.count);
+            try std.testing.expectApproxEqAbs(@as(f32, 3.16), nr.ring_r, 1e-4);
+            try std.testing.expectApproxEqAbs(@as(f32, -15.0), nr.cant_deg, 1e-4);
+            try std.testing.expectApproxEqAbs(@as(f32, 0.036), nr.cup_wall, 1e-5);
+        },
+        .err => |*e| {
+            defer e.deinit();
+            std.debug.print("parse error: {s}\n", .{e.diag.message});
+            return error.TestUnexpectedResult;
         },
     }
 }

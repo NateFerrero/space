@@ -1,0 +1,414 @@
+// =====================================================================================================
+// QUINCY JOB AGENCY // Quincy's Trading Post (Tile 0,0 — Downtown Promenade)
+//
+// Stitched enterable building interior (`quincy_int_job_agency.dfs`). Also playable standalone.
+// FRAME  Local origin (0, 0, 0) = center of street-level entrance threshold on outer facade, y = 0 floor.
+//        Local +Z points out onto Quincy Promenade; local -Z runs into the room (0 .. -10.8 m); +-X = +-5.4 m.
+// =====================================================================================================
+.{
+    .space = 1,
+    .name = "Quincy // Downtown Job Agency",
+    .description = "Brass-trimmed freeport employment exchange with a glowing citywide contract wall, pneumatic dispatch tubes, and live job terminals wired directly to your tablet map.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.0, 1.58, -1.65 },
+        .target = .{ 0.0, 1.42, -5.50 },
+        .distance = 3.0,
+        .yaw = 0.0,
+        .pitch = -3.0,
+        .fov = 62.0,
+        .far = 420.0,
+        .walk_speed = 2.4,
+        .bounds = .{ -2.5, 2.5, -8.5, -0.30 },
+    },
+
+    .walkable = .{
+        .{ -3.4, 3.4, -3.2, -0.45 },
+        .{ -3.2, 3.2, -8.6, -6.5 },
+    },
+
+    .glances = .{
+        .{ .name = "Dispatch Desk", .yaw = 0.0, .pitch = -4.0 },
+        .{ .name = "Job Wall", .yaw = 0.0, .pitch = 6.0 },
+        .{ .name = "Waiting Lounge", .yaw = 58.0, .pitch = -4.0 },
+        .{ .name = "Street Promenade", .yaw = 180.0, .pitch = -2.0 },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .qtp_job_agency_lights = 1.0,
+        .qtp_job_agency_closed = 0.0,
+        .qtp_job_agency_feat = 1.0,
+        .qtp_job_has_active = 0.0,
+        .qtp_job_pick_1 = 0.0,
+        .qtp_job_pick_2 = 0.0,
+        .qtp_job_pick_3 = 0.0,
+        .qtp_job_pick_4 = 0.0,
+        .qtp_job_pick_5 = 0.0,
+        .qtp_job_pick_6 = 0.0,
+        .qtp_job_pick_7 = 0.0,
+        .qtp_job_pick_8 = 0.0,
+        .qtp_job_cd_1 = 0.0,
+        .qtp_job_cd_2 = 0.0,
+        .qtp_job_cd_3 = 0.0,
+        .qtp_job_cd_4 = 0.0,
+        .qtp_job_cd_5 = 0.0,
+        .qtp_job_cd_6 = 0.0,
+        .qtp_job_cd_7 = 0.0,
+        .qtp_job_cd_8 = 0.0,
+        .qtp_job_is_1 = 0.0,
+        .qtp_job_is_2 = 0.0,
+        .qtp_job_is_3 = 0.0,
+        .qtp_job_is_4 = 0.0,
+        .qtp_job_is_5 = 0.0,
+        .qtp_job_is_6 = 0.0,
+        .qtp_job_is_7 = 0.0,
+        .qtp_job_is_8 = 0.0,
+    },
+
+    .computers = .{
+        .qtp_job_agency_comp = .{
+            .title = "QUINCY JOB AGENCY // OPEN CONTRACTS",
+            .subtitle = "SELECT A GIG TO SET A LIVE BEACON ON YOUR TABLET MAP",
+            .theme = .amber,
+            .usage_guide = "Pick any available contract below. A live beacon will lock onto your AeriesOS Tablet Map and HUD. Complete the task on site to get paid automatically into your bank balance; completed gigs repost after a short cooldown.",
+            .lines = .{
+                "FREEPORT EXCHANGE : 8 RECURRING CITY CONTRACTS (40 - 85 CR)",
+                "DISPATCH LINK     : AERIES-OS TABLET MAP BEACON AUTO-SYNC",
+                "> SELECT [1]-[8] TO ACCEPT A CONTRACT",
+            },
+            .states = .{
+                .{
+                    .when = "qtp_job_has_active",
+                    .title = "QUINCY JOB AGENCY // CONTRACT ACTIVE",
+                    .theme = .cyan,
+                    .lines = .{
+                        "STATUS            : BEACON ACTIVE ON TABLET MAP",
+                        "TIP               : OPEN TABLET MAP [T] TO FOLLOW YOUR JOB BEACON",
+                        "> PICK ANOTHER GIG TO SWITCH CONTRACTS",
+                    },
+                },
+            },
+            .actions = .{
+                .{
+                    .label = "Customs Manifest Audit (+40 cr)",
+                    .desc = "Downtown North • Stamp manifest at Freeport Customs Hall",
+                    .set_var = .qtp_job_pick_1,
+                    .requires = "!qtp_job_cd_1",
+                    .blocked_msg = "Cooling down — Customs audit reposts soon",
+                    .toast = "Contract accepted — beacon set for Freeport Customs Hall",
+                    .close_on_exec = true,
+                },
+                .{
+                    .label = "Logic Bench Diagnostics (+55 cr)",
+                    .desc = "South Bazaar • Cycle Calibrator & run ESR sweep at Tinker Shop",
+                    .set_var = .qtp_job_pick_2,
+                    .requires = "!qtp_job_cd_2",
+                    .blocked_msg = "Cooling down — Logic bench gig reposts soon",
+                    .toast = "Contract accepted — beacon set for Solder & Logic Shop",
+                    .close_on_exec = true,
+                },
+                .{
+                    .label = "Saffron -> Roastery Courier (+60 cr)",
+                    .desc = "Grand Souk 2-Stop • Saffron House -> Perigee Roastery",
+                    .set_var = .qtp_job_pick_3,
+                    .requires = "!qtp_job_cd_3",
+                    .blocked_msg = "Cooling down — Spice courier reposts soon",
+                    .toast = "Contract accepted — beacon set for House of Saffron",
+                    .close_on_exec = true,
+                },
+                .{
+                    .label = "Hydroponics -> Clinic Supply (+65 cr)",
+                    .desc = "SW Civic 2-Stop • Hydroponic Bay -> Freeport Med-Clinic",
+                    .set_var = .qtp_job_pick_4,
+                    .requires = "!qtp_job_cd_4",
+                    .blocked_msg = "Cooling down — Clinic supply run reposts soon",
+                    .toast = "Contract accepted — beacon set for SW Hydroponic Bay",
+                    .close_on_exec = true,
+                },
+                .{
+                    .label = "Cryo-Refinery Valve Trim (+65 cr)",
+                    .desc = "East Refinery • Sight-Glass & Balance Pressure at Cryo Control",
+                    .set_var = .qtp_job_pick_5,
+                    .requires = "!qtp_job_cd_5",
+                    .blocked_msg = "Cooling down — Refinery gig reposts soon",
+                    .toast = "Contract accepted — beacon set for Cryo-Deuterium Control",
+                    .close_on_exec = true,
+                },
+                .{
+                    .label = "Dome Capacitor Balance (+70 cr)",
+                    .desc = "NE Power Grid • Coil Core & Trim Phase at Shield Capacitor Hall",
+                    .set_var = .qtp_job_pick_6,
+                    .requires = "!qtp_job_cd_6",
+                    .blocked_msg = "Cooling down — Capacitor gig reposts soon",
+                    .toast = "Contract accepted — beacon set for Shield Capacitor Hall",
+                    .close_on_exec = true,
+                },
+                .{
+                    .label = "Subspace Tightbeam Sync (+75 cr)",
+                    .desc = "NW Guild Spires • Rack LEDs & Ping Relay at Tightbeam Annex",
+                    .set_var = .qtp_job_pick_7,
+                    .requires = "!qtp_job_cd_7",
+                    .blocked_msg = "Cooling down — Relay sync gig reposts soon",
+                    .toast = "Contract accepted — beacon set for Tightbeam Annex",
+                    .close_on_exec = true,
+                },
+                .{
+                    .label = "Bonded Assay Vault Courier (+85 cr)",
+                    .desc = "Cross-City 2-Stop • Guild Assay Lab -> Aeries Clearinghouse",
+                    .set_var = .qtp_job_pick_8,
+                    .requires = "!qtp_job_cd_8",
+                    .blocked_msg = "Cooling down — Bonded courier reposts soon",
+                    .toast = "Contract accepted — beacon set for Guild Assay Lab",
+                    .close_on_exec = true,
+                },
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "qtp_job_agency_door_btn",
+            .label = "Entrance Door",
+            .toggle_var = .qtp_job_agency_closed,
+            .runtime = true,
+            .default_value = 0.0,
+            .prompt = "Open Door",
+            .off_prompt = "Close Door",
+            .on_label = "Entrance • CLOSED",
+            .off_label = "Entrance • OPEN",
+            .toast_on = "Agency doors slid shut",
+            .toast_off = "Agency doors open to Quincy Promenade",
+            .pos = .{ 1.28, 1.22, -0.28 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 4.2,
+        },
+        .{
+            .name = "qtp_job_agency_lights_btn",
+            .label = "Office Lights",
+            .toggle_var = .qtp_job_agency_lights,
+            .default_on = true,
+            .prompt = "Turn Off Lights",
+            .off_prompt = "Turn On Lights",
+            .on_label = "Lights • ON",
+            .off_label = "Lights • OFF",
+            .toast_on = "Agency ceiling strips on",
+            .toast_off = "Agency lights dimmed",
+            .pos = .{ -1.28, 1.22, -0.28 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 4.2,
+        },
+        .{
+            .name = "qtp_job_agency_terminal_btn",
+            .computer = .qtp_job_agency_comp,
+            .label = "Job Agency Dispatch Terminal",
+            .prompt = "Browse Open Jobs",
+            .instructions = "Pick a city contract to earn credits and set a beacon on your tablet map.",
+            .pos = .{ 0.0, 1.15, -3.55 },
+            .normal = .{ 0.0, 0.0, 1.0 },
+            .max_distance = 4.8,
+        },
+        .{
+            .name = "qtp_job_agency_feat_btn",
+            .label = "Contract Board Backlight",
+            .toggle_var = .qtp_job_agency_feat,
+            .default_on = true,
+            .prompt = "Dim Contract Board",
+            .off_prompt = "Boost Contract Board",
+            .on_label = "Contract Board • BRIGHT",
+            .off_label = "Contract Board • LOW",
+            .toast_on = "Live contract wall boosted to full contrast",
+            .toast_off = "Contract wall dimmed",
+            .pos = .{ 0.0, 1.65, -9.60 },
+            .max_distance = 5.0,
+        },
+    },
+
+    .lights = .{
+        .{ .name = "qtp_job_agency_ceil", .pos = .{ 0.0, 3.45, -5.0 }, .color = .{ 1.0, 0.88, 0.68 }, .intensity = "1.95 * qtp_job_agency_lights", .radius = 12.5 },
+        .{ .name = "qtp_job_agency_board_glow", .pos = .{ 0.0, 2.35, -9.40 }, .color = .{ 1.0, 0.72, 0.28 }, .intensity = "1.20 * qtp_job_agency_feat", .radius = 7.5 },
+    },
+
+    .materials = .{
+        .floor_mat = .{ .albedo = .{ 0.23, 0.24, 0.27 }, .roughness = 0.28, .metallic = 0.16, .clearcoat = 0.38, .pattern = .checker, .pattern_scale = 0.85, .pattern_strength = 0.26 },
+        .rug_mat = .{ .albedo = .{ 0.14, 0.28, 0.34 }, .roughness = 0.72, .sheen = 0.36, .pattern = .rug, .pattern_scale = 0.6, .pattern_strength = 0.55 },
+        .wall_lower = .{ .albedo = .{ 0.20, 0.22, 0.26 }, .roughness = 0.38, .metallic = 0.44, .pattern = .hull_panel, .pattern_scale = 0.7, .pattern_strength = 0.28 },
+        .wall_upper = .{ .albedo = .{ 0.66, 0.63, 0.58 }, .roughness = 0.50, .metallic = 0.10 },
+        .counter_mat = .{ .albedo = .{ 0.28, 0.19, 0.13 }, .roughness = 0.30, .metallic = 0.12, .clearcoat = 0.50 },
+        .upholstery = .{ .albedo = .{ 0.48, 0.26, 0.16 }, .roughness = 0.60, .sheen = 0.38, .pattern = .fabric, .pattern_scale = 1.2, .pattern_strength = 0.30 },
+        .dark_metal = .{ .albedo = .{ 0.13, 0.15, 0.18 }, .roughness = 0.34, .metallic = 0.74 },
+        .trim_metal = .{ .albedo = .{ 0.54, 0.57, 0.62 }, .roughness = 0.28, .metallic = 0.78 },
+        .accent_brass = .{ .albedo = .{ 0.85, 0.65, 0.30 }, .roughness = 0.24, .metallic = 0.86 },
+        .copper_mat = .{ .albedo = .{ 0.76, 0.46, 0.28 }, .roughness = 0.28, .metallic = 0.82, .pattern = .brushed_metal, .pattern_scale = 0.8, .pattern_strength = 0.24 },
+        .foliage_mat = .{ .albedo = .{ 0.22, 0.54, 0.30 }, .roughness = 0.68, .pattern = .foliage, .pattern_scale = 1.4, .pattern_strength = 0.45 },
+        .glass_pane = .{ .albedo = .{ 0.44, 0.68, 0.74 }, .roughness = 0.10, .transmission = 0.48, .ior = 1.48 },
+        .lamp_emit = .{ .albedo = .{ 1.0, 0.90, 0.72 }, .roughness = 0.20, .emission = "[2.15, 1.65, 1.02] * (0.12 + 0.88 * qtp_job_agency_lights)" },
+        .feat_emit = .{ .albedo = .{ 1.0, 0.74, 0.28 }, .roughness = 0.18, .emission = "[2.2, 1.35, 0.35] * (0.18 + 0.95 * qtp_job_agency_feat)" },
+        .cyan_emit = .{ .albedo = .{ 0.35, 0.92, 1.0 }, .roughness = 0.18, .emission = "[0.45, 1.85, 2.2] * (0.30 + 0.70 * pulse)" },
+    },
+
+    .nodes = .{
+        .{ .name = "interior_shell", .children = .{
+            .{ .shape = .{ .box = .{ .dim = .{ 11.0, 0.06, 10.80 } } }, .pos = .{ 0.0, 0.03, -5.50 }, .material = .floor_mat },
+            .{ .shape = .{ .box = .{ .dim = .{ 3.40, 0.02, 7.20 } } }, .pos = .{ 0.0, 0.07, -4.60 }, .material = .rug_mat },
+            .{ .shape = .{ .box = .{ .dim = .{ 11.0, 0.12, 10.80 } } }, .pos = .{ 0.0, 3.96, -5.50 }, .material = .wall_upper },
+            // Recessed ceiling beams & warm strip fixtures
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 10.80, 0.22, 0.32 }, .bevel = 0.02 } }, .pos = .{ 0.0, 3.82, -2.40 }, .material = .dark_metal },
+            .{ .shape = .{ .box = .{ .dim = .{ 6.80, 0.06, 0.18 } } }, .pos = .{ 0.0, 3.70, -2.40 }, .material = .lamp_emit },
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 10.80, 0.22, 0.32 }, .bevel = 0.02 } }, .pos = .{ 0.0, 3.82, -5.50 }, .material = .dark_metal },
+            .{ .shape = .{ .box = .{ .dim = .{ 6.80, 0.06, 0.18 } } }, .pos = .{ 0.0, 3.70, -5.50 }, .material = .lamp_emit },
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 10.80, 0.22, 0.32 }, .bevel = 0.02 } }, .pos = .{ 0.0, 3.82, -8.60 }, .material = .dark_metal },
+            .{ .shape = .{ .box = .{ .dim = .{ 6.80, 0.06, 0.18 } } }, .pos = .{ 0.0, 3.70, -8.60 }, .material = .lamp_emit },
+            // Pneumatic contract dispatch copper manifold running along ceiling & rear wall
+            .{ .shape = .{ .tube = .{ .points = .{ .{ -4.85, 3.60, -0.60 }, .{ -4.85, 3.60, -10.20 }, .{ 4.85, 3.60, -10.20 }, .{ 4.85, 3.60, -0.60 } }, .r = 0.065, .sides = 8 } }, .material = .copper_mat },
+            .{ .shape = .{ .tube = .{ .points = .{ .{ 1.85, 3.60, -4.40 }, .{ 1.85, 1.45, -4.40 } }, .r = 0.055, .sides = 8 } }, .material = .glass_pane },
+            .{ .shape = .{ .cylinder = .{ .r = 0.085, .h = 0.18, .sides = 10 } }, .pos = .{ 1.85, 1.40, -4.40 }, .material = .accent_brass },
+            // Perimeter wainscoting & brass chair rail
+            .{ .shape = .{ .box = .{ .dim = .{ 0.14, 1.35, 10.70 } } }, .pos = .{ -5.42, 0.68, -5.50 }, .material = .wall_lower },
+            .{ .shape = .{ .box = .{ .dim = .{ 0.12, 2.55, 10.70 } } }, .pos = .{ -5.43, 2.65, -5.50 }, .material = .wall_upper },
+            .{ .shape = .{ .box = .{ .dim = .{ 0.14, 1.35, 10.70 } } }, .pos = .{ 5.42, 0.68, -5.50 }, .material = .wall_lower },
+            .{ .shape = .{ .box = .{ .dim = .{ 0.12, 2.55, 10.70 } } }, .pos = .{ 5.43, 2.65, -5.50 }, .material = .wall_upper },
+            .{ .shape = .{ .box = .{ .dim = .{ 10.90, 1.35, 0.14 } } }, .pos = .{ 0.0, 0.68, -10.82 }, .material = .wall_lower },
+            .{ .shape = .{ .box = .{ .dim = .{ 10.90, 2.55, 0.12 } } }, .pos = .{ 0.0, 2.65, -10.83 }, .material = .wall_upper },
+            .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.06, 10.70 } } }, .pos = .{ -5.40, 1.36, -5.50 }, .material = .accent_brass },
+            .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.06, 10.70 } } }, .pos = .{ 5.40, 1.36, -5.50 }, .material = .accent_brass },
+            .{ .shape = .{ .box = .{ .dim = .{ 10.90, 0.06, 0.16 } } }, .pos = .{ 0.0, 1.36, -10.80 }, .material = .accent_brass },
+            // Entrance door & light wall switches
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.32, 0.05 }, .bevel = 0.01 } }, .pos = .{ 1.28, 1.22, -0.22 }, .material = .dark_metal },
+            .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.08, 0.02 } } }, .pos = .{ 1.28, 1.25, -0.25 }, .material = .cyan_emit },
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.32, 0.05 }, .bevel = 0.01 } }, .pos = .{ -1.28, 1.22, -0.22 }, .material = .dark_metal },
+            .{ .shape = .{ .box = .{ .dim = .{ 0.10, 0.08, 0.02 } } }, .pos = .{ -1.28, 1.25, -0.25 }, .material = .lamp_emit },
+        }},
+        .{ .name = "agency_furnishings", .children = .{
+            // Back-wall grand framed Contract Board
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 8.80, 2.15, 0.18 }, .bevel = 0.03 } }, .pos = .{ 0.0, 2.38, -10.65 }, .material = .dark_metal },
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 9.00, 0.12, 0.24 }, .bevel = 0.02 } }, .pos = .{ 0.0, 3.48, -10.60 }, .material = .accent_brass },
+            .{ .shape = .{ .box = .{ .dim = .{ 8.20, 0.06, 0.12 } } }, .pos = .{ 0.0, 3.38, -10.50 }, .material = .feat_emit },
+            .{
+                .pos = .{ -2.15, 2.38, -10.54 },
+                .rot = .{ 0.0, 0.0, 0.0 },
+                .screen = .{
+                    .size = .{ 4.00, 1.82 },
+                    .theme = .amber,
+                    .mode = .terminal,
+                    .title = "QUINCY JOB AGENCY // OPEN GIGS (1-4)",
+                    .lines = .{
+                        "01 CUSTOMS MANIFEST AUDIT   +40 CR  NORTH",
+                        "02 LOGIC BENCH DIAGNOSTICS  +55 CR  BAZAAR",
+                        "03 SAFFRON -> ROASTERY RUN  +60 CR  SOUK",
+                        "04 HYDROPONICS -> CLINIC    +65 CR  SW",
+                        "> USE RECEPTION DESK CONSOLE TO ACCEPT",
+                    },
+                    .states = .{
+                        .{
+                            .when = "qtp_job_has_active",
+                            .theme = .cyan,
+                            .title = "QUINCY JOB AGENCY // BEACON LOCKED",
+                            .lines = .{
+                                "ACTIVE CONTRACT TRANSMITTING TO TABLET",
+                                "OPEN AERIES-OS NAV MAP [T] TO FOLLOW",
+                                "CREDITS WIRE TO BANK ON COMPLETION",
+                                "> VISIT DESK CONSOLE TO SWITCH CONTRACTS",
+                            },
+                        },
+                    },
+                },
+            },
+            .{
+                .pos = .{ 2.15, 2.38, -10.54 },
+                .rot = .{ 0.0, 0.0, 0.0 },
+                .screen = .{
+                    .size = .{ 4.00, 1.82 },
+                    .theme = .cyan,
+                    .mode = .terminal,
+                    .title = "QUINCY JOB AGENCY // OPEN GIGS (5-8)",
+                    .lines = .{
+                        "05 CRYO-REFINERY VALVE TRIM +65 CR  EAST",
+                        "06 DOME CAPACITOR BALANCE   +70 CR  NE",
+                        "07 SUBSPACE TIGHTBEAM SYNC  +75 CR  NW",
+                        "08 BONDED ASSAY COURIER     +85 CR  CITY",
+                        "> DIRECT DEPOSIT TO FREEPORT BANK",
+                    },
+                },
+            },
+
+            // Central beveled reception & dispatch counter (with brass inlay + main Job Dispatch CRT)
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.20, 0.96, 1.15 }, .bevel = 0.03 } }, .pos = .{ 0.0, 0.48, -4.45 }, .material = .dark_metal },
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.42, 0.09, 1.32 }, .bevel = 0.03 } }, .pos = .{ 0.0, 1.00, -4.45 }, .material = .counter_mat },
+            .{ .shape = .{ .box = .{ .dim = .{ 4.10, 0.05, 0.05 } } }, .pos = .{ 0.0, 0.88, -3.86 }, .material = .accent_brass },
+            .{ .shape = .{ .box = .{ .dim = .{ 3.60, 0.04, 0.03 } } }, .pos = .{ 0.0, 0.14, -3.86 }, .material = .feat_emit },
+
+            // Main Interactive Job Dispatch Terminal on center of desk (facing +Z toward entering player)
+            .{
+                .pos = .{ 0.0, 1.04, -4.35 },
+                .rot = .{ 0.0, 0.0, 0.0 },
+                .children = .{
+                    .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.34, 0.06, 0.26 }, .bevel = 0.01 } }, .pos = .{ 0.0, 0.03, -0.10 }, .material = .dark_metal },
+                    .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.72, 0.48, 0.34 }, .bevel = 0.035 } }, .pos = .{ 0.0, 0.30, -0.10 }, .material = .trim_metal },
+                    .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.64, 0.40, 0.05 }, .bevel = 0.015 } }, .pos = .{ 0.0, 0.30, 0.06 }, .material = .dark_metal },
+                    .{
+                        .pos = .{ 0.0, 0.30, 0.095 },
+                        .rot = .{ 0.0, 0.0, 0.0 },
+                        .screen = .{
+                            .size = .{ 0.58, 0.34 },
+                            .theme = .amber,
+                            .mode = .terminal,
+                            .title = "JOB BOARD // TERMINAL",
+                            .lines = .{
+                                "8 CONTRACTS POSTED",
+                                "PAYOUTS : 40 - 85 CR",
+                                "> [SPACE] BROWSE JOBS",
+                            },
+                            .states = .{
+                                .{
+                                    .when = "qtp_job_has_active",
+                                    .theme = .cyan,
+                                    .title = "JOB BOARD // ACTIVE",
+                                    .lines = .{
+                                        "BEACON SENT TO TABLET",
+                                        "FOLLOW MAP PIN TO SITE",
+                                        "> [SPACE] CHANGE GIG",
+                                    },
+                                },
+                            },
+                        },
+                    },
+                    // Mechanical keyboard & brass banker desk lamp
+                    .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.035, 0.18 }, .bevel = 0.01 } }, .pos = .{ 0.0, 0.02, 0.24 }, .rot = .{ 7.0, 0.0, 0.0 }, .material = .trim_metal },
+                    .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.02, 0.03 }, .bevel = 0.0 } }, .pos = .{ 0.0, 0.045, 0.18 }, .material = .accent_brass },
+                    .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.42, 0.02, 0.03 }, .bevel = 0.0 } }, .pos = .{ 0.0, 0.035, 0.24 }, .material = .wall_upper },
+                    .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.36, 0.02, 0.03 }, .bevel = 0.0 } }, .pos = .{ 0.0, 0.03, 0.29 }, .material = .wall_upper },
+                    .{ .shape = .{ .cylinder = .{ .r = 0.075, .h = 0.03, .sides = 12 } }, .pos = .{ 0.64, 0.015, -0.06 }, .material = .accent_brass },
+                    .{ .shape = .{ .tube = .{ .points = .{ .{ 0.64, 0.03, -0.06 }, .{ 0.64, 0.36, -0.06 }, .{ 0.54, 0.42, 0.05 } }, .r = 0.012, .sides = 6 } }, .material = .accent_brass },
+                    .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.07, 0.12 }, .bevel = 0.015 } }, .pos = .{ 0.52, 0.42, 0.06 }, .material = .accent_brass },
+                    .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.02, 0.08 } } }, .pos = .{ 0.52, 0.38, 0.06 }, .material = .lamp_emit },
+                },
+            },
+
+            // Secondary side CRT kiosk on left of desk
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.48, 0.34, 0.26 }, .bevel = 0.02 } }, .pos = .{ -1.45, 1.22, -4.45 }, .rot = .{ 0.0, 18.0, 0.0 }, .material = .trim_metal },
+            .{ .pos = .{ -1.41, 1.22, -4.31 }, .rot = .{ 0.0, 18.0, 0.0 }, .screen = .{ .size = .{ 0.38, 0.24 }, .theme = .green, .mode = .radar, .title = "BEACON SYNC", .lines = .{ "TABLET LINK OK" } } },
+
+            // West wall waiting bench & brass planter
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.72, 0.44, 3.60 }, .bevel = 0.03 } }, .pos = .{ -4.75, 0.22, -5.20 }, .material = .dark_metal },
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.68, 0.12, 3.52 }, .bevel = 0.03 } }, .pos = .{ -4.72, 0.50, -5.20 }, .material = .upholstery },
+            .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 0.52, 3.52 }, .bevel = 0.03 } }, .pos = .{ -5.08, 0.78, -5.20 }, .material = .upholstery },
+            .{ .pos = .{ -5.30, 2.20, -5.20 }, .rot = .{ 0.0, 90.0, 0.0 }, .screen = .{ .size = .{ 2.20, 0.92 }, .theme = .amber, .mode = .telemetry, .title = "PAYROLL // DIRECT DEPOSIT", .lines = .{ "CREDITS POST ON COMPLETION", "VIEW RECEIPTS IN TABLET BANK", "GIGS REPOST EVERY 2 MIN" } } },
+
+            // East wall city map telemetry & stanchions
+            .{ .pos = .{ 5.30, 2.20, -5.20 }, .rot = .{ 0.0, -90.0, 0.0 }, .screen = .{ .size = .{ 2.20, 0.92 }, .theme = .cyan, .mode = .radar, .title = "QTP SECTOR DISPATCH", .lines = .{ "DOWNTOWN • BAZAAR • REFINERY", "GUILDS • SW CIVIC • NE GRID" } } },
+            .{ .shape = .{ .cylinder = .{ .r = 0.36, .h = 0.62, .sides = 12 } }, .pos = .{ 4.55, 0.31, -2.10 }, .material = .accent_brass },
+            .{ .shape = .{ .sphere = .{ .radii = .{ 0.46, 0.52, 0.46 }, .rings = 7, .sectors = 10 } }, .pos = .{ 4.55, 0.92, -2.10 }, .material = .foliage_mat },
+            .{ .shape = .{ .cylinder = .{ .r = 0.36, .h = 0.62, .sides = 12 } }, .pos = .{ -4.55, 0.31, -2.10 }, .material = .accent_brass },
+            .{ .shape = .{ .sphere = .{ .radii = .{ 0.46, 0.52, 0.46 }, .rings = 7, .sectors = 10 } }, .pos = .{ -4.55, 0.92, -2.10 }, .material = .foliage_mat },
+
+            // Brass queue stanchions flanking entry approach
+            .{ .shape = .{ .cylinder = .{ .r = 0.16, .h = 0.04, .sides = 10 } }, .pos = .{ -2.10, 0.02, -2.10 }, .material = .accent_brass },
+            .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.92, .sides = 8 } }, .pos = .{ -2.10, 0.48, -2.10 }, .material = .accent_brass },
+            .{ .shape = .{ .cylinder = .{ .r = 0.16, .h = 0.04, .sides = 10 } }, .pos = .{ 2.10, 0.02, -2.10 }, .material = .accent_brass },
+            .{ .shape = .{ .cylinder = .{ .r = 0.03, .h = 0.92, .sides = 8 } }, .pos = .{ 2.10, 0.48, -2.10 }, .material = .accent_brass },
+        }},
+    },
+}

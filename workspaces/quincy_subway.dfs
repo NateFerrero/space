@@ -1,0 +1,829 @@
+// =====================================================================================================
+// QTP UNDERGROUND MAGLEV SUBWAY NETWORK (`quincy_subway.dfs`)
+//
+// Auto-stitched beneath Quincy's Trading Post (`city_subway` mount at origin (0, 0, 0)).
+// Grade-separated two-level subterranean maglev transit network:
+//   - Line A (East-West Express) at y = -8.0m: West Guilds (-168) <-> Central Apron (+16)
+//       <-> East Refinery (+168) <-> Spaceport Terminal (+320).
+//   - Line B (North-South Loop) at y = -14.0m: North Citadel (-168) <-> Central Apron (-22)
+//       <-> South Grand Souk (+168), passing cleanly underneath Line A with a signed transfer stair
+//       at Central Apron.
+// Both running tunnels are fully enclosed, lit, and walkable from terminus buffer to terminus buffer.
+// =====================================================================================================
+.{
+    .space = 1,
+    .name = "Quincy // Underground Maglev Subway",
+    .description = "Grade-separated subterranean maglev transit network (Line A at -8m, Line B at -14m) with walkable tunnels linking Founder's Apron to the 16-Dreadnaught Spaceport.",
+    .time = .{ .duration = 32.0, .loop = true },
+
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 16.0, -6.42, -20.5 },
+        .target = .{ 16.0, -6.5, -25.2 },
+        .yaw = 0.0,
+        .pitch = -3.0,
+        .fov = 62.0,
+        .far = 1200.0,
+        .walk_speed = 3.6,
+        .bounds = .{ -17.0, 25.0, -23.4, -17.4 },
+    },
+
+    .walkable = .{
+        // --- Line A (East-West Express, y = -8.0m) ---
+        // Full walkable EW running tunnel trackbed (West terminus buffer -> East terminus buffer)
+        .{ -182.8, 336.8, -27.15, -23.15, -8.0 },
+        // Central Apron Line A platform & street headhouse ramp
+        .{ -17.0, 25.0, -23.4, -17.4, -8.0 },
+        .{ 18.3, 22.3, -17.6, -5.4, -8.0, 0.0, 2 },
+        .{ 18.2, 22.4, -5.5, -2.5, 0.0 },
+        // West Guilds platform & street headhouse ramp
+        .{ -176.5, -159.5, -23.4, -17.4, -8.0 },
+        .{ -175.6, -171.6, -17.6, -5.4, -8.0, 0.0, 2 },
+        // East Refinery platform & street headhouse ramp
+        .{ 159.5, 176.5, -23.4, -17.4, -8.0 },
+        .{ 171.6, 175.6, -17.6, -5.4, -8.0, 0.0, 2 },
+        // Spaceport Terminal platform (split cleanly around the L1 escalator ramp)
+        .{ 308.0, 318.0, -23.4, 12.0, -8.0 },
+        .{ 318.0, 334.0, -23.4, -8.5, -8.0 },
+        .{ 318.0, 334.0, 8.5, 12.0, -8.0 },
+        .{ 318.0, 346.0, -8.5, 8.5, -8.0, 2.0, 1 },
+
+        // --- Line A (-8.0m) <-> Line B (-14.0m) Central Apron Transfer Stair ---
+        .{ -13.6, -10.4, -17.5, -5.4, -8.0, -14.0, 2 },
+
+        // --- Line B (North-South Loop, y = -14.0m) ---
+        // Full walkable NS running tunnel trackbed (North terminus buffer -> South terminus buffer)
+        .{ -20.75, -16.75, -184.0, 184.0, -14.0 },
+        // Central Apron Line B platform (cleanly split around the transfer stair footprint)
+        .{ -17.0, -13.6, -34.0, -1.5, -14.0 },
+        .{ -13.6, -10.4, -34.0, -17.4, -14.0 },
+        .{ -13.6, -10.4, -5.4, -1.5, -14.0 },
+        // North Citadel Line B platform & two-flight street stairwell (via quincy-0--2 cutout)
+        .{ -17.0, -11.2, -181.5, -149.5, -14.0 },
+        .{ -11.2, -7.4, -153.5, -149.5, -14.0 },
+        .{ -11.2, -7.4, -163.0, -153.5, -8.0, -14.0, 2 },
+        .{ -15.1, -7.4, -167.0, -163.0, -8.0 },
+        .{ -15.1, -11.3, -179.2, -167.0, 0.0, -8.0, 2 },
+        .{ -15.2, -11.2, -181.5, -179.0, 0.0 },
+        // South Grand Souk Line B platform & two-flight street stairwell (via quincy-0-2 cutout)
+        .{ -17.0, -11.2, 149.5, 181.5, -14.0 },
+        .{ -11.2, -7.4, 149.5, 153.5, -14.0 },
+        .{ -11.2, -7.4, 153.5, 163.0, -14.0, -8.0, 2 },
+        .{ -15.1, -7.4, 163.0, 167.0, -8.0 },
+        .{ -15.1, -11.3, 167.0, 179.2, -8.0, 0.0, 2 },
+        .{ -15.2, -11.2, 179.0, 181.5, 0.0 },
+    },
+
+    .computers = .{
+        .metro_line_map = .{
+            .title = "QTP METRO // CITYWIDE SUBWAY",
+            .subtitle = "EXPRESS EAST-WEST (-8m) & NORTH-SOUTH (-14m) MAGLEV",
+            .theme = .cyan,
+            .usage_guide = "Select Spaceport Express on Line A (-8m) or take the signed transfer stairs at Central Apron down to Line B (-14m). Stay clear of active tracks when trains approach.",
+            .lines = .{
+                "LINE A (-8m E-W)  : GUILDS <-> APRON <-> REFINERY <-> SPACEPORT",
+                "LINE B (-14m N-S) : CITADEL <-> APRON <-> GRAND SOUK",
+                "LIVE A/B TRAIN POSITIONS + IN-GAME ETAS : NAV MAP",
+                "NEXT PUBLIC CALL : TNS IRONCLAD • LOWER L1 • BERTH 06",
+                "> EXPRESS -> EAST TERMINUS -> LOWER RAMP -> L1 / BERTH 06",
+            },
+            .actions = .{
+                .{ .label = "Express -> Dreadnaught Spaceport (+320m)", .desc = "East Terminus beneath the 16-Dreadnaught Warehouse.", .set_var = .sub_go_spaceport, .toast = "Express Maglev routed to Dreadnaught Spaceport", .close_on_exec = true },
+                .{ .label = "Central Founder's Apron (0m)", .desc = "Main transfer hub beside your landed Skiff.", .set_var = .sub_go_apron, .toast = "Maglev routed to Central Apron", .close_on_exec = true },
+                .{ .label = "East Deuterium Refinery (+168m)", .desc = "Cryo-D2 works & industrial district.", .set_var = .sub_go_refinery, .toast = "Express Maglev routed to East Refinery", .close_on_exec = true },
+                .{ .label = "West Guild Spires (-168m)", .desc = "Freehold commerce towers & skybridges.", .set_var = .sub_go_guilds, .toast = "Express Maglev routed to West Guilds", .close_on_exec = true },
+                .{ .label = "North Astro-Citadel (-168m N)", .desc = "North Loop Line terminus (Line B, -14m).", .set_var = .sub_go_citadel, .toast = "Loop Maglev routed to North Citadel", .close_on_exec = true },
+                .{ .label = "South Grand Souk (+168m S)", .desc = "South Loop Line spice market terminus (Line B, -14m).", .set_var = .sub_go_souk, .toast = "Loop Maglev routed to South Grand Souk", .close_on_exec = true },
+            },
+        },
+    },
+
+    .controls = .{
+        .{
+            .name = "sub_platform_btn_guilds",
+            .label = "QTP Metro // West Guilds",
+            .set_var = .sub_go_spaceport,
+            .runtime = true,
+            .prompt = "Call / Express -> Spaceport",
+            .hint = "Maglev Express Line",
+            .instructions = "Summons or dispatches the East-West Express Maglev Train along the y = -8m subterranean tube.",
+            .pos = .{ -164.80, -6.68, -18.20 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_board_console_guilds",
+            .computer = .metro_line_map,
+            .label = "Subway Line Selector",
+            .prompt = "Select Metro Stop",
+            .instructions = "Choose any station across Quincy's citywide underground subway network.",
+            .pos = .{ -171.20, -6.68, -18.20 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_platform_btn_apron",
+            .label = "QTP Metro // Central Apron",
+            .set_var = .sub_go_spaceport,
+            .runtime = true,
+            .prompt = "Express -> Spaceport Warehouse",
+            .hint = "Maglev Express Line",
+            .instructions = "Summons or dispatches the East-West Express Maglev Train along the y = -8m subterranean tube.",
+            .pos = .{ 19.20, -6.68, -18.20 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_board_console_apron",
+            .computer = .metro_line_map,
+            .label = "Subway Line Selector",
+            .prompt = "Select Metro Stop",
+            .instructions = "Choose any station across Quincy's citywide underground subway network.",
+            .pos = .{ 12.80, -6.68, -18.20 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_platform_btn_refinery",
+            .label = "QTP Metro // East Refinery",
+            .set_var = .sub_go_spaceport,
+            .runtime = true,
+            .prompt = "Express -> Spaceport Warehouse",
+            .hint = "Maglev Express Line",
+            .instructions = "Summons or dispatches the East-West Express Maglev Train along the y = -8m subterranean tube.",
+            .pos = .{ 171.20, -6.68, -18.20 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_board_console_refinery",
+            .computer = .metro_line_map,
+            .label = "Subway Line Selector",
+            .prompt = "Select Metro Stop",
+            .instructions = "Choose any station across Quincy's citywide underground subway network.",
+            .pos = .{ 164.80, -6.68, -18.20 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_platform_btn_spaceport",
+            .label = "QTP Metro // Spaceport Terminal",
+            .set_var = .sub_go_apron,
+            .runtime = true,
+            .prompt = "Return -> Central Apron",
+            .hint = "Maglev Express Line",
+            .instructions = "Summons or dispatches the East-West Express Maglev Train along the y = -8m subterranean tube.",
+            .pos = .{ 323.20, -6.68, -18.20 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_board_console_spaceport",
+            .computer = .metro_line_map,
+            .label = "Subway Line Selector",
+            .prompt = "Select Metro Stop",
+            .instructions = "Choose any station across Quincy's citywide underground subway network.",
+            .pos = .{ 316.80, -6.68, -18.20 },
+            .normal = .{ 0.0, 0.0, -1.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_ns_console_apron",
+            .computer = .metro_line_map,
+            .label = "QTP Metro // Central Apron (Line B)",
+            .prompt = "Select Metro Stop",
+            .instructions = "Dispatch the North-South Loop Maglev on the lower -14m level.",
+            .pos = .{ -10.90, -12.68, -22.0 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_ns_console_citadel",
+            .computer = .metro_line_map,
+            .label = "QTP Metro // North Citadel",
+            .prompt = "Select Metro Stop",
+            .instructions = "Choose North Citadel, Central Apron Transfer, South Souk, or East Spaceport Express.",
+            .pos = .{ -11.80, -12.68, -168.0 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 7.5,
+        },
+        .{
+            .name = "sub_ns_console_souk",
+            .computer = .metro_line_map,
+            .label = "QTP Metro // South Grand Souk",
+            .prompt = "Select Metro Stop",
+            .instructions = "Choose North Citadel, Central Apron Transfer, South Souk, or East Spaceport Express.",
+            .pos = .{ -11.80, -12.68, 168.0 },
+            .normal = .{ -1.0, 0.0, 0.0 },
+            .max_distance = 7.5,
+        },
+    },
+
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .sub_ew_x = 16.0,
+        .sub_ew_door_yaw = 0.0,
+        .sub_ew_doors = 1.0,
+        .sub_ew_moving = 0.0,
+        .sub_ew_stop = 1.0,
+        .sub_ns_z = -22.0,
+        .sub_ns_door_yaw = 90.0,
+        .sub_ns_doors = 1.0,
+        .sub_ns_moving = 0.0,
+        .sub_ns_stop = 1.0,
+        .sub_go_guilds = 0.0,
+        .sub_go_apron = 0.0,
+        .sub_go_refinery = 0.0,
+        .sub_go_spaceport = 0.0,
+        .sub_go_citadel = 0.0,
+        .sub_go_souk = 0.0,
+        .sp_next_ship_slot = 6.0,
+        .sp_next_departure_sec = 150.0,
+        .sp_dispatch_rolling = 0.0,
+    },
+
+    .lights = .{
+        .{ .name = "apron_sub_glow", .pos = .{ 16.0, -4.4, -20.5 }, .color = .{ 1.0, 0.86, 0.64 }, .intensity = 2.6, .radius = 36.0 },
+        .{ .name = "guilds_sub_glow", .pos = .{ -168.0, -4.4, -20.5 }, .color = .{ 0.80, 0.92, 1.0 }, .intensity = 2.4, .radius = 34.0 },
+        .{ .name = "refinery_sub_glow", .pos = .{ 168.0, -4.4, -20.5 }, .color = .{ 1.0, 0.78, 0.52 }, .intensity = 2.4, .radius = 34.0 },
+        .{ .name = "spaceport_sub_glow", .pos = .{ 322.0, -4.2, -6.0 }, .color = .{ 0.45, 0.92, 1.0 }, .intensity = 2.8, .radius = 40.0 },
+        .{ .name = "apron_ns_glow", .pos = .{ -14.5, -10.5, -22.0 }, .color = .{ 1.0, 0.78, 0.46 }, .intensity = 2.6, .radius = 34.0 },
+        .{ .name = "citadel_ns_glow", .pos = .{ -14.5, -10.5, -168.0 }, .color = .{ 0.72, 0.90, 1.0 }, .intensity = 2.4, .radius = 34.0 },
+        .{ .name = "souk_ns_glow", .pos = .{ -14.5, -10.5, 168.0 }, .color = .{ 1.0, 0.80, 0.48 }, .intensity = 2.4, .radius = 34.0 },
+    },
+
+    .materials = .{
+        .tunnel_concrete = .{ .albedo = .{ 0.22, 0.24, 0.27 }, .roughness = 0.68, .metallic = 0.15, .pattern = .hull_panel, .pattern_scale = 0.35, .pattern_strength = 0.32 },
+        .tunnel_wall = .{ .albedo = .{ 0.18, 0.20, 0.24 }, .roughness = 0.56, .metallic = 0.32, .pattern = .hull_panel, .pattern_scale = 0.45, .pattern_strength = 0.35 },
+        .tunnel_dark = .{ .albedo = .{ 0.11, 0.13, 0.16 }, .roughness = 0.48, .metallic = 0.55 },
+        .platform_tile = .{ .albedo = .{ 0.36, 0.38, 0.42 }, .roughness = 0.42, .metallic = 0.20, .pattern = .city_plaza, .pattern_scale = 0.55, .pattern_strength = 0.85 },
+        .station_tile = .{ .albedo = .{ 0.54, 0.52, 0.46 }, .roughness = 0.36, .metallic = 0.18, .pattern = .grid, .pattern_scale = 1.6, .pattern_strength = 0.28 },
+        .maglev_rail = .{ .albedo = .{ 0.52, 0.58, 0.66 }, .roughness = 0.22, .metallic = 0.88 },
+        .brass = .{ .albedo = .{ 0.84, 0.64, 0.30 }, .roughness = 0.24, .metallic = 0.86 },
+        .dark_metal = .{ .albedo = .{ 0.12, 0.14, 0.18 }, .roughness = 0.36, .metallic = 0.68 },
+        .car_body = .{ .albedo = .{ 0.58, 0.62, 0.68 }, .roughness = 0.26, .metallic = 0.82, .pattern = .brushed_metal, .pattern_scale = 1.2, .pattern_strength = 0.20 },
+        .car_glass = .{ .albedo = .{ 0.72, 0.84, 0.90 }, .roughness = 0.05, .transmission = 0.72, .ior = 1.52, .clearcoat = 0.72, .clearcoat_roughness = 0.04 },
+        .car_glass_scuff = .{ .albedo = .{ 0.82, 0.86, 0.88 }, .roughness = 0.38, .transmission = 0.18, .ior = 1.45, .pattern = .brushed_metal, .pattern_scale = 3.5, .pattern_strength = 0.55, .clearcoat = 0.10, .clearcoat_roughness = 0.22 },
+        .seat_ochre = .{ .albedo = .{ 0.72, 0.44, 0.18 }, .roughness = 0.68, .sheen = 0.30, .pattern = .fabric, .pattern_scale = 3.0, .pattern_strength = 0.22 },
+        .hazard = .{ .albedo = .{ 0.90, 0.66, 0.14 }, .roughness = 0.44, .pattern = .hazard, .pattern_scale = 2.0, .pattern_strength = 0.50 },
+        .strip_warm = .{ .albedo = .{ 1.0, 0.88, 0.68 }, .roughness = 0.20, .emission = .{ 2.3, 1.75, 1.0 } },
+        .strip_cyan = .{ .albedo = .{ 0.35, 0.92, 1.0 }, .roughness = 0.18, .emission = .{ 0.5, 2.0, 2.6 } },
+        .strip_amber = .{ .albedo = .{ 1.0, 0.68, 0.22 }, .roughness = 0.20, .emission = .{ 2.2, 1.25, 0.30 } },
+        .headlight = .{ .albedo = .{ 1.0, 0.96, 0.88 }, .roughness = 0.12, .emission = .{ 3.6, 3.3, 2.7 } },
+        .signal_red = .{ .albedo = .{ 0.95, 0.18, 0.14 }, .roughness = 0.20, .emission = .{ 2.6, 0.28, 0.18 } },
+    },
+
+    .prefabs = .{
+        // EW running tunnel arch rib & overhead sconce light (never enters station boarding area)
+        .ew_tunnel_rib = .{
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 0.42, 4.30, 0.36 } } }, .pos = .{ 0.0, -5.95, -27.25 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.42, 0.34, 4.90 } } }, .pos = .{ 0.0, -3.95, -25.10 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.20, 0.10, 0.08 } } }, .pos = .{ 0.0, -4.35, -27.33 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.60, 0.08, 0.24 } } }, .pos = .{ 0.0, -4.16, -25.20 }, .material = .strip_warm },
+            },
+        },
+        // NS running tunnel arch rib & overhead sconce light at y = -14.0m
+        .ns_tunnel_rib = .{
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 4.30, 0.42 } } }, .pos = .{ -20.85, -11.95, 0.0 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.90, 0.34, 0.42 } } }, .pos = .{ -18.70, -9.95, 0.0 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.08, 0.10, 2.20 } } }, .pos = .{ -20.93, -10.35, 0.0 }, .material = .strip_amber },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 0.08, 1.60 } } }, .pos = .{ -18.80, -10.16, 0.0 }, .material = .strip_warm },
+            },
+        },
+        // Hydraulic rail terminus buffer stop (local +X faces into the track)
+        .rail_buffer_stop = .{
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.60, 1.15, 2.80 }, .bevel = 0.04 } }, .pos = .{ 0.0, 0.62, 0.0 }, .material = .hazard },
+                .{ .shape = .{ .cylinder = .{ .r = 0.14, .h = 1.25, .sides = 10 } }, .pos = .{ 0.55, 0.72, -0.78 }, .rot = .{ 0, 0, 90 }, .material = .dark_metal },
+                .{ .shape = .{ .cylinder = .{ .r = 0.14, .h = 1.25, .sides = 10 } }, .pos = .{ 0.55, 0.72, 0.78 }, .rot = .{ 0, 0, 90 }, .material = .dark_metal },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.22, 0.56, 2.40 }, .bevel = 0.03 } }, .pos = .{ 1.15, 0.72, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.24, 0.65 } } }, .pos = .{ 1.22, 1.42, 0.0 }, .material = .signal_red },
+            },
+        },
+    },
+
+    .nodes = .{
+        // =================================================================================
+        // 1. LINE A — EAST-WEST EXPRESS TUNNEL (`y = -8.0m`, `z = -25.2`, `x = -186..+340`)
+        // Continuous enclosed walkable tunnel with solid North/South walls outside stations,
+        // hydraulic buffer stops and end bulkheads at both termini. Zero blocking walls!
+        // =================================================================================
+        .{
+            .name = "ew_express_tunnel",
+            .children = .{
+                // Continuous trackway roadbed & ceiling vault (-186m .. +340m = 526m)
+                .{ .shape = .{ .box = .{ .dim = .{ 526.0, 0.35, 5.8 } } }, .pos = .{ 77.0, -8.175, -25.2 }, .material = .tunnel_concrete },
+                .{ .shape = .{ .box = .{ .dim = .{ 526.0, 0.40, 5.8 } } }, .pos = .{ 77.0, -3.65, -25.2 }, .material = .tunnel_dark },
+                // Continuous North outer tunnel wall (z = -27.6)
+                .{ .shape = .{ .box = .{ .dim = .{ 526.0, 4.50, 0.45 } } }, .pos = .{ 77.0, -5.90, -27.6 }, .material = .tunnel_wall },
+                // South running-tunnel walls between stations (z = -22.85, completely enclosing every tube section!)
+                .{ .shape = .{ .box = .{ .dim = .{ 8.5, 4.50, 0.45 } } }, .pos = .{ -181.75, -5.90, -22.85 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 141.5, 4.50, 0.45 } } }, .pos = .{ -87.75, -5.90, -22.85 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 133.5, 4.50, 0.45 } } }, .pos = .{ 91.75, -5.90, -22.85 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 129.5, 4.50, 0.45 } } }, .pos = .{ 242.25, -5.90, -22.85 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.0, 4.50, 0.45 } } }, .pos = .{ 337.0, -5.90, -22.85 }, .material = .tunnel_wall },
+                // Terminus concrete end bulkheads + hydraulic buffer stops (trains stop ~8m short of bumpers)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.50, 4.50, 5.8 } } }, .pos = .{ -185.75, -5.90, -25.2 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.50, 4.50, 5.8 } } }, .pos = .{ 339.75, -5.90, -25.2 }, .material = .tunnel_wall },
+                .{ .prefab = .rail_buffer_stop, .pos = .{ -184.6, -8.0, -25.2 }, .rot = .{ 0, 0, 0 } },
+                .{ .prefab = .rail_buffer_stop, .pos = .{ 338.6, -8.0, -25.2 }, .rot = .{ 0, 180, 0 } },
+                // Superconducting cyan maglev guideway rails along z = -25.2
+                .{ .shape = .{ .box = .{ .dim = .{ 522.0, 0.16, 0.28 } } }, .pos = .{ 77.0, -7.94, -25.85 }, .material = .maglev_rail },
+                .{ .shape = .{ .box = .{ .dim = .{ 522.0, 0.16, 0.28 } } }, .pos = .{ 77.0, -7.94, -24.55 }, .material = .maglev_rail },
+                .{ .shape = .{ .box = .{ .dim = .{ 522.0, 0.06, 0.16 } } }, .pos = .{ 77.0, -7.86, -25.20 }, .material = .strip_cyan },
+                // Repeating structural tunnel ribs & sconce lighting every 20m across the entire 520m tube
+                .{
+                    .prefab = .ew_tunnel_rib,
+                    .pos = .{ -170.0, 0.0, 0.0 },
+                    .repeat = .{ .count = 26, .step = .{ 20.0, 0.0, 0.0 } },
+                },
+            },
+        },
+
+        // =================================================================================
+        // 2. LINE B — NORTH-SOUTH LOOP TUNNEL (`y = -14.0m`, `x = -18.8`, `z = -187..+187`)
+        // Passes cleanly 6.0m underneath Line A! Fully enclosed, lit, walkable end-to-end.
+        // =================================================================================
+        .{
+            .name = "ns_loop_tunnel",
+            .children = .{
+                // Continuous trackway roadbed & ceiling vault (-187m .. +187m = 374m)
+                .{ .shape = .{ .box = .{ .dim = .{ 5.8, 0.35, 374.0 } } }, .pos = .{ -18.8, -14.175, 0.0 }, .material = .tunnel_concrete },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.8, 0.40, 374.0 } } }, .pos = .{ -18.8, -9.65, 0.0 }, .material = .tunnel_dark },
+                // Continuous West outer tunnel wall (x = -21.2)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.45, 4.50, 374.0 } } }, .pos = .{ -21.2, -11.90, 0.0 }, .material = .tunnel_wall },
+                // East running-tunnel walls between stations (x = -16.45)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.45, 4.50, 5.5 } } }, .pos = .{ -16.45, -11.90, -184.25 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.45, 4.50, 115.5 } } }, .pos = .{ -16.45, -11.90, -91.75 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.45, 4.50, 151.0 } } }, .pos = .{ -16.45, -11.90, 74.0 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.45, 4.50, 5.5 } } }, .pos = .{ -16.45, -11.90, 184.25 }, .material = .tunnel_wall },
+                // Terminus concrete end bulkheads + hydraulic buffer stops
+                .{ .shape = .{ .box = .{ .dim = .{ 5.8, 4.50, 0.50 } } }, .pos = .{ -18.8, -11.90, -186.75 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.8, 4.50, 0.50 } } }, .pos = .{ -18.8, -11.90, 186.75 }, .material = .tunnel_wall },
+                .{ .prefab = .rail_buffer_stop, .pos = .{ -18.8, -14.0, -185.6 }, .rot = .{ 0, -90, 0 } },
+                .{ .prefab = .rail_buffer_stop, .pos = .{ -18.8, -14.0, 185.6 }, .rot = .{ 0, 90, 0 } },
+                // Superconducting amber maglev guideway rails along x = -18.8
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 0.16, 370.0 } } }, .pos = .{ -19.45, -13.94, 0.0 }, .material = .maglev_rail },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 0.16, 370.0 } } }, .pos = .{ -18.15, -13.94, 0.0 }, .material = .maglev_rail },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.06, 370.0 } } }, .pos = .{ -18.80, -13.86, 0.0 }, .material = .strip_amber },
+                // Repeating structural tunnel ribs & sconce lighting every 20m
+                .{
+                    .prefab = .ns_tunnel_rib,
+                    .pos = .{ 0.0, 0.0, -170.0 },
+                    .repeat = .{ .count = 18, .step = .{ 0.0, 0.0, 20.0 } },
+                },
+            },
+        },
+
+        // =================================================================================
+        // 3. LINE A STATIONS (`y = -8.0m`)
+        // =================================================================================
+        .{
+            .name = "station_ew_guilds",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 19.0, 0.24, 6.4 } } }, .pos = .{ -168.0, -8.12, -20.40 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 19.0, 0.40, 6.4 } } }, .pos = .{ -168.0, -3.65, -20.20 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 19.0, 0.05, 0.36 } } }, .pos = .{ -168.0, -7.98, -23.35 }, .material = .hazard },
+                // Platform end walls (z = -22.9 .. -17.2) sealing platform ends while leaving track tunnel 100% open
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 5.8 } } }, .pos = .{ -177.5, -5.90, -20.05 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 5.8 } } }, .pos = .{ -158.5, -5.90, -20.05 }, .material = .station_tile },
+                // Backwall split around the ramp opening (x = -175.8..-171.4).
+                .{ .shape = .{ .box = .{ .dim = .{ 1.7, 4.3, 0.35 } } }, .pos = .{ -176.65, -5.85, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 12.9, 4.3, 0.35 } } }, .pos = .{ -164.95, -5.85, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.4, 2.1, 0.35 } } }, .pos = .{ -173.6, -4.75, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 6.8, 0.78, 0.24 }, .bevel = 0.03 } }, .pos = .{ -168.0, -4.65, -21.20 }, .material = .brass },
+                .{ .pos = .{ -168.0, -4.65, -21.05 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 6.4, 0.58 }, .theme = .cyan, .mode = .label, .title = "WEST GUILDS STATION", .lines = .{ }, .font_scale = 1.25 } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.6, 0.10, 0.32 }, .bevel = 0.02 } }, .pos = .{ -168.0, -3.92, -20.40 }, .material = .strip_warm },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.2, 1.45, 0.28 }, .bevel = 0.03 } }, .pos = .{ -171.20, -7.25, -17.85 }, .material = .dark_metal },
+                .{ .pos = .{ -171.20, -7.05, -17.68 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.98, 0.62 }, .theme = .cyan, .mode = .terminal, .title = "QTP METRO // EXPRESS", .lines = .{ "GUILD SPIRES • LINE A WEST", "STOP 1: WEST GUILDS", "STOP 2: CENTRAL APRON", "STOP 3: EAST REFINERY", "STOP 4: SPACEPORT 16x" } } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.85, 1.35, 0.26 }, .bevel = 0.03 } }, .pos = .{ -164.80, -7.30, -17.85 }, .material = .brass },
+                .{ .pos = .{ -164.80, -7.12, -17.69 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.68, 0.48 }, .theme = .amber, .mode = .terminal, .title = "EXPRESS CALL", .lines = .{ "TO: SPACEPORT", "SPEED: 52 M/S", "CLICK TO RIDE" } } },
+            },
+        },
+        .{
+            .name = "metro_headhouse_guilds",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 0.32, 14.6 } } }, .pos = .{ -173.60, -4.12, -11.50 }, .rot = .{ -33.7, 0.0, 0.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.6 } } }, .pos = .{ -175.60, -3.45, -11.50 }, .rot = .{ -33.7, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.6 } } }, .pos = .{ -171.60, -3.45, -11.50 }, .rot = .{ -33.7, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.5 } } }, .pos = .{ -175.82, -4.10, -12.0 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.5 } } }, .pos = .{ -171.38, -4.10, -12.0 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 13.2 } } }, .pos = .{ -175.82, 1.65, -12.10 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 13.2 } } }, .pos = .{ -171.38, 1.65, -12.10 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.72, 3.3, 0.28 } } }, .pos = .{ -173.60, 1.65, -18.60 }, .material = .car_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.2, 0.36, 13.8 }, .bevel = 0.04 } }, .pos = .{ -173.60, 3.42, -12.0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.8, 0.82, 0.22 }, .bevel = 0.03 } }, .pos = .{ -173.60, 3.98, -5.25 }, .material = .dark_metal },
+                .{ .pos = .{ -173.60, 3.98, -5.11 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 4.5, 0.64 }, .theme = .cyan, .mode = .terminal, .title = "QTP METRO // SUBWAY", .lines = .{ "WEST GUILDS STATION  •  WALK DOWN TO TRAINS -> SPACEPORT" } } },
+                .{ .shape = .{ .sphere = .{ .r = 0.28, .rings = 6, .sectors = 8 } }, .pos = .{ -175.90, 3.95, -5.25 }, .material = .strip_cyan },
+                .{ .shape = .{ .sphere = .{ .r = 0.28, .rings = 6, .sectors = 8 } }, .pos = .{ -171.30, 3.95, -5.25 }, .material = .strip_cyan },
+            },
+        },
+        .{
+            .name = "station_ew_apron",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 42.0, 0.24, 6.4 } } }, .pos = .{ 4.0, -8.12, -20.40 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 42.0, 0.40, 6.4 } } }, .pos = .{ 4.0, -3.65, -20.20 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 42.0, 0.05, 0.36 } } }, .pos = .{ 4.0, -7.98, -23.35 }, .material = .hazard },
+                // Platform end walls sealing platform ends (z = -22.9 .. -17.2) while track tunnel remains wide open
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 5.8 } } }, .pos = .{ -17.0, -5.90, -20.05 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 5.8 } } }, .pos = .{ 25.0, -5.90, -20.05 }, .material = .station_tile },
+                // Backwall split around TWO clean portals:
+                //   1) Line B Transfer Stair Portal (x = -13.8 .. -10.2)
+                //   2) Street Headhouse Ramp Portal (x = +18.1 .. +22.5)
+                .{ .shape = .{ .box = .{ .dim = .{ 3.2, 4.3, 0.35 } } }, .pos = .{ -15.40, -5.85, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 28.3, 4.3, 0.35 } } }, .pos = .{ 3.95, -5.85, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.5, 4.3, 0.35 } } }, .pos = .{ 23.75, -5.85, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.6, 2.1, 0.35 } } }, .pos = .{ -12.0, -4.75, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.4, 2.1, 0.35 } } }, .pos = .{ 20.3, -4.75, -17.25 }, .material = .station_tile },
+                // Illuminated Line B Transfer Portal Arch Sign
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.2, 0.62, 0.22 }, .bevel = 0.03 } }, .pos = .{ -12.0, -5.15, -17.46 }, .material = .brass },
+                .{ .pos = .{ -12.0, -5.15, -17.60 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 3.9, 0.44 }, .theme = .amber, .mode = .label, .title = "LINE B • N-S LOOP TRANSFER ↓ (-14m)", .lines = .{ }, .font_scale = 0.85 } },
+                // Overhead station signbeam + warm cove lights
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 6.8, 0.78, 0.24 }, .bevel = 0.03 } }, .pos = .{ 16.0, -4.65, -21.20 }, .material = .brass },
+                .{ .pos = .{ 16.0, -4.65, -21.05 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 6.4, 0.58 }, .theme = .cyan, .mode = .label, .title = "CENTRAL APRON STATION • LINE A", .lines = .{ }, .font_scale = 1.15 } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.6, 0.10, 0.32 }, .bevel = 0.02 } }, .pos = .{ 16.0, -3.92, -20.40 }, .material = .strip_warm },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.6, 0.10, 0.32 }, .bevel = 0.02 } }, .pos = .{ -4.0, -3.92, -20.40 }, .material = .strip_warm },
+                // Interactive platform consoles
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.2, 1.45, 0.28 }, .bevel = 0.03 } }, .pos = .{ 12.80, -7.25, -17.85 }, .material = .dark_metal },
+                .{ .pos = .{ 12.80, -7.05, -17.68 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.98, 0.62 }, .theme = .cyan, .mode = .terminal, .title = "QTP METRO // EXPRESS", .lines = .{ "FOUNDER'S PLAZA • TRANSFER HUB", "STOP 1: WEST GUILDS", "STOP 2: CENTRAL APRON", "STOP 3: EAST REFINERY", "STOP 4: SPACEPORT 16x" } } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.85, 1.35, 0.26 }, .bevel = 0.03 } }, .pos = .{ 19.20, -7.30, -17.85 }, .material = .brass },
+                .{ .pos = .{ 19.20, -7.12, -17.69 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.68, 0.48 }, .theme = .amber, .mode = .terminal, .title = "EXPRESS CALL", .lines = .{ "TO: SPACEPORT", "SPEED: 52 M/S", "CLICK TO RIDE" } } },
+                // Track danger warning plaque near tunnel portal
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 2.2, 0.48, 0.14 }, .bevel = 0.02 } }, .pos = .{ -15.4, -5.60, -22.90 }, .material = .dark_metal },
+                .{ .pos = .{ -15.4, -5.60, -22.80 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 2.0, 0.36 }, .theme = .amber, .mode = .label, .title = "DANGER • ACTIVE MAGLEV TRACK", .lines = .{ }, .font_scale = 0.68 } },
+            },
+        },
+        .{
+            .name = "metro_headhouse_apron",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 0.32, 14.6 } } }, .pos = .{ 20.30, -4.12, -11.50 }, .rot = .{ -33.7, 0.0, 0.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.6 } } }, .pos = .{ 18.30, -3.45, -11.50 }, .rot = .{ -33.7, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.6 } } }, .pos = .{ 22.30, -3.45, -11.50 }, .rot = .{ -33.7, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.5 } } }, .pos = .{ 18.08, -4.10, -12.0 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.5 } } }, .pos = .{ 22.52, -4.10, -12.0 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 13.2 } } }, .pos = .{ 18.08, 1.65, -12.10 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 13.2 } } }, .pos = .{ 22.52, 1.65, -12.10 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.72, 3.3, 0.28 } } }, .pos = .{ 20.30, 1.65, -18.60 }, .material = .car_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.2, 0.36, 13.8 }, .bevel = 0.04 } }, .pos = .{ 20.30, 3.42, -12.0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.8, 0.82, 0.22 }, .bevel = 0.03 } }, .pos = .{ 20.30, 3.98, -5.25 }, .material = .dark_metal },
+                .{ .pos = .{ 20.30, 3.98, -5.11 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 4.5, 0.64 }, .theme = .cyan, .mode = .terminal, .title = "QTP METRO // SUBWAY", .lines = .{ "CENTRAL APRON • DOWN TO TRAINS", "EXPRESS: 4 STOPS → DREADNAUGHT HANGAR" } } },
+                .{ .shape = .{ .sphere = .{ .r = 0.28, .rings = 6, .sectors = 8 } }, .pos = .{ 18.0, 3.95, -5.25 }, .material = .strip_cyan },
+                .{ .shape = .{ .sphere = .{ .r = 0.28, .rings = 6, .sectors = 8 } }, .pos = .{ 22.60, 3.95, -5.25 }, .material = .strip_cyan },
+            },
+        },
+        .{
+            .name = "station_ew_refinery",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 19.0, 0.24, 6.4 } } }, .pos = .{ 168.0, -8.12, -20.40 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 19.0, 0.40, 6.4 } } }, .pos = .{ 168.0, -3.65, -20.20 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 19.0, 0.05, 0.36 } } }, .pos = .{ 168.0, -7.98, -23.35 }, .material = .hazard },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 5.8 } } }, .pos = .{ 158.5, -5.90, -20.05 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 5.8 } } }, .pos = .{ 177.5, -5.90, -20.05 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 12.9, 4.3, 0.35 } } }, .pos = .{ 164.95, -5.85, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.7, 4.3, 0.35 } } }, .pos = .{ 176.65, -5.85, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.4, 2.1, 0.35 } } }, .pos = .{ 173.6, -4.75, -17.25 }, .material = .station_tile },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 6.8, 0.78, 0.24 }, .bevel = 0.03 } }, .pos = .{ 168.0, -4.65, -21.20 }, .material = .brass },
+                .{ .pos = .{ 168.0, -4.65, -21.05 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 6.4, 0.58 }, .theme = .cyan, .mode = .label, .title = "EAST REFINERY STATION", .lines = .{ }, .font_scale = 1.25 } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.6, 0.10, 0.32 }, .bevel = 0.02 } }, .pos = .{ 168.0, -3.92, -20.40 }, .material = .strip_warm },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.2, 1.45, 0.28 }, .bevel = 0.03 } }, .pos = .{ 164.80, -7.25, -17.85 }, .material = .dark_metal },
+                .{ .pos = .{ 164.80, -7.05, -17.68 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.98, 0.62 }, .theme = .cyan, .mode = .terminal, .title = "QTP METRO // EXPRESS", .lines = .{ "CRYO-D2 WORKS • INDUSTRIAL", "STOP 1: WEST GUILDS", "STOP 2: CENTRAL APRON", "STOP 3: EAST REFINERY", "STOP 4: SPACEPORT 16x" } } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.85, 1.35, 0.26 }, .bevel = 0.03 } }, .pos = .{ 171.20, -7.30, -17.85 }, .material = .brass },
+                .{ .pos = .{ 171.20, -7.12, -17.69 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.68, 0.48 }, .theme = .amber, .mode = .terminal, .title = "EXPRESS CALL", .lines = .{ "TO: SPACEPORT", "SPEED: 52 M/S", "CLICK TO RIDE" } } },
+            },
+        },
+        .{
+            .name = "metro_headhouse_refinery",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 0.32, 14.6 } } }, .pos = .{ 173.60, -4.12, -11.50 }, .rot = .{ -33.7, 0.0, 0.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.6 } } }, .pos = .{ 171.60, -3.45, -11.50 }, .rot = .{ -33.7, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.6 } } }, .pos = .{ 175.60, -3.45, -11.50 }, .rot = .{ -33.7, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.5 } } }, .pos = .{ 171.38, -4.10, -12.0 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.5 } } }, .pos = .{ 175.82, -4.10, -12.0 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 13.2 } } }, .pos = .{ 171.38, 1.65, -12.10 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 13.2 } } }, .pos = .{ 175.82, 1.65, -12.10 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.72, 3.3, 0.28 } } }, .pos = .{ 173.60, 1.65, -18.60 }, .material = .car_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.2, 0.36, 13.8 }, .bevel = 0.04 } }, .pos = .{ 173.60, 3.42, -12.0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.8, 0.82, 0.22 }, .bevel = 0.03 } }, .pos = .{ 173.60, 3.98, -5.25 }, .material = .dark_metal },
+                .{ .pos = .{ 173.60, 3.98, -5.11 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 4.5, 0.64 }, .theme = .cyan, .mode = .terminal, .title = "QTP METRO // SUBWAY", .lines = .{ "EAST REFINERY STATION  •  WALK DOWN TO TRAINS -> SPACEPORT" } } },
+                .{ .shape = .{ .sphere = .{ .r = 0.28, .rings = 6, .sectors = 8 } }, .pos = .{ 171.30, 3.95, -5.25 }, .material = .strip_cyan },
+                .{ .shape = .{ .sphere = .{ .r = 0.28, .rings = 6, .sectors = 8 } }, .pos = .{ 175.90, 3.95, -5.25 }, .material = .strip_cyan },
+            },
+        },
+        .{
+            .name = "station_ew_spaceport",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 28.0, 0.24, 6.4 } } }, .pos = .{ 320.5, -8.12, -20.40 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 28.0, 0.40, 6.4 } } }, .pos = .{ 320.5, -3.65, -20.20 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 28.0, 0.05, 0.36 } } }, .pos = .{ 320.5, -7.98, -23.35 }, .material = .hazard },
+                // Platform end walls sealing west & east ends of platform (leaving track tunnel open)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 5.8 } } }, .pos = .{ 307.2, -5.90, -20.05 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 5.8 } } }, .pos = .{ 334.4, -5.90, -20.05 }, .material = .station_tile },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 6.8, 0.78, 0.24 }, .bevel = 0.03 } }, .pos = .{ 320.0, -4.65, -21.20 }, .material = .brass },
+                .{ .pos = .{ 320.0, -4.65, -21.05 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 6.4, 0.58 }, .theme = .cyan, .mode = .label, .title = "SPACEPORT TERMINAL • NEXT: TNS IRONCLAD / BERTH 06", .lines = .{ }, .font_scale = 1.0 } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 5.6, 0.10, 0.32 }, .bevel = 0.02 } }, .pos = .{ 320.0, -3.92, -20.40 }, .material = .strip_warm },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.2, 1.45, 0.28 }, .bevel = 0.03 } }, .pos = .{ 316.80, -7.25, -17.85 }, .material = .dark_metal },
+                .{ .pos = .{ 316.80, -7.05, -17.68 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.98, 0.62 }, .theme = .cyan, .mode = .terminal, .title = "QTP METRO // EXPRESS", .lines = .{ "16-DREADNAUGHT YARD • TERMINUS", "STOP 1: WEST GUILDS", "STOP 2: CENTRAL APRON", "STOP 3: EAST REFINERY", "STOP 4: SPACEPORT 16x" } } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.85, 1.35, 0.26 }, .bevel = 0.03 } }, .pos = .{ 323.20, -7.30, -17.85 }, .material = .brass },
+                .{ .pos = .{ 323.20, -7.12, -17.69 }, .rot = .{ 0, 180, 0 }, .screen = .{ .size = .{ 0.68, 0.48 }, .theme = .amber, .mode = .terminal, .title = "EXPRESS CALL", .lines = .{ "TO: APRON", "SPEED: 52 M/S", "CLICK TO RIDE" } } },
+            },
+        },
+        .{
+            .name = "spaceport_subway_concourse",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 28.0, 0.30, 30.0 } } }, .pos = .{ 321.0, -8.15, -2.5 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 11.0, 0.35, 30.0 } } }, .pos = .{ 312.5, -3.55, -2.5 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 17.0, 0.35, 8.0 } } }, .pos = .{ 326.5, -3.55, -13.5 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 17.0, 0.35, 3.0 } } }, .pos = .{ 326.5, -3.55, 11.0 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.40, 4.6, 30.0 } } }, .pos = .{ 307.2, -5.85, -2.5 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 28.0, 4.6, 0.40 } } }, .pos = .{ 321.0, -5.85, 12.6 }, .material = .station_tile },
+                // East concourse flank walls beside the escalator well
+                .{ .shape = .{ .box = .{ .dim = .{ 0.40, 4.6, 9.2 } } }, .pos = .{ 334.6, -5.85, -13.1 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.40, 4.6, 4.2 } } }, .pos = .{ 334.6, -5.85, 10.6 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.0, 0.12, 22.0 } } }, .pos = .{ 321.0, -3.76, -2.5 }, .material = .strip_warm },
+                .{ .shape = .{ .box = .{ .dim = .{ 29.8, 0.38, 16.8 } } }, .pos = .{ 332.0, -3.0, 0.0 }, .rot = .{ 0.0, 0.0, 19.65 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 29.8, 1.10, 0.26 } } }, .pos = .{ 332.0, -2.3, -8.2 }, .rot = .{ 0.0, 0.0, 19.65 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 29.8, 1.10, 0.26 } } }, .pos = .{ 332.0, -2.3, 8.2 }, .rot = .{ 0.0, 0.0, 19.65 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.26, 0.92, 13.8 }, .bevel = 0.03 } }, .pos = .{ 319.5, -4.55, 0.0 }, .material = .brass },
+                .{ .pos = .{ 319.34, -4.55, 0.0 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 13.0, 0.72 }, .theme = .amber, .mode = .label, .title = "↑ EAST RAMP → L1 BERTHS 01–08 • ESCALATOR ↑ U2 BERTHS 09–16", .lines = .{ }, .font_scale = 0.92 } },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.06, 16.0 } } }, .pos = .{ 326.0, -4.95, 0.0 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.06, 16.0 } } }, .pos = .{ 332.0, -2.76, 0.0 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.16, 0.06, 16.0 } } }, .pos = .{ 338.0, -0.58, 0.0 }, .material = .strip_cyan },
+                .{ .shape = .{ .box = .{ .dim = .{ 8.0, 0.14, 17.0 } } }, .pos = .{ 350.0, 2.10, 0.0 }, .material = .hazard },
+                .{ .pos = .{ 350.0, 3.15, 0.0 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 8.0, 0.72 }, .theme = .cyan, .mode = .label, .title = "LOWER L1 • BERTHS 01–08 → • LANE C / BERTH 06", .lines = .{ }, .font_scale = 0.96 } },
+            },
+        },
+
+        // =================================================================================
+        // 4. LINE B STATIONS (`y = -14.0m`) + CENTRAL APRON TRANSFER STAIR (`-8m <-> -14m`)
+        // =================================================================================
+        .{
+            .name = "station_ns_apron",
+            .children = .{
+                // Lower-level transfer platform (x = -17.0 .. -10.2, z = -34.0 .. -1.5, y = -14.0)
+                .{ .shape = .{ .box = .{ .dim = .{ 7.0, 0.24, 33.0 } } }, .pos = .{ -13.6, -14.12, -17.75 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.05, 32.5 } } }, .pos = .{ -16.95, -13.98, -17.75 }, .material = .hazard },
+                // Ceiling over Line B platform, split cleanly around transfer stair opening (x = -13.7..-10.2, z = -17.4..-5.4)
+                .{ .shape = .{ .box = .{ .dim = .{ 3.5, 0.40, 33.0 } } }, .pos = .{ -15.4, -9.65, -17.75 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.6, 0.40, 16.8 } } }, .pos = .{ -12.0, -9.65, -25.8 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.6, 0.40, 4.2 } } }, .pos = .{ -12.0, -9.65, -3.4 }, .material = .tunnel_dark },
+                // Enclosed station walls (East backwall + North/South platform end walls leaving track tunnel open)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 33.0 } } }, .pos = .{ -10.15, -11.90, -17.75 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.5, 4.50, 0.35 } } }, .pos = .{ -13.35, -11.90, -34.0 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.5, 4.50, 0.35 } } }, .pos = .{ -13.35, -11.90, -1.5 }, .material = .station_tile },
+                // Transfer stairwell from Line A (-8.0m at z=-17.4) down to Line B (-14.0m at z=-5.4)
+                .{ .shape = .{ .box = .{ .dim = .{ 3.3, 0.32, 13.6 } } }, .pos = .{ -12.0, -11.12, -11.40 }, .rot = .{ 26.57, 0.0, 0.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.05, 13.6 } } }, .pos = .{ -13.55, -10.45, -11.40 }, .rot = .{ 26.57, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.05, 13.6 } } }, .pos = .{ -10.45, -10.45, -11.40 }, .rot = .{ 26.57, 0.0, 0.0 }, .material = .brass },
+                // Enclosed stairwell shaft walls + sloped roof between -8m and -14m
+                .{ .shape = .{ .box = .{ .dim = .{ 0.30, 10.6, 12.2 } } }, .pos = .{ -13.75, -8.90, -11.40 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.30, 10.6, 12.2 } } }, .pos = .{ -10.20, -8.90, -11.40 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.8, 0.35, 13.8 } } }, .pos = .{ -12.0, -6.70, -11.40 }, .rot = .{ 26.57, 0.0, 0.0 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 0.08, 11.0 } } }, .pos = .{ -12.0, -6.92, -11.40 }, .rot = .{ 26.57, 0.0, 0.0 }, .material = .strip_amber },
+                // Station signbeam, overhead warm strip, and interactive Line B console
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.76, 6.4 }, .bevel = 0.03 } }, .pos = .{ -14.8, -10.65, -22.0 }, .material = .brass },
+                .{ .pos = .{ -14.95, -10.65, -22.0 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 6.0, 0.56 }, .theme = .amber, .mode = .label, .title = "CENTRAL APRON • LINE B (N-S LOOP)", .lines = .{ }, .font_scale = 1.05 } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.10, 14.0 }, .bevel = 0.02 } }, .pos = .{ -15.2, -9.92, -20.0 }, .material = .strip_warm },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 1.45, 1.2 }, .bevel = 0.03 } }, .pos = .{ -10.60, -13.25, -22.0 }, .material = .dark_metal },
+                .{ .pos = .{ -10.78, -13.05, -22.0 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.98, 0.62 }, .theme = .amber, .mode = .terminal, .title = "QTP METRO // LINE B", .lines = .{ "CENTRAL APRON TRANSFER (-14m)", "NORTH : CITADEL (-168m)", "SOUTH : GRAND SOUK (+168m)", "STAIRS ↑ LINE A EXPRESS (-8m)" } } },
+            },
+        },
+        .{
+            .name = "station_ns_citadel",
+            .children = .{
+                // Enclosed platform at y = -14.0m (z = -181.5 .. -149.5, x = -17.0 .. -11.0)
+                .{ .shape = .{ .box = .{ .dim = .{ 6.4, 0.24, 32.5 } } }, .pos = .{ -14.0, -14.12, -165.5 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.4, 0.40, 32.5 } } }, .pos = .{ -14.0, -9.65, -165.5 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.05, 32.0 } } }, .pos = .{ -16.95, -13.98, -165.5 }, .material = .hazard },
+                // East station backwall (with open portal at z = -153.5..-149.5 to lower stair landing) & platform end walls
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 28.0 } } }, .pos = .{ -11.05, -11.90, -167.5 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.6, 4.50, 0.35 } } }, .pos = .{ -13.8, -11.90, -181.5 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.6, 4.50, 0.35 } } }, .pos = .{ -13.8, -11.90, -149.5 }, .material = .station_tile },
+                // Overhead signbeam, lighting & interactive console
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.76, 6.2 }, .bevel = 0.03 } }, .pos = .{ -13.80, -10.65, -168.0 }, .material = .brass },
+                .{ .pos = .{ -13.95, -10.65, -168.0 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 5.8, 0.56 }, .theme = .amber, .mode = .label, .title = "NORTH CITADEL STATION", .lines = .{ }, .font_scale = 1.2 } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.10, 12.0 }, .bevel = 0.02 } }, .pos = .{ -14.0, -9.92, -168.0 }, .material = .strip_warm },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 1.45, 1.2 }, .bevel = 0.03 } }, .pos = .{ -11.50, -13.25, -168.0 }, .material = .dark_metal },
+                .{ .pos = .{ -11.68, -13.05, -168.0 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.98, 0.62 }, .theme = .amber, .mode = .terminal, .title = "QTP METRO // LINE B", .lines = .{ "NORTH CITADEL • TERMINUS", "SOUTH: CENTRAL APRON", "SOUTH: GRAND SOUK" } } },
+                // Two-flight street stairwell matching quincy-0--2 cutout (z = -179.2 .. -167.0)
+                // Lower landing (-14m) & lower flight (-14m at z=-153.5 -> -8m at z=-163.0, x=-11.2..-7.4)
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 0.30, 4.4 } } }, .pos = .{ -9.3, -14.15, -151.5 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.8, 0.32, 11.4 } } }, .pos = .{ -9.3, -11.12, -158.25 }, .rot = .{ 32.28, 0.0, 0.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 10.6, 14.0 } } }, .pos = .{ -7.25, -8.90, -156.5 }, .material = .tunnel_wall },
+                // Mezzanine landing (-8m: x=-15.1..-7.4, z=-167.0..-163.0)
+                .{ .shape = .{ .box = .{ .dim = .{ 8.2, 0.32, 4.4 } } }, .pos = .{ -11.2, -8.16, -165.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 8.2, 0.35, 4.4 } } }, .pos = .{ -11.2, -3.65, -165.0 }, .material = .tunnel_dark },
+                // Upper flight through exact street cutout (z=-179.2 y=0 -> z=-167.0 y=-8.0)
+                .{ .shape = .{ .box = .{ .dim = .{ 3.8, 0.32, 14.7 } } }, .pos = .{ -13.20, -4.12, -173.10 }, .rot = .{ 33.25, 0.0, 0.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.7 } } }, .pos = .{ -15.05, -3.45, -173.10 }, .rot = .{ 33.25, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.7 } } }, .pos = .{ -11.35, -3.45, -173.10 }, .rot = .{ 33.25, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.0 } } }, .pos = .{ -15.32, -4.10, -173.10 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.0 } } }, .pos = .{ -11.08, -4.10, -173.10 }, .material = .tunnel_wall },
+                // Street-level glass-and-brass pavilion open north at z = -179.2
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 12.6 } } }, .pos = .{ -15.32, 1.65, -173.0 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 12.6 } } }, .pos = .{ -11.08, 1.65, -173.0 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.52, 3.3, 0.28 } } }, .pos = .{ -13.20, 1.65, -166.8 }, .material = .car_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.8, 0.36, 13.2 }, .bevel = 0.04 } }, .pos = .{ -13.20, 3.42, -173.10 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.4, 0.78, 0.22 }, .bevel = 0.03 } }, .pos = .{ -13.20, 3.95, -179.40 }, .material = .dark_metal },
+                .{ .pos = .{ -13.20, 3.95, -179.54 }, .rot = .{ 0, 180.0, 0 }, .screen = .{ .size = .{ 4.1, 0.60 }, .theme = .cyan, .mode = .terminal, .title = "QTP METRO // LOOP LINE", .lines = .{ "NORTH CITADEL • CENTRAL APRON TRANSFER" } } },
+            },
+        },
+        .{
+            .name = "station_ns_souk",
+            .children = .{
+                // Enclosed platform at y = -14.0m (z = +149.5 .. +181.5, x = -17.0 .. -11.0)
+                .{ .shape = .{ .box = .{ .dim = .{ 6.4, 0.24, 32.5 } } }, .pos = .{ -14.0, -14.12, 165.5 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.4, 0.40, 32.5 } } }, .pos = .{ -14.0, -9.65, 165.5 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.36, 0.05, 32.0 } } }, .pos = .{ -16.95, -13.98, 165.5 }, .material = .hazard },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.35, 4.50, 28.0 } } }, .pos = .{ -11.05, -11.90, 167.5 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.6, 4.50, 0.35 } } }, .pos = .{ -13.8, -11.90, 149.5 }, .material = .station_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 5.6, 4.50, 0.35 } } }, .pos = .{ -13.8, -11.90, 181.5 }, .material = .station_tile },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.24, 0.76, 6.2 }, .bevel = 0.03 } }, .pos = .{ -13.80, -10.65, 168.0 }, .material = .brass },
+                .{ .pos = .{ -13.95, -10.65, 168.0 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 5.8, 0.56 }, .theme = .amber, .mode = .label, .title = "SOUTH GRAND SOUK STATION", .lines = .{ }, .font_scale = 1.2 } },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.32, 0.10, 12.0 }, .bevel = 0.02 } }, .pos = .{ -14.0, -9.92, 168.0 }, .material = .strip_warm },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.28, 1.45, 1.2 }, .bevel = 0.03 } }, .pos = .{ -11.50, -13.25, 168.0 }, .material = .dark_metal },
+                .{ .pos = .{ -11.68, -13.05, 168.0 }, .rot = .{ 0, -90, 0 }, .screen = .{ .size = .{ 0.98, 0.62 }, .theme = .amber, .mode = .terminal, .title = "QTP METRO // LINE B", .lines = .{ "SOUTH GRAND SOUK • TERMINUS", "NORTH: CENTRAL APRON", "NORTH: CITADEL" } } },
+                // Two-flight street stairwell matching quincy-0-2 cutout (z = +167.0 .. +179.2)
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 0.30, 4.4 } } }, .pos = .{ -9.3, -14.15, 151.5 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.8, 0.32, 11.4 } } }, .pos = .{ -9.3, -11.12, 158.25 }, .rot = .{ -32.28, 0.0, 0.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 10.6, 14.0 } } }, .pos = .{ -7.25, -8.90, 156.5 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 8.2, 0.32, 4.4 } } }, .pos = .{ -11.2, -8.16, 165.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 8.2, 0.35, 4.4 } } }, .pos = .{ -11.2, -3.65, 165.0 }, .material = .tunnel_dark },
+                .{ .shape = .{ .box = .{ .dim = .{ 3.8, 0.32, 14.7 } } }, .pos = .{ -13.20, -4.12, 173.10 }, .rot = .{ -33.25, 0.0, 0.0 }, .material = .platform_tile },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.7 } } }, .pos = .{ -15.05, -3.45, 173.10 }, .rot = .{ -33.25, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.05, 14.7 } } }, .pos = .{ -11.35, -3.45, 173.10 }, .rot = .{ -33.25, 0.0, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.0 } } }, .pos = .{ -15.32, -4.10, 173.10 }, .material = .tunnel_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.32, 8.2, 13.0 } } }, .pos = .{ -11.08, -4.10, 173.10 }, .material = .tunnel_wall },
+                // Street-level glass-and-brass pavilion open south at z = +179.2
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 12.6 } } }, .pos = .{ -15.32, 1.65, 173.0 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 3.3, 12.6 } } }, .pos = .{ -11.08, 1.65, 173.0 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.52, 3.3, 0.28 } } }, .pos = .{ -13.20, 1.65, 166.8 }, .material = .car_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.8, 0.36, 13.2 }, .bevel = 0.04 } }, .pos = .{ -13.20, 3.42, 173.10 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.4, 0.78, 0.22 }, .bevel = 0.03 } }, .pos = .{ -13.20, 3.95, 179.40 }, .material = .dark_metal },
+                .{ .pos = .{ -13.20, 3.95, 179.54 }, .rot = .{ 0, 0.0, 0 }, .screen = .{ .size = .{ 4.1, 0.60 }, .theme = .cyan, .mode = .terminal, .title = "QTP METRO // LOOP LINE", .lines = .{ "SOUTH GRAND SOUK • CENTRAL APRON TRANSFER" } } },
+            },
+        },
+
+        // =================================================================================
+        // 5. LIVE MOVING LINE A EAST-WEST EXPRESS MAGLEV TRAIN (`pos.x = sub_ew_x`, `y = -8.0`, `z = -25.2`)
+        // Sealed solid car body, outward-tapered aerodynamic brass nose cones, headlights,
+        // underbody maglev skirt, framed windows, and flush exterior pocket sliding doors.
+        // =================================================================================
+        .{
+            .name = "ew_maglev_train",
+            .pos = .{ "sub_ew_x", -8.0, -25.2 },
+            .rot = .{ 0.0, "sub_ew_door_yaw", 0.0 },
+            .children = .{
+                // Floor, roof, underbody maglev levitation skirt & glowing guide strip
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 15.2, 0.22, 2.95 }, .bevel = 0.04 } }, .pos = .{ 0.0, 0.14, 0.0 }, .material = .car_body },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 14.4, 0.16, 2.55 }, .bevel = 0.03 } }, .pos = .{ 0.0, 0.02, 0.0 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 14.2, 0.06, 2.66 } } }, .pos = .{ 0.0, 0.06, 0.0 }, .material = .strip_cyan },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 15.2, 0.24, 2.95 }, .bevel = 0.06 } }, .pos = .{ 0.0, 2.86, 0.0 }, .material = .car_body },
+                // Sealed interior end bulkheads (x = ±7.55) + properly oriented outward-pointing nose cones (x = ±8.50)
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 2.62, 2.86 } } }, .pos = .{ 7.55, 1.48, 0.0 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 2.62, 2.86 } } }, .pos = .{ -7.55, 1.48, 0.0 }, .material = .dark_metal },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 2.94, 2.74, 1.80 } } }, .pos = .{ 8.50, 1.48, 0.0 }, .rot = .{ 0, 90, 0 }, .material = .brass },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 2.94, 2.74, 1.80 } } }, .pos = .{ -8.50, 1.48, 0.0 }, .rot = .{ 0, -90, 0 }, .material = .brass },
+                // Bright twin LED headlamps & sleek cab windshield visors on both nose cones (visible far down the tunnel!)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.96, 2.24 }, .bevel = 0.02 } }, .pos = .{ 8.20, 1.98, 0.0 }, .rot = .{ 0, 0, 33.3 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.05, 0.78, 2.02 } } }, .pos = .{ 8.23, 1.98, 0.0 }, .rot = .{ 0, 0, 33.3 }, .material = .car_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.96, 2.24 }, .bevel = 0.02 } }, .pos = .{ -8.20, 1.98, 0.0 }, .rot = .{ 0, 0, -33.3 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.05, 0.78, 2.02 } } }, .pos = .{ -8.23, 1.98, 0.0 }, .rot = .{ 0, 0, -33.3 }, .material = .car_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.24, 0.56 }, .bevel = 0.02 } }, .pos = .{ 9.28, 0.42, -0.78 }, .material = .headlight },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.24, 0.56 }, .bevel = 0.02 } }, .pos = .{ 9.28, 0.42, 0.78 }, .material = .headlight },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.24, 0.56 }, .bevel = 0.02 } }, .pos = .{ -9.28, 0.42, -0.78 }, .material = .headlight },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.24, 0.56 }, .bevel = 0.02 } }, .pos = .{ -9.28, 0.42, 0.78 }, .material = .headlight },
+                // Solid north wall (`z = -1.42`) with five separated, framed passenger windows
+                .{ .shape = .{ .box = .{ .dim = .{ 15.1, 0.90, 0.12 } } }, .pos = .{ 0.0, 0.65, -1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 15.1, 0.46, 0.12 } } }, .pos = .{ 0.0, 2.55, -1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 1.24, 0.14 } } }, .pos = .{ -7.42, 1.72, -1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 1.24, 0.14 } } }, .pos = .{ 7.42, 1.72, -1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.24, 0.14 } } }, .pos = .{ -4.40, 1.72, -1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.24, 0.14 } } }, .pos = .{ -1.46, 1.72, -1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.24, 0.14 } } }, .pos = .{ 1.46, 1.72, -1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.24, 0.14 } } }, .pos = .{ 4.40, 1.72, -1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.66, 1.20, 0.05 } } }, .pos = .{ -5.85, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.52, 0.18, 0.012 } } }, .pos = .{ -5.45, 1.95, -1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.20, 0.05 } } }, .pos = .{ -2.93, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 0.24, 0.012 } } }, .pos = .{ -3.25, 1.52, -1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.72, 1.20, 0.05 } } }, .pos = .{ 0.0, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.62, 0.14, 0.012 } } }, .pos = .{ 0.35, 2.02, -1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.20, 0.05 } } }, .pos = .{ 2.93, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 0.30, 0.012 } } }, .pos = .{ 2.65, 1.48, -1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.66, 1.20, 0.05 } } }, .pos = .{ 5.85, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.44, 0.16, 0.012 } } }, .pos = .{ 6.15, 1.88, -1.455 }, .material = .car_glass_scuff },
+                // Complete sealed South wall (`z = +1.42`) extending right up to doorway jambs (`x = ±1.36`) — ZERO wall gaps!
+                .{ .shape = .{ .box = .{ .dim = .{ 6.24, 0.90, 0.12 } } }, .pos = .{ -4.48, 0.65, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.24, 0.90, 0.12 } } }, .pos = .{ 4.48, 0.65, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 15.1, 0.34, 0.12 } } }, .pos = .{ 0.0, 2.61, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 2.40, 0.15 } } }, .pos = .{ -1.42, 1.40, 1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 2.40, 0.15 } } }, .pos = .{ 1.42, 1.40, 1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.38, 0.14 } } }, .pos = .{ -4.48, 1.76, 1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.38, 0.14 } } }, .pos = .{ 4.48, 1.76, 1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 1.38, 0.14 } } }, .pos = .{ -7.42, 1.76, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 1.38, 0.14 } } }, .pos = .{ 7.42, 1.76, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.32, 0.05 } } }, .pos = .{ -5.92, 1.76, 1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.46, 0.16, 0.012 } } }, .pos = .{ -5.55, 2.00, 1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.32, 0.05 } } }, .pos = .{ -2.98, 1.76, 1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.30, 0.22, 0.012 } } }, .pos = .{ -3.20, 1.55, 1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.32, 0.05 } } }, .pos = .{ 2.98, 1.76, 1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.38, 0.18, 0.012 } } }, .pos = .{ 3.25, 1.96, 1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.32, 0.05 } } }, .pos = .{ 5.92, 1.76, 1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.26, 0.28, 0.012 } } }, .pos = .{ 5.65, 1.52, 1.455 }, .material = .car_glass_scuff },
+                // Exterior pocket-sliding motorized door leaves (seal 100% flush at doors=0, slide cleanly over wall at doors=1)
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.38, 2.38, 0.08 }, .bevel = 0.018 } }, .pos = .{ "-0.69 - 1.38 * sub_ew_doors", 1.40, 1.50 }, .material = .car_body },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.38, 2.38, 0.08 }, .bevel = 0.018 } }, .pos = .{ "0.69 + 1.38 * sub_ew_doors", 1.40, 1.50 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.92, 0.86, 0.04 } } }, .pos = .{ "-0.69 - 1.38 * sub_ew_doors", 1.76, 1.54 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 0.12, 0.012 } } }, .pos = .{ "-0.82 - 1.38 * sub_ew_doors", 1.92, 1.565 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.92, 0.86, 0.04 } } }, .pos = .{ "0.69 + 1.38 * sub_ew_doors", 1.76, 1.54 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.18, 0.16, 0.012 } } }, .pos = .{ "0.84 + 1.38 * sub_ew_doors", 1.62, 1.565 }, .material = .car_glass_scuff },
+                // Interior benches, brass grab poles, warm cove strip & live onboard route banner
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.2, 0.45, 0.52 }, .bevel = 0.03 } }, .pos = .{ -4.8, 0.46, -1.08 }, .material = .seat_ochre },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.2, 0.45, 0.52 }, .bevel = 0.03 } }, .pos = .{ 4.8, 0.46, -1.08 }, .material = .seat_ochre },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 2.60, .sides = 8 } }, .pos = .{ -2.6, 1.50, 0.0 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 2.60, .sides = 8 } }, .pos = .{ 2.6, 1.50, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 12.5, 0.06, 0.22 } } }, .pos = .{ 0.0, 2.70, 0.0 }, .material = .strip_warm },
+                .{ .pos = .{ 0.0, 2.48, -1.34 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 4.6, 0.34 }, .theme = .cyan, .mode = .label, .title = "LINE A EXPRESS • GUILDS <-> APRON <-> REFINERY <-> SPACEPORT", .lines = .{ }, .font_scale = 0.80 } },
+            },
+        },
+
+        // =================================================================================
+        // 6. LIVE MOVING LINE B NORTH-SOUTH LOOP MAGLEV TRAIN (`x = -18.8`, `y = -14.0`, `pos.z = sub_ns_z`)
+        // Complete matching craft: sealed body, outward nose cones, headlights, interior & pocket doors!
+        // =================================================================================
+        .{
+            .name = "ns_maglev_train",
+            .pos = .{ -18.8, -14.0, "sub_ns_z" },
+            .rot = .{ 0.0, "sub_ns_door_yaw", 0.0 },
+            .children = .{
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 15.2, 0.22, 2.95 }, .bevel = 0.04 } }, .pos = .{ 0.0, 0.14, 0.0 }, .material = .car_body },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 14.4, 0.16, 2.55 }, .bevel = 0.03 } }, .pos = .{ 0.0, 0.02, 0.0 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 14.2, 0.06, 2.66 } } }, .pos = .{ 0.0, 0.06, 0.0 }, .material = .strip_amber },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 15.2, 0.24, 2.95 }, .bevel = 0.06 } }, .pos = .{ 0.0, 2.86, 0.0 }, .material = .car_body },
+                // Sealed end bulkheads + outward aerodynamic brass nose cones + bright headlamps
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 2.62, 2.86 } } }, .pos = .{ 7.55, 1.48, 0.0 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.14, 2.62, 2.86 } } }, .pos = .{ -7.55, 1.48, 0.0 }, .material = .dark_metal },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 2.94, 2.74, 1.80 } } }, .pos = .{ 8.50, 1.48, 0.0 }, .rot = .{ 0, 90, 0 }, .material = .brass },
+                .{ .shape = .{ .wedge = .{ .dim = .{ 2.94, 2.74, 1.80 } } }, .pos = .{ -8.50, 1.48, 0.0 }, .rot = .{ 0, -90, 0 }, .material = .brass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.96, 2.24 }, .bevel = 0.02 } }, .pos = .{ 8.20, 1.98, 0.0 }, .rot = .{ 0, 0, 33.3 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.05, 0.78, 2.02 } } }, .pos = .{ 8.23, 1.98, 0.0 }, .rot = .{ 0, 0, 33.3 }, .material = .car_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.08, 0.96, 2.24 }, .bevel = 0.02 } }, .pos = .{ -8.20, 1.98, 0.0 }, .rot = .{ 0, 0, -33.3 }, .material = .dark_metal },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.05, 0.78, 2.02 } } }, .pos = .{ -8.23, 1.98, 0.0 }, .rot = .{ 0, 0, -33.3 }, .material = .car_glass },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.24, 0.56 }, .bevel = 0.02 } }, .pos = .{ 9.28, 0.42, -0.78 }, .material = .headlight },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.24, 0.56 }, .bevel = 0.02 } }, .pos = .{ 9.28, 0.42, 0.78 }, .material = .headlight },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.24, 0.56 }, .bevel = 0.02 } }, .pos = .{ -9.28, 0.42, -0.78 }, .material = .headlight },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.18, 0.24, 0.56 }, .bevel = 0.02 } }, .pos = .{ -9.28, 0.42, 0.78 }, .material = .headlight },
+                // Solid back wall (`local z = -1.42`) with 5 framed windows
+                .{ .shape = .{ .box = .{ .dim = .{ 15.1, 0.90, 0.12 } } }, .pos = .{ 0.0, 0.65, -1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 15.1, 0.46, 0.12 } } }, .pos = .{ 0.0, 2.55, -1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 1.24, 0.14 } } }, .pos = .{ -7.42, 1.72, -1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 1.24, 0.14 } } }, .pos = .{ 7.42, 1.72, -1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.24, 0.14 } } }, .pos = .{ -4.40, 1.72, -1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.24, 0.14 } } }, .pos = .{ -1.46, 1.72, -1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.24, 0.14 } } }, .pos = .{ 1.46, 1.72, -1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.20, 1.24, 0.14 } } }, .pos = .{ 4.40, 1.72, -1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.66, 1.20, 0.05 } } }, .pos = .{ -5.85, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.52, 0.18, 0.012 } } }, .pos = .{ -5.45, 1.95, -1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.20, 0.05 } } }, .pos = .{ -2.93, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 0.24, 0.012 } } }, .pos = .{ -3.25, 1.52, -1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.72, 1.20, 0.05 } } }, .pos = .{ 0.0, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.62, 0.14, 0.012 } } }, .pos = .{ 0.35, 2.02, -1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.20, 0.05 } } }, .pos = .{ 2.93, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.28, 0.30, 0.012 } } }, .pos = .{ 2.65, 1.48, -1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.66, 1.20, 0.05 } } }, .pos = .{ 5.85, 1.72, -1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.44, 0.16, 0.012 } } }, .pos = .{ 6.15, 1.88, -1.455 }, .material = .car_glass_scuff },
+                // Complete sealed platform-side wall (`local z = +1.42`) extending right to door jambs (`x = ±1.36`)
+                .{ .shape = .{ .box = .{ .dim = .{ 6.24, 0.90, 0.12 } } }, .pos = .{ -4.48, 0.65, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 6.24, 0.90, 0.12 } } }, .pos = .{ 4.48, 0.65, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 15.1, 0.34, 0.12 } } }, .pos = .{ 0.0, 2.61, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 2.40, 0.15 } } }, .pos = .{ -1.42, 1.40, 1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.24, 2.40, 0.15 } } }, .pos = .{ 1.42, 1.40, 1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.38, 0.14 } } }, .pos = .{ -4.48, 1.76, 1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.22, 1.38, 0.14 } } }, .pos = .{ 4.48, 1.76, 1.42 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 1.38, 0.14 } } }, .pos = .{ -7.42, 1.76, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.34, 1.38, 0.14 } } }, .pos = .{ 7.42, 1.76, 1.42 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.32, 0.05 } } }, .pos = .{ -5.92, 1.76, 1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.46, 0.16, 0.012 } } }, .pos = .{ -5.55, 2.00, 1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.32, 0.05 } } }, .pos = .{ -2.98, 1.76, 1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.30, 0.22, 0.012 } } }, .pos = .{ -3.20, 1.55, 1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.32, 0.05 } } }, .pos = .{ 2.98, 1.76, 1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.38, 0.18, 0.012 } } }, .pos = .{ 3.25, 1.96, 1.455 }, .material = .car_glass_scuff },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.74, 1.32, 0.05 } } }, .pos = .{ 5.92, 1.76, 1.43 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.26, 0.28, 0.012 } } }, .pos = .{ 5.65, 1.52, 1.455 }, .material = .car_glass_scuff },
+                // Flush pocket-sliding motorized door leaves
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.38, 2.38, 0.08 }, .bevel = 0.018 } }, .pos = .{ "-0.69 - 1.38 * sub_ns_doors", 1.40, 1.50 }, .material = .car_body },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.38, 2.38, 0.08 }, .bevel = 0.018 } }, .pos = .{ "0.69 + 1.38 * sub_ns_doors", 1.40, 1.50 }, .material = .car_body },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.92, 0.86, 0.04 } } }, .pos = .{ "-0.69 - 1.38 * sub_ns_doors", 1.76, 1.54 }, .material = .car_glass },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.92, 0.86, 0.04 } } }, .pos = .{ "0.69 + 1.38 * sub_ns_doors", 1.76, 1.54 }, .material = .car_glass },
+                // Interior benches, brass grab poles, warm cove strip & live onboard route banner
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.2, 0.45, 0.52 }, .bevel = 0.03 } }, .pos = .{ -4.8, 0.46, -1.08 }, .material = .seat_ochre },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.2, 0.45, 0.52 }, .bevel = 0.03 } }, .pos = .{ 4.8, 0.46, -1.08 }, .material = .seat_ochre },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 2.60, .sides = 8 } }, .pos = .{ -2.6, 1.50, 0.0 }, .material = .brass },
+                .{ .shape = .{ .cylinder = .{ .r = 0.035, .h = 2.60, .sides = 8 } }, .pos = .{ 2.6, 1.50, 0.0 }, .material = .brass },
+                .{ .shape = .{ .box = .{ .dim = .{ 12.5, 0.06, 0.22 } } }, .pos = .{ 0.0, 2.70, 0.0 }, .material = .strip_amber },
+                .{ .pos = .{ 0.0, 2.48, -1.34 }, .rot = .{ 0, 0, 0 }, .screen = .{ .size = .{ 4.6, 0.34 }, .theme = .amber, .mode = .label, .title = "LINE B LOOP • CITADEL <-> APRON <-> GRAND SOUK", .lines = .{ }, .font_scale = 0.82 } },
+            },
+        },
+    },
+}

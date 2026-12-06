@@ -13,7 +13,8 @@ out vec4 frag_color;
 // [7] = planet_dir.xyz, 0
 // [8] = planet_color.xyz, 0
 // [9] = sun_dir.xyz, 0
-uniform vec4 u_params[10];
+// [10] = planet_center_cam.xyz, planet_r_world
+uniform vec4 u_params[11];
 
 float hash31(vec3 p) {
     p = fract(p * vec3(443.897, 441.423, 437.195));
@@ -68,6 +69,8 @@ void main() {
     vec3 planet_dir = normalize(u_params[7].xyz);
     vec3 planet_col = u_params[8].xyz;
     vec3 sun_dir = normalize(u_params[9].xyz);
+    vec3 planet_center = u_params[10].xyz;
+    float planet_r_world = u_params[10].w;
 
     // Base deep-space gradient
     float h = clamp(rd.y * 0.5 + 0.5, 0.0, 1.0);
@@ -94,10 +97,12 @@ void main() {
         // Warm solar illumination angle across planet & rings so sunlit bands gleam outside the viewport
         vec3 p_sun = normalize(vec3(-0.64, 0.42, 0.64));
         vec3 ro = vec3(0.0);
-        vec3 pc = planet_dir * 1.0;
+        bool world_planet = planet_r_world > 0.5;
+        vec3 pc = world_planet ? planet_center : (planet_dir * 1.0);
+        float pr = world_planet ? planet_r_world : planet_r;
         vec3 oc = ro - pc;
         float b = dot(oc, rd);
-        float c = dot(oc, oc) - planet_r * planet_r;
+        float c = dot(oc, oc) - pr * pr;
         float disc = b * b - c;
 
         // Ring plane normal (tilted gracefully)
@@ -111,7 +116,7 @@ void main() {
         vec4 ring_rgba = vec4(0.0);
         if (t_ring > 0.0) {
             vec3 rp = oc + rd * t_ring;
-            float r_dist = length(rp) / planet_r;
+            float r_dist = length(rp) / pr;
             if (r_dist > 1.32 && r_dist < 2.38) {
                 float u_r = (r_dist - 1.32) / (2.38 - 1.32);
                 float cassini = smoothstep(0.02, 0.06, abs(u_r - 0.58));
@@ -121,7 +126,7 @@ void main() {
                 float s_proj = dot(rp, p_sun);
                 if (s_proj < 0.0) {
                     float perp = length(rp - p_sun * s_proj);
-                    p_shad = smoothstep(planet_r * 0.92, planet_r * 1.06, perp);
+                    p_shad = smoothstep(pr * 0.92, pr * 1.06, perp);
                 }
                 vec3 rcol = mix(planet_col * 0.95, vec3(0.92, 0.86, 0.76), 0.55) * r_bands * (0.12 + 0.95 * p_shad);
                 float ralpha = edge_fade * cassini * 0.78;
@@ -143,9 +148,18 @@ void main() {
                 col = mix(col, ring_rgba.rgb, ring_rgba.a);
             }
         } else {
-            float ang_d = length(cross(rd, planet_dir));
-            if (dot(rd, planet_dir) > 0.0) {
-                float halo = exp(-max(ang_d - planet_r, 0.0) / (planet_r * 0.16)) * step(planet_r, ang_d);
+            vec3 halo_dir = planet_dir;
+            float halo_r = planet_r;
+            if (world_planet) {
+                float pc_len = length(pc);
+                if (pc_len > 1e-4) {
+                    halo_dir = pc / pc_len;
+                    halo_r = clamp(pr / pc_len, 0.0005, 0.8);
+                }
+            }
+            float ang_d = length(cross(rd, halo_dir));
+            if (dot(rd, halo_dir) > 0.0) {
+                float halo = exp(-max(ang_d - halo_r, 0.0) / (halo_r * 0.16)) * step(halo_r, ang_d);
                 col += vec3(0.20, 0.42, 0.76) * halo * 0.18;
             }
             if (ring_rgba.a > 0.001) {

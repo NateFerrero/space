@@ -79,7 +79,7 @@ pub const TileStreamer = struct {
             var dx: i32 = -1;
             while (dx <= 1) : (dx += 1) {
                 const c = TileCoord{ .x = center.x + dx, .y = center.y + dy };
-                if (@abs(c.x) > grid.max_abs or @abs(c.y) > grid.max_abs) continue;
+                if (c.x < grid.min_x or c.x > grid.max_x or c.y < grid.min_y or c.y > grid.max_y) continue;
                 wanted[wn] = c;
                 wn += 1;
             }
@@ -154,7 +154,6 @@ pub const TileStreamer = struct {
         if (links.find(name) != null) return;
 
         const origin = tileOrigin(c, grid.tile_size);
-        const half = grid.tile_size * 0.5;
         const al = model.AddonLink{
             .name = name,
             .label = file,
@@ -162,21 +161,18 @@ pub const TileStreamer = struct {
             .pos = origin,
             .rot = m.Vec3.zero,
             .min_load_sec = 0.35,
-            .has_approach = true,
-            .approach = .{
-                .min_x = origin.x - half,
-                .max_x = origin.x + half,
-                .min_z = origin.z - half,
-                .max_z = origin.z + half,
-            },
+            .has_approach = false,
         };
         // registerOne is private — use a public helper
         links.registerExternal(io, al, scene_path, state) catch {};
     }
 };
 
-test "worldToTile centre" {
+test "worldToTile centre and asymmetric grid bounds" {
     const c = worldToTile(m.Vec3.init(5, 0, -5), 80);
     try std.testing.expectEqual(@as(i32, 0), c.x);
     try std.testing.expectEqual(@as(i32, 0), c.y);
+    const east = worldToTile(m.Vec3.init(640, 0, 0), 80);
+    try std.testing.expectEqual(@as(i32, 8), east.x);
+    try std.testing.expectEqual(@as(i32, 0), east.y);
 }

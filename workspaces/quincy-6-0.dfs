@@ -1,0 +1,47 @@
+// Quincy's Trading Post Spaceport Sector Tile (6,0) — lightweight shipyard & dock bay detail.
+.{
+    .space = 1,
+    .name = "Quincy 6,0 // Renn Heavy Dreadnaught Yard",
+    .description = "Cathedral-scale double-decker warehouse staging 16 Dreadnaught destroyers across 8 heavy conveyor slipways.",
+    .time = .{ .duration = 32.0, .loop = true },
+    .camera = .{
+        .mode = .walk,
+        .seat_eye = .{ 0.0, 17.58, 0.0 },
+        .yaw = -90.0,
+        .pitch = -4.0,
+        .fov = 60.0,
+        .far = 1200.0,
+        .walk_speed = 3.6,
+        .bounds = .{ -40.0, 40.0, -8.5, 8.5 },
+    },
+    .walkable = .{
+        .{ -40.0, 40.0, -8.5, 8.5, 16.0 },
+    },
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+    },
+    .lights = .{
+        .{ .name = "bay_fill", .pos = .{ 0.0, 26.0, 0.0 }, .color = .{ 1.0, 0.76, 0.44 }, .intensity = 2.2, .radius = 68.0 },
+    },
+    .materials = .{
+        .ind_steel = .{ .albedo = .{ 0.42, 0.45, 0.49 }, .roughness = 0.44, .metallic = 0.65, .pattern = .facade_industrial, .pattern_scale = 0.26, .pattern_strength = 0.92 },
+        .copper_dome = .{ .albedo = .{ 0.74, 0.46, 0.30 }, .roughness = 0.30, .metallic = 0.78 },
+        .tank_alloy = .{ .albedo = .{ 0.62, 0.65, 0.70 }, .roughness = 0.26, .metallic = 0.80 },
+        .hazard_mat = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.46, .pattern = .hazard, .pattern_scale = 1.8, .pattern_strength = 0.45 },
+        .beacon_cyan = .{ .albedo = .{ 0.35, 0.92, 1.0 }, .roughness = 0.18, .emission = .{ 0.6, 2.1, 2.6 } },
+        .beacon_amber = .{ .albedo = .{ 1.0, 0.72, 0.28 }, .roughness = 0.20, .emission = .{ 2.4, 1.4, 0.4 } },
+    },
+    .nodes = .{
+        .{
+            .name = "spaceport_sector_details",
+            .children = .{
+                .{ .shape = .{ .box = .{ .dim = .{ 1.40, 1.80, 76.0 } } }, .pos = .{ -12.0, 39.50, 0.0 }, .material = .hazard_mat },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.40, 1.80, 76.0 } } }, .pos = .{ 12.0, 86.50, 0.0 }, .material = .hazard_mat },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 4.20, 2.20, 2.80 }, .bevel = 0.06 } }, .pos = .{ -18.0, 3.10, 0.0 }, .material = .ind_steel },
+                .{ .shape = .{ .cylinder = .{ .r = 0.85, .h = 4.20, .sides = 10 } }, .pos = .{ -18.0, 4.10, 3.20 }, .material = .copper_dome },
+                .{ .shape = .{ .cylinder = .{ .r = 0.85, .h = 4.20, .sides = 10 } }, .pos = .{ -18.0, 4.10, -3.20 }, .material = .tank_alloy },
+                .{ .shape = .{ .sphere = .{ .r = 0.35, .rings = 5, .sectors = 8 } }, .pos = .{ -18.0, 6.50, 0.0 }, .material = .beacon_amber },
+            },
+        },
+    },
+}

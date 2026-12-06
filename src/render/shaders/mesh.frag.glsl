@@ -5,6 +5,7 @@ in vec3 v_local_pos;
 in vec3 v_normal;
 in vec4 v_uv_ao;
 in vec2 v_face_scale;
+in vec4 v_mirror_clip;
 flat in int v_mat_id;
 
 out vec4 frag_color;
@@ -27,8 +28,11 @@ layout(std430, binding = 1) readonly buffer MatBuf {
 // [4] = hemi_ground.xyz, 0
 // [5] = fog_color.xyz, 0
 // [6..29] = 12 point lights (2 vec4s each: pos_inv_r, color_enabled)
-uniform vec4 u_fs_params[30];
+// [30] = planar mirror clip plane (normal.xyz, signed offset)
+// [31..36] = 2 spotlights (3 vec4s each: pos_inv_r, dir_cos_outer, color_cos_inner)
+uniform vec4 u_fs_params[37];
 uniform sampler2D u_facade_atlas;
+uniform sampler2D u_mirror;
 
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -219,6 +223,7 @@ vec3 shade_light(
 
 void main() {
     MatGpu mat = mats[v_mat_id];
+    if (int(mat.pattern.x + 0.5) == 19) discard;
 
     vec3 cam_pos = u_fs_params[0].xyz;
     vec3 sun_dir = normalize(u_fs_params[1].xyz);
@@ -230,7 +235,8 @@ void main() {
     vec3 hemi_gnd = u_fs_params[4].xyz;
     vec3 fog_col = u_fs_params[5].xyz;
 
-    vec3 N = normalize(v_normal);
+    float nlen = length(v_normal);
+    vec3 N = (nlen > 1e-5) ? (v_normal / nlen) : vec3(0.0, 1.0, 0.0);
     vec3 to_cam = cam_pos - v_world_pos;
     float dist = length(to_cam);
     vec3 V = (dist > 1e-5) ? (to_cam / dist) : vec3(0.0, 0.0, 1.0);
@@ -242,17 +248,25 @@ void main() {
     int p_kind = int(mat.pattern.x + 0.5);
     float sheen = mat.pattern.w;
     float transmission = clamp(mat.optic.x, 0.0, 1.0);
-    // Pass id in u_fs_params[4].w: 0 opaque, 1 plasma skin, 2 cockpit glass.
+    // Pass id: 0 opaque, 1 plasma, 2 glass, 3 reflected opaque scene.
     // Plasma (transmission > 0.9) never writes depth. Glass is a clear pane.
     float pass_id = u_fs_params[4].w;
     bool is_plasma = transmission > 0.90;
     bool is_glass = transmission > 0.20 && !is_plasma;
+    bool is_mirror = p_kind == 18;
+    bool is_live_mirror = is_mirror && dot(N, u_fs_params[30].xyz) > 0.90;
     bool opaque_pass = pass_id < 0.5;
     bool plasma_pass = pass_id > 0.5 && pass_id < 1.5;
-    bool glass_pass = pass_id > 1.5;
+    bool glass_pass = pass_id > 1.5 && pass_id < 2.5;
+    bool mirror_scene_pass = pass_id > 2.5;
     if (opaque_pass && (is_plasma || is_glass)) discard;
     if (plasma_pass && !is_plasma) discard;
     if (glass_pass && !is_glass) discard;
+    if (mirror_scene_pass) {
+        vec4 mirror_plane = u_fs_params[30];
+        if (dot(v_world_pos, mirror_plane.xyz) + mirror_plane.w < 0.004) discard;
+        if (is_plasma || is_glass || is_mirror) discard;
+    }
     float ior = clamp(mat.optic.y, 1.0, 2.5);
     float clearcoat = clamp(mat.optic.z, 0.0, 1.0);
     float coat_rough = clamp(mat.optic.w, 0.02, 0.6);
@@ -319,6 +333,37 @@ void main() {
         }
     }
 
+    // 3b. Up to 2 analytical spotlights (equipped or active world flashlights / lamps)
+    for (int i = 0; i < 2; i++) {
+        vec4 sp = u_fs_params[31 + i * 3];
+        vec4 sd = u_fs_params[32 + i * 3];
+        vec4 sc = u_fs_params[33 + i * 3];
+        if (dot(sc.rgb, sc.rgb) < 1e-4) continue;
+
+        vec3 lvec = sp.xyz - v_world_pos;
+        float d2 = dot(lvec, lvec);
+        float inv_r = sp.w;
+        float r2 = d2 * (inv_r * inv_r);
+        if (r2 >= 1.0) continue;
+
+        float inv_d = inversesqrt(max(d2, 1e-5));
+        vec3 L = lvec * inv_d;
+        float dist_s = d2 * inv_d;
+        float theta = dot(-L, sd.xyz);
+        float cone = smoothstep(sd.w, sc.w, theta);
+        float spill = 0.09 * smoothstep(3.4, 0.25, dist_s) * smoothstep(-0.15, 0.65, theta);
+        float beam = max(cone, spill);
+        if (beam <= 0.001) continue;
+
+        float win = 1.0 - r2;
+        float atten = (win * win) / (1.0 + 1.35 * r2);
+        vec3 srgb = sc.rgb * (atten * beam);
+        color += shade_light(N, V, L, srgb, diff_col, f0, rough, sheen);
+        if (clearcoat > 0.001) {
+            color += shade_light(N, V, L, srgb * clearcoat, vec3(0.0), vec3(0.04), coat_rough, 0.0);
+        }
+    }
+
     // Clearcoat lobe on directional light (lacquer / wet metal)
     if (clearcoat > 0.001) {
         color += shade_light(N, V, sun_dir, sun_col * clearcoat, vec3(0.0), vec3(f0_d), coat_rough, 0.0);
@@ -341,11 +386,21 @@ void main() {
         vec3 tint = max(albedo * 0.20 + emission, vec3(0.0));
         frag_color = vec4(tint * alpha, alpha);
     } else if (glass_pass) {
-        // Canopy pane: clear in the middle, a bright rim so the glass reads.
-        float rim = pow(1.0 - clamp(ndv, 0.0, 1.0), 1.35);
-        float alpha = clamp(0.05 + rim * 0.58, 0.0, 0.68);
-        vec3 tint = max(color, vec3(0.0));
-        frag_color = vec4(tint * alpha, alpha);
+        // Shop windows sit near transmission 0.4. The canopy is nearer 0.85:
+        // clear through the middle, only a thin rim so the pane still reads as glass.
+        float rim = pow(1.0 - clamp(ndv, 0.0, 1.0), 1.7);
+        float clarity = smoothstep(0.32, 0.82, transmission);
+        float face = mix(0.055, 0.008, clarity);
+        float rim_w = mix(0.50, 0.14, clarity);
+        float alpha = clamp(face + rim * rim_w, 0.0, mix(0.58, 0.22, clarity));
+        vec3 glass_tint = mix(max(color, vec3(0.0)), albedo * 0.22 + vec3(0.015), clarity);
+        frag_color = vec4(glass_tint * alpha, alpha);
+    } else if (is_live_mirror && !mirror_scene_pass) {
+        vec2 mirror_uv = v_mirror_clip.xy / max(v_mirror_clip.w, 1e-5) * 0.5 + 0.5;
+        vec3 reflected = texture(u_mirror, mirror_uv).rgb;
+        // Keep the glass-silver coating subtle; most of the surface is the live reflected scene.
+        reflected *= mix(albedo, vec3(1.0), 0.94);
+        frag_color = vec4(max(reflected, vec3(0.0)), 1.0);
     } else {
         frag_color = vec4(max(color, vec3(0.0)), 1.0);
     }

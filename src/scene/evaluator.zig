@@ -57,10 +57,17 @@ pub const WorldQuad = extern struct {
 };
 
 pub const MAX_POINT_LIGHTS: usize = 12;
+pub const MAX_SPOT_LIGHTS: usize = 2;
 
 pub const PointLightGpu = extern struct {
     pos_inv_r: m.Vec4 = m.Vec4{}, // xyz = world pos, w = 1.0 / radius
     color: m.Vec4 = m.Vec4{}, // rgb = hdr color * intensity, w = enabled (1 or 0)
+};
+
+pub const SpotLightGpu = extern struct {
+    pos_inv_r: m.Vec4 = m.Vec4{}, // xyz = world pos, w = 1.0 / range
+    dir_cos_outer: m.Vec4 = m.Vec4{}, // xyz = unit forward dir, w = cos(outer_half_angle)
+    color_cos_inner: m.Vec4 = m.Vec4{}, // rgb = hdr color * intensity, w = cos(inner_half_angle)
 };
 
 pub const RuntimeNode = struct {
@@ -69,6 +76,10 @@ pub const RuntimeNode = struct {
     rep_pos: m.Vec3,
     rep_rot: m.Vec3,
     mat_id: u32,
+    idx_start: u32 = 0,
+    idx_count: u32 = 0,
+    local_min: m.Vec3 = m.Vec3.zero,
+    local_max: m.Vec3 = m.Vec3.zero,
 };
 
 pub const CompiledWorkspace = struct {
@@ -120,6 +131,8 @@ const BuilderCtx = struct {
             const r_rot = rep.rot_step.scale(rf);
 
             const my_idx: u32 = @intCast(self.rnodes.items.len);
+            const idx_start: u32 = @intCast(self.mb.indices.items.len);
+            const vert_start: usize = self.mb.vertices.items.len;
             try self.rnodes.append(self.gpa, .{
                 .parent_idx = parent_idx,
                 .node = nd,
@@ -130,6 +143,23 @@ const BuilderCtx = struct {
 
             if (nd.shape != .none) {
                 try self.mb.appendShape(nd.shape, my_idx, mat_id);
+                const idx_end: u32 = @intCast(self.mb.indices.items.len);
+                if (idx_end > idx_start and self.mb.vertices.items.len > vert_start) {
+                    var bmin = m.Vec3.init(1e9, 1e9, 1e9);
+                    var bmax = m.Vec3.init(-1e9, -1e9, -1e9);
+                    for (self.mb.vertices.items[vert_start..]) |v| {
+                        bmin.x = @min(bmin.x, v.pos[0]);
+                        bmin.y = @min(bmin.y, v.pos[1]);
+                        bmin.z = @min(bmin.z, v.pos[2]);
+                        bmax.x = @max(bmax.x, v.pos[0]);
+                        bmax.y = @max(bmax.y, v.pos[1]);
+                        bmax.z = @max(bmax.z, v.pos[2]);
+                    }
+                    self.rnodes.items[my_idx].idx_start = idx_start;
+                    self.rnodes.items[my_idx].idx_count = idx_end - idx_start;
+                    self.rnodes.items[my_idx].local_min = bmin;
+                    self.rnodes.items[my_idx].local_max = bmax;
+                }
             }
             if (nd.screen != null) {
                 try self.screens.append(self.gpa, my_idx);
@@ -172,6 +202,8 @@ const BuilderCtx = struct {
         for (0..count) |ri| {
             const rf: f32 = @floatFromInt(ri);
             const my_idx: u32 = @intCast(self.rnodes.items.len);
+            const idx_start: u32 = @intCast(self.mb.indices.items.len);
+            const vert_start: usize = self.mb.vertices.items.len;
             try self.rnodes.append(self.gpa, .{
                 .parent_idx = parent_idx,
                 .node = pf,
@@ -182,6 +214,23 @@ const BuilderCtx = struct {
 
             if (pf.shape != .none) {
                 try self.mb.appendShape(pf.shape, my_idx, mat_id);
+                const idx_end: u32 = @intCast(self.mb.indices.items.len);
+                if (idx_end > idx_start and self.mb.vertices.items.len > vert_start) {
+                    var bmin = m.Vec3.init(1e9, 1e9, 1e9);
+                    var bmax = m.Vec3.init(-1e9, -1e9, -1e9);
+                    for (self.mb.vertices.items[vert_start..]) |v| {
+                        bmin.x = @min(bmin.x, v.pos[0]);
+                        bmin.y = @min(bmin.y, v.pos[1]);
+                        bmin.z = @min(bmin.z, v.pos[2]);
+                        bmax.x = @max(bmax.x, v.pos[0]);
+                        bmax.y = @max(bmax.y, v.pos[1]);
+                        bmax.z = @max(bmax.z, v.pos[2]);
+                    }
+                    self.rnodes.items[my_idx].idx_start = idx_start;
+                    self.rnodes.items[my_idx].idx_count = idx_end - idx_start;
+                    self.rnodes.items[my_idx].local_min = bmin;
+                    self.rnodes.items[my_idx].local_max = bmax;
+                }
             }
             if (pf.screen != null) try self.screens.append(self.gpa, my_idx);
             if (pf.contact_shadow != null) try self.shadows.append(self.gpa, my_idx);
@@ -240,9 +289,11 @@ pub const FrameState = struct {
     world_quads: std.ArrayList(WorldQuad) = .empty,
     var_entries: std.ArrayList(expr.Expr.VarEntry) = .empty,
     lights: [MAX_POINT_LIGHTS]PointLightGpu = @splat(.{}),
+    spot_lights: [MAX_SPOT_LIGHTS]SpotLightGpu = @splat(.{}),
     sun_dir: m.Vec3 = m.Vec3.init(-0.4, 0.5, -0.76),
     sun_intensity: f32 = 0.85,
     ambient: f32 = 0.42,
+    mirror: ?model.MirrorDef = null,
 
     pub fn init(gpa: Allocator) FrameState {
         return .{ .gpa = gpa };
@@ -277,6 +328,7 @@ pub const FrameState = struct {
         state_opt: ?*const state_mod.StateStore,
     ) !void {
         const t = if (scene.loop and scene.duration > 0.05) @mod(t_raw, scene.duration) else t_raw;
+        self.mirror = scene.mirror;
 
         self.var_entries.clearRetainingCapacity();
         for (scene.vars) |vd| {
@@ -309,6 +361,7 @@ pub const FrameState = struct {
 
         // Point lights (if > MAX_POINT_LIGHTS, e.g. 9 streamed city tiles, select the strongest local 12 around cam.pos)
         self.lights = @splat(.{});
+        self.spot_lights = @splat(.{});
         if (scene.lights.len <= MAX_POINT_LIGHTS) {
             for (0..scene.lights.len) |li| {
                 const lt = &scene.lights[li];
@@ -608,3 +661,121 @@ pub const FrameState = struct {
         }
     }
 };
+
+pub const SceneRayHit = struct {
+    pos: m.Vec3,
+    normal: m.Vec3,
+    distance: f32,
+    node_idx: u32,
+};
+
+fn rayAabbHits(ro: m.Vec3, rd: m.Vec3, bmin: m.Vec3, bmax: m.Vec3, max_t: f32) bool {
+    var tmin: f32 = 0.0;
+    var tmax: f32 = max_t;
+    inline for (.{ "x", "y", "z" }) |axis| {
+        const o = @field(ro, axis);
+        const d = @field(rd, axis);
+        const mn = @field(bmin, axis);
+        const mx = @field(bmax, axis);
+        if (@abs(d) < 1e-6) {
+            if (o < mn or o > mx) return false;
+        } else {
+            const inv_d = 1.0 / d;
+            var t1 = (mn - o) * inv_d;
+            var t2 = (mx - o) * inv_d;
+            if (t1 > t2) {
+                const tmp = t1;
+                t1 = t2;
+                t2 = tmp;
+            }
+            tmin = @max(tmin, t1);
+            tmax = @min(tmax, t2);
+            if (tmin > tmax) return false;
+        }
+    }
+    return tmax >= 0.04 and tmin <= max_t;
+}
+
+/// Exact Möller–Trumbore raycast against all visible geometry in the evaluated scene
+/// (including stitched add-ons), using per-node world AABB culling for speed.
+pub fn raycastScene(
+    scene: *const model.Scene,
+    comp: *const CompiledWorkspace,
+    world_mats: []const m.Mat4,
+    ray_origin: m.Vec3,
+    ray_dir: m.Vec3,
+    max_dist: f32,
+) ?SceneRayHit {
+    var best: ?SceneRayHit = null;
+    var best_t: f32 = max_dist;
+
+    for (comp.runtime_nodes, 0..) |rn, ni| {
+        if (rn.idx_count < 3 or ni >= world_mats.len) continue;
+        if (rn.mat_id < scene.materials.len and scene.materials[rn.mat_id].transmission > 0.90) continue;
+
+        const wm = world_mats[ni];
+        const c0 = wm.cols[0].xyz();
+        const c1 = wm.cols[1].xyz();
+        const c2 = wm.cols[2].xyz();
+        if (c0.lenSq() < 1e-8 or c1.lenSq() < 1e-8 or c2.lenSq() < 1e-8) continue;
+
+        // World AABB from transformed local AABB
+        const lcenter = rn.local_min.add(rn.local_max).scale(0.5);
+        const lext = rn.local_max.sub(rn.local_min).scale(0.5);
+        const wcenter = wm.transformPoint(lcenter);
+        const wext = m.Vec3.init(
+            @abs(c0.x) * lext.x + @abs(c1.x) * lext.y + @abs(c2.x) * lext.z + 0.004,
+            @abs(c0.y) * lext.x + @abs(c1.y) * lext.y + @abs(c2.y) * lext.z + 0.004,
+            @abs(c0.z) * lext.x + @abs(c1.z) * lext.y + @abs(c2.z) * lext.z + 0.004,
+        );
+        if (!rayAabbHits(ray_origin, ray_dir, wcenter.sub(wext), wcenter.add(wext), best_t)) continue;
+
+        const start: usize = @intCast(rn.idx_start);
+        const end: usize = @min(start + @as(usize, @intCast(rn.idx_count)), comp.indices.len);
+        var ti: usize = start;
+        while (ti + 2 < end) : (ti += 3) {
+            const idx0 = comp.indices[ti];
+            const idx1 = comp.indices[ti + 1];
+            const idx2 = comp.indices[ti + 2];
+            if (idx0 >= comp.vertices.len or idx1 >= comp.vertices.len or idx2 >= comp.vertices.len) continue;
+
+            const pv0 = comp.vertices[idx0].pos;
+            const pv1 = comp.vertices[idx1].pos;
+            const pv2 = comp.vertices[idx2].pos;
+            const v0 = wm.transformPoint(m.Vec3.init(pv0[0], pv0[1], pv0[2]));
+            const v1 = wm.transformPoint(m.Vec3.init(pv1[0], pv1[1], pv1[2]));
+            const v2 = wm.transformPoint(m.Vec3.init(pv2[0], pv2[1], pv2[2]));
+
+            const e1 = v1.sub(v0);
+            const e2 = v2.sub(v0);
+            const h = ray_dir.cross(e2);
+            const a = e1.dot(h);
+            if (@abs(a) < 1e-7) continue;
+
+            const f = 1.0 / a;
+            const s = ray_origin.sub(v0);
+            const u = f * s.dot(h);
+            if (u < -1e-4 or u > 1.0 + 1e-4) continue;
+
+            const q = s.cross(e1);
+            const v = f * ray_dir.dot(q);
+            if (v < -1e-4 or u + v > 1.0 + 1e-4) continue;
+
+            const t = f * e2.dot(q);
+            if (t >= 0.06 and t < best_t) {
+                var n = e1.cross(e2);
+                if (n.lenSq() < 1e-10) continue;
+                n = n.normalize();
+                if (n.dot(ray_dir) > 0.0) n = n.neg();
+                best_t = t;
+                best = .{
+                    .pos = ray_origin.add(ray_dir.scale(t)),
+                    .normal = n,
+                    .distance = t,
+                    .node_idx = @intCast(ni),
+                };
+            }
+        }
+    }
+    return best;
+}

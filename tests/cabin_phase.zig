@@ -76,7 +76,7 @@ pub fn run(env: Env) !void {
         placeCamera(&wc, &host, -0.30, -3.35, 90.0, 0.0);
         var t: f32 = 0;
         while (t < 3.0) : (t += 0.05) wc.update(&.{ .move_fwd = 1.0, .viewport_h = 800 }, 0.05);
-        check(env, wc.cur_pose.pos.x > -1.25, "closed door: corridor wall stops the player (x={d:.2})", .{wc.cur_pose.pos.x});
+        check(env, wc.cur_pose.pos.x > -1.65, "closed door: corridor wall stops the player (x={d:.2})", .{wc.cur_pose.pos.x});
     }
 
     // ---------------------------------------------------------------- summon -> staged load

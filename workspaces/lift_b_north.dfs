@@ -10,20 +10,19 @@
 //        wall). Local +Z points out into the host room (the way you walk out of the car), local -Z runs
 //        into the car, local +X is on your right as you walk in.
 //
-// DECKS  Decks A-D are add-on links of this scene (see `.addons`). They are *not built yet*, so their
-//        scene files don't exist and the engine reports them offline (`deck_x_offline`): pressing their
-//        buttons is rejected. Deck B is `resident` — the lift is docked at the B-North bulkhead. When a
-//        deck scene is added next to this file (deck_a.dfs, ...) it connects with no change here: it is
-//        loaded on demand and stitched at this landing (mounted at the local origin) once the doors open.
+// DECKS  Deck A (`deck_a.dfs`) is stitched on demand. Deck B is `resident` — the lift is docked at the
+//        B-North bulkhead. Decks C and D are not built yet; their missing scene files report offline
+//        (`deck_x_offline`) and their buttons are rejected. Level scenes mount at this landing origin.
 //
 // STATE  The engine publishes (non-persistent) vars per link, used below:
 //          deck_x_ready / deck_x_offline / deck_x_loading / deck_x_rejected / deck_x_here / deck_x_progress
 //          lift_b_north_doors  0..1 doors-open value while hosted (defaults to fully open standalone)
+//        The app tracks the mutually exclusive deck_a_current / deck_b_current destination state.
 // =====================================================================================================
 .{
     .space = 1,
     .name = "LIFT B-NORTH // Decks A-D",
-    .description = "Inter-deck transit lift serving Decks A-D from the Sector B-North pressure bulkhead — a brushed-titanium car with an amber-trimmed deck selector panel and live deck indicator. Only Deck B is currently connected.",
+    .description = "Inter-deck transit lift serving Deck A and Deck B from the Sector B-North pressure bulkhead — a brushed-titanium car with an amber-trimmed deck selector panel and live deck indicator. Decks C and D are not connected yet.",
     .time = .{ .duration = 32.0, .loop = true },
 
     .camera = .{
@@ -36,12 +35,12 @@
         .fov = 62.0,
         .walk_speed = 1.7,
         // Walkable floor of the car (local frame). Hosted, this is mapped through the mount transform.
-        .bounds = .{ -0.85, 0.85, -1.95, -0.30 },
+        .bounds = .{ -0.66, 0.66, -1.95, -0.30 }, // 1.32m safe aisle aligns with the lift sill and open doorway.
     },
 
     // Stitched decks. Level scenes are authored with their lift landing at their origin, facing local +Z.
     .addons = .{
-        .{ .name = "deck_a", .label = "DECK A", .scene = "deck_a.dfs", .pos = .{ 0.0, 0.0, 0.0 }, .rot = .{ 0.0, 0.0, 0.0 } },
+        .{ .name = "deck_a", .label = "DECK A", .scene = "deck_a.dfs", .pos = .{ 0.0, 0.0, 0.0 }, .rot = .{ 0.0, 0.0, 0.0 }, .min_load = 1.2 },
         .{ .name = "deck_b", .label = "DECK B", .resident = true },
         .{ .name = "deck_c", .label = "DECK C", .scene = "deck_c.dfs", .pos = .{ 0.0, 0.0, 0.0 }, .rot = .{ 0.0, 0.0, 0.0 } },
         .{ .name = "deck_d", .label = "DECK D", .scene = "deck_d.dfs", .pos = .{ 0.0, 0.0, 0.0 }, .rot = .{ 0.0, 0.0, 0.0 } },
@@ -99,7 +98,9 @@
             .done_label = "Deck B • CURRENT LEVEL",
             .done_prompt = "You Are Here",
             .done_badge = "HERE",
-            .instructions = "The lift is docked at Deck B (Sector B-North pressure bulkhead) — you are already here.",
+            .set_var = .deck_b_current,
+            .runtime = true,
+            .instructions = "Deck B is the resident landing at the Sector B-North bulkhead. Select it to return from Deck A.",
             .pos = .{ 0.40, 1.05, -2.22 },
             .normal = .{ 0.0, 0.0, 1.0 },
             .max_distance = 2.9,
@@ -114,9 +115,11 @@
             .off_label = "Deck A • NOT CONNECTED",
             .off_prompt = "Select Deck A",
             .done_label = "Deck A • CURRENT LEVEL",
-            .done_prompt = "You Are Here",
-            .done_badge = "HERE",
-            .instructions = "Deck A is not connected to this lift yet — the selector will reject it.",
+            .done_prompt = "Step Out to Deck A",
+            .done_badge = "OPEN",
+            .set_var = .deck_a_current,
+            .runtime = true,
+            .instructions = "Deck A (Cargo & Engineering Lobby). Select to travel; when doors open, step forward into the lobby.",
             .pos = .{ 0.40, 0.85, -2.22 },
             .normal = .{ 0.0, 0.0, 1.0 },
             .max_distance = 2.9,
@@ -127,6 +130,9 @@
     .vars = .{
         .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
         .pulse_fast = "0.5 + 0.5 * sin(t * tau * 2.5)",
+        // The lift starts docked at its resident B-North landing.
+        .deck_a_current = 0.0,
+        .deck_b_current = 1.0,
         // Standalone default: doors fully open. Hosted, the engine drives this 0 -> 1 when the car is stitched in.
         .lift_b_north_doors = 1.0,
     },
@@ -199,8 +205,8 @@
         .strip_cyan = .{ .albedo = .{ 0.25, 0.88, 1.0 }, .roughness = 0.2, .emission = .{ 0.35, 1.55, 1.95 } },
 
         // Deck button lenses: green = current level, dim red = offline, flashing red = rejected, cyan = en route
-        .led_deck_a = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_a_ready + [1.45, 0.24, 0.14] * (0.34 * deck_a_offline + 2.2 * deck_a_rejected * (0.55 + 0.45 * pulse_fast)) + [0.30, 1.55, 1.95] * deck_a_loading" },
-        .led_deck_b = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * (0.85 + 0.15 * deck_b_here) + [1.45, 0.24, 0.14] * (0.34 * deck_b_offline + 2.2 * deck_b_rejected)" },
+        .led_deck_a = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_a_current + [0.25, 0.95, 1.15] * (deck_a_ready * (1.0 - deck_a_current)) + [1.45, 0.24, 0.14] * (0.34 * deck_a_offline + 2.2 * deck_a_rejected * (0.55 + 0.45 * pulse_fast)) + [0.30, 1.55, 1.95] * deck_a_loading" },
+        .led_deck_b = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_b_current + [0.25, 0.95, 1.15] * (deck_b_ready * (1.0 - deck_b_current)) + [1.45, 0.24, 0.14] * (0.34 * deck_b_offline + 2.2 * deck_b_rejected)" },
         .led_deck_c = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_c_ready + [1.45, 0.24, 0.14] * (0.34 * deck_c_offline + 2.2 * deck_c_rejected * (0.55 + 0.45 * pulse_fast)) + [0.30, 1.55, 1.95] * deck_c_loading" },
         .led_deck_d = .{ .albedo = .{ 0.05, 0.05, 0.05 }, .roughness = 0.2, .emission = "[0.25, 1.85, 0.55] * deck_d_ready + [1.45, 0.24, 0.14] * (0.34 * deck_d_offline + 2.2 * deck_d_rejected * (0.55 + 0.45 * pulse_fast)) + [0.30, 1.55, 1.95] * deck_d_loading" },
         .led_door_amber = .{ .albedo = .{ 1.0, 0.65, 0.15 }, .roughness = 0.2, .emission = "[2.2, 1.2, 0.22] * (0.45 + 0.55 * pulse)" },
@@ -214,14 +220,14 @@
     },
 
     .prefabs = .{
-        // One sliding car-door leaf (0.62 wide, 2.12 tall), detailed on both faces.
+        // One sliding car-door leaf (0.70 wide, 2.12 tall), detailed on both faces.
         .car_door_leaf = .{
             .children = .{
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.62, 2.12, 0.04 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.06, 0.0 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 1.96, 0.012 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.06, 0.024 }, .material = .hull_slate },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 1.96, 0.012 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.06, -0.024 }, .material = .hull_slate },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.52, 0.014 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.46, 0.030 }, .material = .hull_cream },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.50, 0.52, 0.014 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.46, -0.030 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.70, 2.12, 0.04 }, .bevel = 0.012 } }, .pos = .{ 0.0, 1.06, 0.0 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 1.96, 0.012 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.06, 0.024 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 1.96, 0.012 }, .bevel = 0.006 } }, .pos = .{ 0.0, 1.06, -0.024 }, .material = .hull_slate },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 0.52, 0.014 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.46, 0.030 }, .material = .hull_cream },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.58, 0.52, 0.014 }, .bevel = 0.006 } }, .pos = .{ 0.0, 0.46, -0.030 }, .material = .hull_cream },
                 .{ .shape = .{ .box = .{ .dim = .{ 0.30, 0.024, 0.014 } } }, .pos = .{ 0.0, 1.62, 0.032 }, .material = .strip_amber },
                 .{ .shape = .{ .box = .{ .dim = .{ 0.30, 0.024, 0.014 } } }, .pos = .{ 0.0, 1.62, -0.032 }, .material = .strip_amber },
             },
@@ -266,13 +272,13 @@
                 .{ .shape = .{ .box = .{ .dim = .{ 0.08, 2.54, 2.24 } } }, .pos = .{ 1.14, 1.27, -1.26 }, .material = .hull_wall },
                 .{ .shape = .{ .box = .{ .dim = .{ 2.40, 2.54, 0.08 } } }, .pos = .{ 0.0, 1.27, -2.34 }, .material = .hull_wall },
 
-                // Front wall flanking the doorway (opening +-0.60, 2.12 tall) + shaft frame
-                .{ .shape = .{ .box = .{ .dim = .{ 0.60, 2.54, 0.10 } } }, .pos = .{ -0.90, 1.27, -0.16 }, .material = .hull_wall },
-                .{ .shape = .{ .box = .{ .dim = .{ 0.60, 2.54, 0.10 } } }, .pos = .{ 0.90, 1.27, -0.16 }, .material = .hull_wall },
-                .{ .shape = .{ .box = .{ .dim = .{ 1.20, 0.42, 0.10 } } }, .pos = .{ 0.0, 2.33, -0.16 }, .material = .hull_wall },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.30, 0.20 }, .bevel = 0.016 } }, .pos = .{ -0.66, 1.15, -0.10 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.30, 0.20 }, .bevel = 0.016 } }, .pos = .{ 0.66, 1.15, -0.10 }, .material = .titanium },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.44, 0.16, 0.12 }, .bevel = 0.016 } }, .pos = .{ 0.0, 2.20, -0.05 }, .material = .titanium },
+                // Front wall flanking the 1.40m doorway (clear span +/-0.70, 2.12 tall).
+                .{ .shape = .{ .box = .{ .dim = .{ 0.50, 2.54, 0.10 } } }, .pos = .{ -0.95, 1.27, -0.16 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 0.50, 2.54, 0.10 } } }, .pos = .{ 0.95, 1.27, -0.16 }, .material = .hull_wall },
+                .{ .shape = .{ .box = .{ .dim = .{ 1.40, 0.42, 0.10 } } }, .pos = .{ 0.0, 2.33, -0.16 }, .material = .hull_wall },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.30, 0.20 }, .bevel = 0.016 } }, .pos = .{ -0.76, 1.15, -0.10 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.12, 2.30, 0.20 }, .bevel = 0.016 } }, .pos = .{ 0.76, 1.15, -0.10 }, .material = .titanium },
+                .{ .shape = .{ .bevel_box = .{ .dim = .{ 1.64, 0.16, 0.12 }, .bevel = 0.016 } }, .pos = .{ 0.0, 2.20, -0.05 }, .material = .titanium },
 
                 // Wainscot, ochre acoustic panels, brass handrails + brackets on both side walls
                 .{ .shape = .{ .bevel_box = .{ .dim = .{ 0.03, 0.84, 1.80 }, .bevel = 0.008 } }, .pos = .{ -1.080, 0.50, -1.30 }, .material = .hull_cream },
@@ -324,8 +330,8 @@
             .role = .doors,
             .pos = .{ 0.0, 0.0, -0.07 },
             .children = .{
-                .{ .use = .car_door_leaf, .pos = .{ "-(0.31 + 0.60 * lift_b_north_doors)", 0.0, 0.0 } },
-                .{ .use = .car_door_leaf, .pos = .{ "0.31 + 0.60 * lift_b_north_doors", 0.0, 0.0 } },
+                .{ .use = .car_door_leaf, .pos = .{ "-(0.35 + 0.75 * lift_b_north_doors)", 0.0, 0.0 } },
+                .{ .use = .car_door_leaf, .pos = .{ "0.35 + 0.75 * lift_b_north_doors", 0.0, 0.0 } },
             },
         },
 
@@ -348,7 +354,7 @@
                         .font_scale = 1.15,
                         .title = "DECK B",
                         .states = .{
-                            .{ .when = "deck_a_ready", .title = "DECK A" },
+                            .{ .when = "deck_a_current", .title = "DECK A" },
                             .{ .when = "deck_c_ready", .title = "DECK C" },
                             .{ .when = "deck_d_ready", .title = "DECK D" },
                         },
@@ -384,13 +390,33 @@
                         .title = "LIFT B-NORTH // DECKS",
                         .lines = .{
                             "NOW SERVING : DECK B",
-                            "DECKS A C D : OFFLINE",
+                            "A LINKED; C/D OFFLINE",
                             "> PRESS A DECK BUTTON",
                         },
                         .states = .{
                             .{
-                                .when = "!deck_a_offline & !deck_c_offline & !deck_d_offline",
-                                .lines = .{ "NOW SERVING : DECK B", "DECKS A C D : LINKED", "> PRESS A DECK BUTTON" },
+                                .when = "deck_a_rejected",
+                                .theme = .amber,
+                                .title = "DECK A // NOT CONNECTED",
+                                .lines = .{ "LEVEL OFFLINE - NOT", "LINKED TO THIS SHAFT", "CURRENT LEVEL UNCHANGED" },
+                            },
+                            .{
+                                .when = "deck_c_rejected",
+                                .theme = .amber,
+                                .title = "DECK C // NOT CONNECTED",
+                                .lines = .{ "LEVEL OFFLINE - NOT", "LINKED TO THIS SHAFT", "CURRENT LEVEL UNCHANGED" },
+                            },
+                            .{
+                                .when = "deck_d_rejected",
+                                .theme = .amber,
+                                .title = "DECK D // NOT CONNECTED",
+                                .lines = .{ "LEVEL OFFLINE - NOT", "LINKED TO THIS SHAFT", "CURRENT LEVEL UNCHANGED" },
+                            },
+                            .{
+                                .when = "deck_a_current",
+                                .theme = .green,
+                                .title = "DECK A // CURRENT LEVEL",
+                                .lines = .{ "CARGO / ENGINEERING", "DOORS OPEN - STEP OUT", "WELCOME TO DECK A" },
                             },
                             .{
                                 .when = "deck_a_loading",
@@ -411,28 +437,14 @@
                                 .lines = .{ "CAR TRAVELLING TO D", "STAND CLEAR OF DOORS", "> LOADING LEVEL" },
                             },
                             .{
-                                .when = "deck_b_here",
+                                .when = "deck_b_current",
                                 .theme = .green,
                                 .title = "DECK B // CURRENT LEVEL",
                                 .lines = .{ "YOU ARE ALREADY ON B", "SECTOR B-NORTH BULKHEAD", "DOORS HOLD OPEN" },
                             },
                             .{
-                                .when = "deck_a_rejected",
-                                .theme = .amber,
-                                .title = "DECK A // NOT CONNECTED",
-                                .lines = .{ "LEVEL OFFLINE - NOT", "LINKED TO THIS SHAFT", "NOW SERVING : DECK B" },
-                            },
-                            .{
-                                .when = "deck_c_rejected",
-                                .theme = .amber,
-                                .title = "DECK C // NOT CONNECTED",
-                                .lines = .{ "LEVEL OFFLINE - NOT", "LINKED TO THIS SHAFT", "NOW SERVING : DECK B" },
-                            },
-                            .{
-                                .when = "deck_d_rejected",
-                                .theme = .amber,
-                                .title = "DECK D // NOT CONNECTED",
-                                .lines = .{ "LEVEL OFFLINE - NOT", "LINKED TO THIS SHAFT", "NOW SERVING : DECK B" },
+                                .when = "!deck_a_offline & !deck_c_offline & !deck_d_offline",
+                                .lines = .{ "NOW SERVING : DECK B", "DECKS A C D : LINKED", "> PRESS A DECK BUTTON" },
                             },
                         },
                     },
@@ -486,7 +498,7 @@
                     },
                 },
 
-                // Row B (y = -0.25) — the level this lift is docked at
+                // Row B (y = -0.25) — resident Deck B landing
                 .{
                     .use = .deck_button_row,
                     .pos = .{ 0.0, -0.25, 0.0 },
@@ -497,12 +509,12 @@
                     .pos = .{ 0.14, -0.25, 0.0535 },
                     .screen = .{
                         .size = .{ 0.22, 0.07 },
-                        .theme = .green,
+                        .theme = .cyan,
                         .mode = .label,
                         .font_scale = 1.15,
-                        .title = "HERE",
+                        .title = "AVAILABLE",
                         .states = .{
-                            .{ .when = "deck_b_here", .theme = .amber, .title = "HERE" },
+                            .{ .when = "deck_b_current", .theme = .green, .title = "HERE" },
                         },
                     },
                 },
@@ -525,7 +537,8 @@
                         .states = .{
                             .{ .when = "deck_a_offline", .theme = .plaque, .title = "OFFLINE" },
                             .{ .when = "deck_a_loading", .theme = .cyan, .title = "EN ROUTE" },
-                            .{ .when = "deck_a_ready", .theme = .green, .title = "HERE" },
+                            .{ .when = "deck_a_current", .theme = .green, .title = "HERE" },
+                            .{ .when = "deck_a_ready", .theme = .cyan, .title = "AVAILABLE" },
                             .{ .when = "deck_a_rejected", .theme = .amber, .title = "REJECTED" },
                         },
                     },

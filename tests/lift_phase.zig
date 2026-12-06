@@ -231,6 +231,19 @@ pub fn run(env: Env) !void {
     placeCamera(&cam, &host, 0.60, -2.10, -90.0, 0.0);
     cam.setExtraBounds(rects[0..n_rects]);
     try shot(env, "39_lift_doors_open", &comp_ptr.scene, &comp_ptr.compiled, &cam, &state, t, "summon_lift_b_north", 0.04);
+    try env.frame.evaluateWithState(&comp_ptr.scene, &comp_ptr.compiled, env.atlas, cam.basis(), t, &state);
+    // Sample the center and both jamb-side margins from the station side of the hull.
+    for ([_]f32{ -2.72, -2.10, -1.48 }) |probe_z| {
+        const hit = evaluator.raycastScene(
+            &comp_ptr.scene,
+            &comp_ptr.compiled,
+            env.frame.world_mats.items,
+            m.Vec3.init(2.90, 1.10, probe_z),
+            m.Vec3.init(1.0, 0.0, 0.0),
+            0.80,
+        );
+        check(env, hit == null, "open lift doorway z={d:.2} has no visible sheet", .{probe_z});
+    }
 
     // ---------------------------------------------------------------- walk into the car
     {
@@ -240,13 +253,20 @@ pub fn run(env: Env) !void {
         const x = walkAhead(&wc, 3.2);
         check(env, x > 4.2, "walked from the hub into the car (x={d:.2})", .{x});
         check(env, x < 5.3, "car back wall stops the player (x={d:.2})", .{x});
-        // And sideways at the threshold you can't clip into the front wall: the lane is narrower than the car.
+        // The safe car aisle remains walkable at both jamb-side edges.
         var sc2 = Camera{};
         placeCamera(&sc2, &host, 3.20, -2.10, -90.0, 0.0);
         sc2.setExtraBounds(rects[0..n_rects]);
         var tt: f32 = 0;
         while (tt < 2.0) : (tt += 0.05) sc2.update(&.{ .move_right = 1.0, .viewport_h = 800 }, 0.05);
-        check(env, sc2.cur_pose.pos.z < -1.74, "lane keeps the player in the doorway (z={d:.2})", .{sc2.cur_pose.pos.z});
+        check(env, sc2.cur_pose.pos.z < -1.43, "lift sill keeps the player inside the safe doorway lane (z={d:.2})", .{sc2.cur_pose.pos.z});
+        for ([_]f32{ -2.72, -1.48 }) |edge_z| {
+            var edge_cam = Camera{};
+            placeCamera(&edge_cam, &host, 1.72, edge_z, -90.0, 0.0);
+            edge_cam.setExtraBounds(rects[0..n_rects]);
+            const edge_x = walkAhead(&edge_cam, 0.8);
+            check(env, !edge_cam.seated_ctrl.is_falling and edge_x > 3.5, "walked through lift doorway at jamb edge z={d:.2} without falling (x={d:.2})", .{ edge_z, edge_x });
+        }
     }
 
     // ---------------------------------------------------------------- 40: inside the car, deck selector panel
@@ -261,7 +281,7 @@ pub fn run(env: Env) !void {
 
     // ---------------------------------------------------------------- deck buttons
     const csc = &comp_ptr.scene;
-    const deck_names = [_][]const u8{ "a", "c", "d" };
+    const deck_names = [_][]const u8{ "c", "d" };
     for (deck_names) |dn| {
         var nb: [24]u8 = undefined;
         const bname = std.fmt.bufPrint(&nb, "deck_btn_{s}", .{dn}) catch unreachable;
@@ -314,9 +334,11 @@ pub fn run(env: Env) !void {
     defer state2.deinit();
     var links2 = addon.LinkSet.init(gpa);
     defer links2.deinit();
+    try protocol_mod.seedSceneDefaults(&lift, &state2);
     links2.reset(env.io, &lift, "workspaces/lift_b_north.dfs", &state2);
     check(env, links2.links.items.len == 4, "standalone lift declares decks A-D as links (got {d})", .{links2.links.items.len});
-    check(env, state2.isSatisfied("deck_a_offline") and state2.isSatisfied("deck_c_offline") and state2.isSatisfied("deck_d_offline"), "standalone: decks A, C, D report offline", .{});
+    check(env, state2.isSatisfied("deck_b_current") and !state2.isSatisfied("deck_a_current"), "standalone: exactly Deck B starts current", .{});
+    check(env, !state2.isSatisfied("deck_a_offline") and state2.isSatisfied("deck_c_offline") and state2.isSatisfied("deck_d_offline"), "standalone: deck A online, decks C, D report offline", .{});
     check(env, state2.isSatisfied("deck_b_ready"), "standalone: deck B is the current deck", .{});
     std.debug.print("lift: standalone nodes={d} verts={d} lights={d}\n", .{ lift_comp.runtime_nodes.len, lift_comp.vertices.len, lift.lights.len });
 
@@ -327,4 +349,28 @@ pub fn run(env: Env) !void {
     placeCamera(&cam2, &lift, 0.20, -1.55, -90.0, 6.0);
     lookTo(&cam2, 180.0 - 0.0, 8.0);
     try shot(env, "45_lift_standalone_doors", &lift, &lift_comp, &cam2, &state2, 2.0, null, 0.04);
+
+    // Summon Deck A from standalone lift and verify it loads & stitches cleanly
+    var da_direct = try loadScene(env, "workspaces/deck_a.dfs");
+    da_direct.deinit();
+    check(env, links2.summon("deck_a", &state2) == .started, "standalone: deck A starts loading", .{});
+    var da_step: usize = 0;
+    while (da_step < 60) : (da_step += 1) {
+        _ = links2.step(env.io, 0.05, &lift, &lift_comp, &state2);
+        if (links2.stageOf("deck_a") == .ready) break;
+    }
+    const da_st = links2.stageOf("deck_a");
+    check(env, da_st == .ready, "standalone: deck A stitched cleanly (stage={?})", .{da_st});
+    addon.publishCurrentLinkGroup(&state2, &.{ "deck_a", "deck_b" }, "deck_a");
+    check(env, state2.isSatisfied("deck_a_current") and !state2.isSatisfied("deck_b_current"), "Deck A arrival changes the single current-level indicator", .{});
+
+    // Returning to resident Deck B unloads the old landing rather than leaving two levels active.
+    check(env, links2.summon("deck_b", &state2) == .resident, "Deck B is selectable as the return destination", .{});
+    links2.dropLink("deck_a", &state2);
+    addon.publishCurrentLinkGroup(&state2, &.{ "deck_a", "deck_b" }, "deck_b");
+    check(env, links2.summon("deck_a", &state2) == .loading, "immediate re-selection waits for the old composite to retire", .{});
+    _ = links2.step(env.io, 0.05, &lift, &lift_comp, &state2);
+    check(env, links2.stageOf("deck_a") == .idle and !state2.isSatisfied("deck_a_ready"), "returning to B removes Deck A's stitched landing", .{});
+    check(env, state2.isSatisfied("deck_b_current") and !state2.isSatisfied("deck_a_current"), "return to B restores one current level", .{});
+    check(env, links2.summon("deck_a", &state2) == .started, "Deck A can be selected again after the return rebuild", .{});
 }

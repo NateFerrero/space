@@ -1,47 +1,233 @@
-// Medium whole-city LOD for approach in tau9_space (swapped in by distance).
+// True-scale (1:1 world meters) medium-density city & megaspaceport model of Quincy's Trading Post!
+// Loaded via LinkSet in `tau9_space.dfs` at `QUINCY_SPACE_POS = (135, -22, -520)` so you spot Quincy
+// and its 8 cantilevered East-Rim Dreadnaught Docks from across Tau-9 orbit, see live robotic arms
+// and crash-defense barricades actuate from space, and seamlessly hand off to `quincy_hub.dfs`!
 .{
     .space = 1,
     .name = "Quincy Med LOD",
-    .description = "Medium-resolution Quincy's Trading Post for mid-range approach.",
+    .description = "True-scale medium-density skyline of Quincy's Trading Post + 16-Dreadnaught Industrial Spaceport & 8 Edge Docks.",
     .time = .{ .duration = 32.0, .loop = true },
-    .camera = .{ .mode = .orbit, .distance = 40, .yaw = 30, .pitch = -20, .fov = 50, .far = 2000 },
-    .vars = .{ .pulse = "0.5 + 0.5 * sin(t * tau / 3.0)" },
+    .camera = .{ .mode = .orbit, .distance = 540, .yaw = 28, .pitch = -20, .fov = 55, .far = 8000 },
+    .vars = .{
+        .pulse = "0.5 + 0.5 * sin(t * tau / 4.0)",
+        .sp_arm_clamp = 0.0,
+        .sp_arm_reach = 0.0,
+        .sp_arm_defend = 0.0,
+        .sp_barricade = 0.0,
+        .sp_alert = 0.0,
+        .sp_ai_x = 0.0,
+        .sp_ai_clamp = 1.0,
+        .sp_ai_thrust = 0.0,
+        .sp_return_active = 0.0,
+        .sp_assign_dock_0 = 0.0,
+        .sp_assign_dock_1 = 0.0,
+        .sp_assign_dock_2 = 0.0,
+        .sp_assign_dock_3 = 0.0,
+        .sp_assign_dock_4 = 0.0,
+        .sp_assign_dock_5 = 0.0,
+        .sp_assign_dock_6 = 0.0,
+        .sp_assign_dock_7 = 0.0,
+    },
     .environment = .{
         .sky_top = .{ 0.001, 0.002, 0.01 },
-        .planet_dir = .{ 0.2, -0.4, -0.9 },
-        .planet_radius = 0.35,
+        .planet_dir = .{ 0.10, -0.58, -0.81 },
+        .planet_radius = 0.34,
         .planet_color = .{ 0.86, 0.65, 0.42 },
         .star_density = 1.4,
-        .sun_intensity = 0.8,
-        .ambient = 0.3,
-        .fog_density = 0.001,
+        .sun_dir = .{ -0.45, 0.62, -0.64 },
+        .sun_intensity = 0.95,
+        .ambient = 0.36,
+        .fog_density = 0.0004,
     },
     .lights = .{
-        .{ .name = "core", .pos = .{ 0, 8, 0 }, .color = .{ 1.0, 0.8, 0.5 }, .intensity = 3.0, .radius = 40 },
-        .{ .name = "pad", .pos = .{ 0, 2, 12 }, .color = .{ 0.4, 0.9, 1.0 }, .intensity = 2.0, .radius = 25 },
+        .{ .name = "core_glow", .pos = .{ 0, 32, 0 }, .color = .{ 1.0, 0.82, 0.52 }, .intensity = 3.2, .radius = 260 },
+        .{ .name = "apron_beacon", .pos = .{ 0, 12, 14 }, .color = .{ 0.4, 0.92, 1.0 }, .intensity = 2.6, .radius = 120 },
+        .{ .name = "spaceport_beacon", .pos = .{ 645, 58, 0 }, .color = .{ 0.35, 0.88, 1.0 }, .intensity = 4.2, .radius = 340 },
     },
     .materials = .{
-        .deck = .{ .albedo = .{ 0.28, 0.30, 0.34 }, .roughness = 0.5, .metallic = 0.35, .pattern = .hull_panel, .pattern_scale = 0.4, .pattern_strength = 0.25 },
-        .tower = .{ .albedo = .{ 0.45, 0.48, 0.55 }, .roughness = 0.35, .metallic = 0.55 },
-        .glow = .{ .albedo = .{ 1.0, 0.7, 0.3 }, .roughness = 0.2, .emission = .{ 2.0, 1.2, 0.35 } },
-        .shield = .{ .albedo = .{ 0.35, 0.85, 1.0 }, .roughness = 0.05, .emission = "[0.2, 0.65, 1.0] * (0.45 + 0.55 * pulse)", .transmission = 0.97, .ior = 1.05 },
-        .hazard = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.5, .pattern = .hazard, .pattern_scale = 1.5, .pattern_strength = 0.4 },
-        .market = .{ .albedo = .{ 0.55, 0.40, 0.28 }, .roughness = 0.6 },
+        .deck = .{ .albedo = .{ 0.30, 0.32, 0.36 }, .roughness = 0.50, .metallic = 0.30, .pattern = .city_plaza, .pattern_scale = 0.25, .pattern_strength = 0.85 },
+        .hull = .{ .albedo = .{ 0.14, 0.16, 0.20 }, .roughness = 0.42, .metallic = 0.72, .pattern = .hull_panel, .pattern_scale = 0.2, .pattern_strength = 0.35 },
+        .guild = .{ .albedo = .{ 0.44, 0.50, 0.58 }, .roughness = 0.30, .metallic = 0.58, .pattern = .facade_guild, .pattern_scale = 0.24, .pattern_strength = 0.92 },
+        .bazaar = .{ .albedo = .{ 0.70, 0.52, 0.38 }, .roughness = 0.58, .pattern = .facade_bazaar, .pattern_scale = 0.26, .pattern_strength = 0.92 },
+        .hab = .{ .albedo = .{ 0.58, 0.56, 0.52 }, .roughness = 0.52, .pattern = .facade_hab, .pattern_scale = 0.28, .pattern_strength = 0.90 },
+        .ind = .{ .albedo = .{ 0.36, 0.39, 0.44 }, .roughness = 0.42, .metallic = 0.68, .pattern = .facade_industrial, .pattern_scale = 0.22, .pattern_strength = 0.90 },
+        .dread_armor = .{ .albedo = .{ 0.20, 0.23, 0.28 }, .roughness = 0.36, .metallic = 0.78, .pattern = .hull_panel, .pattern_scale = 0.25, .pattern_strength = 0.55 },
+        .copper = .{ .albedo = .{ 0.74, 0.46, 0.30 }, .roughness = 0.28, .metallic = 0.80 },
+        .dome = .{ .albedo = .{ 0.38, 0.72, 0.64 }, .roughness = 0.20, .pattern = .facade_dome, .pattern_scale = 0.35, .pattern_strength = 0.95 },
+        .glow = .{ .albedo = .{ 1.0, 0.74, 0.32 }, .roughness = 0.2, .emission = .{ 2.4, 1.45, 0.42 } },
+        .cyan_glow = .{ .albedo = .{ 0.35, 0.92, 1.0 }, .roughness = 0.2, .emission = .{ 0.6, 2.2, 2.8 } },
+        .dock_beacon = .{ .albedo = .{ 0.4, 0.9, 1.0 }, .roughness = 0.2, .emission = "mix([0.45, 2.1, 2.7], [3.4, 0.28, 0.16], sp_alert) * (0.65 + 0.35 * pulse)" },
+        .assigned_bay_glow = .{ .albedo = .{ 0.22, 1.0, 0.68 }, .roughness = 0.14, .emission = "[0.40, 4.6, 2.6] * (0.65 + 0.35 * pulse)" },
+        .repulsor_red = .{ .albedo = .{ 1.0, 0.20, 0.16 }, .roughness = 0.15, .emission = "[3.8, 0.32, 0.20] * sp_barricade * (0.7 + 0.3 * pulse)", .transmission = 0.45, .ior = 1.2 },
+        .shield = .{ .albedo = .{ 0.35, 0.85, 1.0 }, .roughness = 0.05, .emission = "[0.16, 0.58, 0.95] * (0.50 + 0.50 * pulse)", .transmission = 0.97, .ior = 1.05 },
+        .hazard = .{ .albedo = .{ 0.88, 0.64, 0.14 }, .roughness = 0.5, .pattern = .hazard, .pattern_scale = 0.8, .pattern_strength = 0.45 },
     },
     .nodes = .{
         .{
             .name = "city_med",
             .children = .{
-                .{ .shape = .{ .cylinder = .{ .r = 28, .h = 1.2, .sides = 24 } }, .pos = .{ 0, 0.2, 0 }, .material = .deck },
-                .{ .shape = .{ .torus = .{ .major = 30, .minor = 0.35, .sides = 28, .tube_sides = 8 } }, .pos = .{ 0, 6, 0 }, .material = .shield },
-                .{ .shape = .{ .box = .{ .dim = .{ 8, 14, 8 } } }, .pos = .{ 0, 8, -4 }, .material = .tower },
-                .{ .shape = .{ .box = .{ .dim = .{ 5, 10, 5 } } }, .pos = .{ 10, 6, 6 }, .material = .tower },
-                .{ .shape = .{ .box = .{ .dim = .{ 6, 8, 6 } } }, .pos = .{ -12, 5, 2 }, .material = .tower },
-                .{ .shape = .{ .box = .{ .dim = .{ 12, 4, 8 } } }, .pos = .{ 0, 3, 14 }, .material = .market },
-                .{ .shape = .{ .bevel_box = .{ .dim = .{ 10, 0.4, 10 }, .bevel = 0.05 } }, .pos = .{ 0, 0.9, 18 }, .material = .hazard },
-                .{ .shape = .{ .sphere = .{ .r = 1.2, .rings = 8, .sectors = 12 } }, .pos = .{ 0, 16, -4 }, .material = .glow },
-                .{ .shape = .{ .box = .{ .dim = .{ 3, 6, 3 } } }, .pos = .{ -8, 4, -10 }, .material = .tower },
-                .{ .shape = .{ .box = .{ .dim = .{ 4, 5, 4 } } }, .pos = .{ 8, 3.5, -8 }, .material = .tower },
+                // 1:1 True-scale 880m x 400m expanded freeport platform (x = -280..+600m) & twin deep orbital keels
+                .{ .shape = .{ .box = .{ .dim = .{ 880.0, 3.6, 400.0 } } }, .pos = .{ 160.0, -1.9, 0.0 }, .material = .deck },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 48.0, .r_top = 168.0, .h = 40.0, .sides = 24 } }, .pos = .{ 0, -23.0, 0 }, .material = .hull },
+                .{ .shape = .{ .cylinder = .{ .r_bottom = 64.0, .r_top = 185.0, .h = 48.0, .sides = 24 } }, .pos = .{ 430, -27.0, 0 }, .material = .hull },
+
+                // Central Landing Apron (at z = +14.0) & QTP-CONTROL Spire (at -8.2, 0, +6.0)
+                .{ .shape = .{ .cylinder = .{ .r = 26.5, .h = 0.6, .sides = 28 } }, .pos = .{ 0, 0.2, 0 }, .material = .deck },
+                .{ .shape = .{ .cylinder = .{ .r = 7.8, .h = 0.4, .sides = 20 } }, .pos = .{ 0, 0.5, 14.0 }, .material = .hazard },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.4, 16.5, 4.4 } } }, .pos = .{ -8.2, 8.2, 6.0 }, .material = .guild },
+                .{ .shape = .{ .sphere = .{ .r = 1.6, .rings = 6, .sectors = 8 } }, .pos = .{ -8.2, 21.5, 6.0 }, .material = .cyan_glow },
+
+                // West / Far-West Freehold Guild Skyscrapers (x = -54..-245, heights 28..52m)
+                .{ .shape = .{ .box = .{ .dim = .{ 22, 46, 22 } } }, .pos = .{ -82, 23, -24 }, .material = .guild },
+                .{ .shape = .{ .box = .{ .dim = .{ 18, 38, 18 } } }, .pos = .{ -112, 19, 14 }, .material = .guild },
+                .{ .shape = .{ .box = .{ .dim = .{ 20, 42, 20 } } }, .pos = .{ -76, 21, -86 }, .material = .guild },
+                .{ .shape = .{ .box = .{ .dim = .{ 18, 32, 18 } } }, .pos = .{ -142, 16, -48 }, .material = .guild },
+                .{ .shape = .{ .box = .{ .dim = .{ 24, 52, 24 } } }, .pos = .{ -198, 26, -18 }, .material = .guild },
+                .{ .shape = .{ .box = .{ .dim = .{ 20, 38, 20 } } }, .pos = .{ -228, 19, 64 }, .material = .guild },
+                .{ .shape = .{ .box = .{ .dim = .{ 22, 34, 22 } } }, .pos = .{ -214, 17, -112 }, .material = .hab },
+                .{ .shape = .{ .box = .{ .dim = .{ 24, 28, 20 } } }, .pos = .{ -54, 14, 24 }, .material = .guild },
+
+                // North Astro-Exchange & Bio-Domes (z = -75..-155)
+                .{ .shape = .{ .box = .{ .dim = .{ 26, 40, 26 } } }, .pos = .{ 8, 20, -96 }, .material = .guild },
+                .{ .shape = .{ .sphere = .{ .r = 11.0, .rings = 8, .sectors = 12 } }, .pos = .{ 8, 42, -96 }, .material = .dome },
+                .{ .shape = .{ .box = .{ .dim = .{ 22, 30, 22 } } }, .pos = .{ -28, 15, -138 }, .material = .guild },
+                .{ .shape = .{ .box = .{ .dim = .{ 22, 28, 22 } } }, .pos = .{ 48, 14, -124 }, .material = .hab },
+
+                // South / SE Grand Souk & Copper-Domed Caravanserai (x = 0..115, z = 55..145)
+                .{ .shape = .{ .box = .{ .dim = .{ 34, 16, 28 } } }, .pos = .{ 58, 8, 72 }, .material = .bazaar },
+                .{ .shape = .{ .sphere = .{ .r = 10.5, .rings = 7, .sectors = 12 } }, .pos = .{ 58, 18, 72 }, .material = .copper },
+                .{ .shape = .{ .box = .{ .dim = .{ 30, 14, 26 } } }, .pos = .{ 16, 7, 94 }, .material = .bazaar },
+                .{ .shape = .{ .sphere = .{ .r = 9.0, .rings = 7, .sectors = 12 } }, .pos = .{ 16, 16, 94 }, .material = .copper },
+                .{ .shape = .{ .box = .{ .dim = .{ 28, 18, 26 } } }, .pos = .{ 96, 9, 44 }, .material = .bazaar },
+                .{ .shape = .{ .box = .{ .dim = .{ 28, 15, 26 } } }, .pos = .{ 72, 7.5, 132 }, .material = .bazaar },
+
+                // SW Terraced Hab-Stacks & Conservatories (x = -50..-135, z = 65..145)
+                .{ .shape = .{ .box = .{ .dim = .{ 26, 26, 24 } } }, .pos = .{ -78, 13, 84 }, .material = .hab },
+                .{ .shape = .{ .sphere = .{ .r = 11.5, .rings = 8, .sectors = 12 } }, .pos = .{ -78, 27, 84 }, .material = .dome },
+                .{ .shape = .{ .box = .{ .dim = .{ 24, 22, 24 } } }, .pos = .{ -42, 11, 128 }, .material = .hab },
+                .{ .shape = .{ .box = .{ .dim = .{ 22, 20, 22 } } }, .pos = .{ -124, 10, 96 }, .material = .hab },
+
+                // Mid-East Deuterium Refinery & Industrial Transition Yards (x = +75..+265)
+                .{ .shape = .{ .sphere = .{ .r = 14.0, .rings = 9, .sectors = 14 } }, .pos = .{ 118, 15, -18 }, .material = .copper },
+                .{ .shape = .{ .sphere = .{ .r = 12.5, .rings = 9, .sectors = 14 } }, .pos = .{ 148, 13.5, 14 }, .material = .ind },
+                .{ .shape = .{ .box = .{ .dim = .{ 28, 22, 24 } } }, .pos = .{ 88, 11, -56 }, .material = .ind },
+                .{ .shape = .{ .cylinder = .{ .r = 2.8, .h = 38.0, .sides = 10 } }, .pos = .{ 96, 22, -56 }, .material = .copper },
+                .{ .shape = .{ .sphere = .{ .r = 1.8, .rings = 5, .sectors = 8 } }, .pos = .{ 96, 42, -56 }, .material = .glow },
+                .{ .shape = .{ .box = .{ .dim = .{ 36, 28, 32 } } }, .pos = .{ 218, 14, -92 }, .material = .ind },
+                .{ .shape = .{ .box = .{ .dim = .{ 36, 26, 32 } } }, .pos = .{ 224, 13, 88 }, .material = .ind },
+
+                // =========================================================================
+                // DOUBLE-DECKER 16-DREADNAUGHT MEGAWAREHOUSE (x = 280..600m, z = -192..+192m, h = 96m)
+                // =========================================================================
+                .{ .shape = .{ .box = .{ .dim = .{ 318.0, 6.0, 388.0 } } }, .pos = .{ 439.0, 93.0, 0.0 }, .material = .ind },
+                .{ .shape = .{ .box = .{ .dim = .{ 318.0, 92.0, 8.0 } } }, .pos = .{ 439.0, 46.0, -190.0 }, .material = .ind },
+                .{ .shape = .{ .box = .{ .dim = .{ 318.0, 92.0, 8.0 } } }, .pos = .{ 439.0, 46.0, 190.0 }, .material = .ind },
+                .{ .shape = .{ .box = .{ .dim = .{ 10.0, 92.0, 380.0 } } }, .pos = .{ 285.0, 46.0, 0.0 }, .material = .ind },
+                .{ .shape = .{ .box = .{ .dim = .{ 314.0, 3.6, 380.0 } } }, .pos = .{ 440.0, 48.0, 0.0 }, .material = .hull },
+                // East Portal Buttresses between the 4 Launch Lanes (z = -180, -90, 0, +90, +180)
+                .{ .shape = .{ .box = .{ .dim = .{ 14.0, 94.0, 14.0 } } }, .pos = .{ 596.0, 47.0, -90.0 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 18.0, 96.0, 18.0 } } }, .pos = .{ 596.0, 48.0, 0.0 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 14.0, 94.0, 14.0 } } }, .pos = .{ 596.0, 47.0, 90.0 }, .material = .hull },
+                // 138m Spaceport Harbor Control Tower crowning East Rim center
+                .{ .shape = .{ .box = .{ .dim = .{ 14.0, 44.0, 16.0 } } }, .pos = .{ 594.0, 116.0, 0.0 }, .material = .guild },
+                .{ .shape = .{ .box = .{ .dim = .{ 20.0, 6.0, 24.0 } } }, .pos = .{ 596.0, 134.0, 0.0 }, .material = .cyan_glow },
+
+                // =========================================================================
+                // 8 CANTILEVERED EDGE-OF-CITY LAUNCH DOCKS (x = 600..718m, outside plasma dome)
+                // With live Robotic Grapple/Defense Arms & Crash-Suspected Blast Barricades!
+                // =========================================================================
+                // Lower Deck Piers (y = 2.0, keel y = 4.0)
+                .{ .shape = .{ .box = .{ .dim = .{ 118.0, 3.2, 46.0 } } }, .pos = .{ 659.0, 0.8, -135.0 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 118.0, 3.2, 46.0 } } }, .pos = .{ 659.0, 0.8, -45.0 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 118.0, 3.2, 46.0 } } }, .pos = .{ 659.0, 0.8, 45.0 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 118.0, 3.2, 46.0 } } }, .pos = .{ 659.0, 0.8, 135.0 }, .material = .hull },
+                // Upper Deck Piers (y = 48.0, keel y = 50.0)
+                .{ .shape = .{ .box = .{ .dim = .{ 118.0, 3.2, 46.0 } } }, .pos = .{ 659.0, 46.8, -135.0 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 118.0, 3.2, 46.0 } } }, .pos = .{ 659.0, 46.8, -45.0 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 118.0, 3.2, 46.0 } } }, .pos = .{ 659.0, 46.8, 45.0 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 118.0, 3.2, 46.0 } } }, .pos = .{ 659.0, 46.8, 135.0 }, .material = .hull },
+
+                // Dock Approach Beacons (turn crimson on crash alert)
+                .{ .shape = .{ .sphere = .{ .r = 2.2, .rings = 5, .sectors = 8 } }, .pos = .{ 714.0, 5.0, -135.0 }, .material = .dock_beacon },
+                .{ .shape = .{ .sphere = .{ .r = 2.2, .rings = 5, .sectors = 8 } }, .pos = .{ 714.0, 5.0, -45.0 }, .material = .dock_beacon },
+                .{ .shape = .{ .sphere = .{ .r = 2.2, .rings = 5, .sectors = 8 } }, .pos = .{ 714.0, 5.0, 45.0 }, .material = .dock_beacon },
+                .{ .shape = .{ .sphere = .{ .r = 2.2, .rings = 5, .sectors = 8 } }, .pos = .{ 714.0, 5.0, 135.0 }, .material = .dock_beacon },
+                .{ .shape = .{ .sphere = .{ .r = 2.2, .rings = 5, .sectors = 8 } }, .pos = .{ 714.0, 51.0, -135.0 }, .material = .dock_beacon },
+                .{ .shape = .{ .sphere = .{ .r = 2.2, .rings = 5, .sectors = 8 } }, .pos = .{ 714.0, 51.0, -45.0 }, .material = .dock_beacon },
+                .{ .shape = .{ .sphere = .{ .r = 2.2, .rings = 5, .sectors = 8 } }, .pos = .{ 714.0, 51.0, 45.0 }, .material = .dock_beacon },
+                .{ .shape = .{ .sphere = .{ .r = 2.2, .rings = 5, .sectors = 8 } }, .pos = .{ 714.0, 51.0, 135.0 }, .material = .dock_beacon },
+
+                // Assigned Return Bay Long-Range Highlight Beacons & Overhead Gates (visible from Tau-9 space!)
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 3.2, 54.0 } } }, .pos = .{ 716.0, 34.0, -135.0 }, .scale = .{ "sp_assign_dock_0", "sp_assign_dock_0", "sp_assign_dock_0" }, .material = .assigned_bay_glow },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 3.2, 54.0 } } }, .pos = .{ 716.0, 34.0, -45.0 }, .scale = .{ "sp_assign_dock_1", "sp_assign_dock_1", "sp_assign_dock_1" }, .material = .assigned_bay_glow },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 3.2, 54.0 } } }, .pos = .{ 716.0, 34.0, 45.0 }, .scale = .{ "sp_assign_dock_2", "sp_assign_dock_2", "sp_assign_dock_2" }, .material = .assigned_bay_glow },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 3.2, 54.0 } } }, .pos = .{ 716.0, 34.0, 135.0 }, .scale = .{ "sp_assign_dock_3", "sp_assign_dock_3", "sp_assign_dock_3" }, .material = .assigned_bay_glow },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 3.2, 54.0 } } }, .pos = .{ 716.0, 80.0, -135.0 }, .scale = .{ "sp_assign_dock_4", "sp_assign_dock_4", "sp_assign_dock_4" }, .material = .assigned_bay_glow },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 3.2, 54.0 } } }, .pos = .{ 716.0, 80.0, -45.0 }, .scale = .{ "sp_assign_dock_5", "sp_assign_dock_5", "sp_assign_dock_5" }, .material = .assigned_bay_glow },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 3.2, 54.0 } } }, .pos = .{ 716.0, 80.0, 45.0 }, .scale = .{ "sp_assign_dock_6", "sp_assign_dock_6", "sp_assign_dock_6" }, .material = .assigned_bay_glow },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.0, 3.2, 54.0 } } }, .pos = .{ 716.0, 80.0, 135.0 }, .scale = .{ "sp_assign_dock_7", "sp_assign_dock_7", "sp_assign_dock_7" }, .material = .assigned_bay_glow },
+
+                // Live Articulated Robotic Arms on the central primary docks (Dock 1 at z=-45, Dock 2 at z=+45)
+                .{
+                    .pos = .{ 668.0, 4.0, -68.0 },
+                    .rot = .{ "32 - 28 * sp_arm_clamp - 48 * sp_arm_defend", "18 * sp_arm_defend", 0 },
+                    .children = .{
+                        .{ .shape = .{ .box = .{ .dim = .{ 4.5, 22.0, 4.5 } } }, .pos = .{ 0, 11.0, 0 }, .material = .hazard },
+                        .{ .shape = .{ .box = .{ .dim = .{ 5.5, 4.0, 16.0 } } }, .pos = .{ 0, 21.0, 7.0 }, .material = .dread_armor },
+                    },
+                },
+                .{
+                    .pos = .{ 668.0, 4.0, -22.0 },
+                    .rot = .{ "-32 + 28 * sp_arm_clamp + 48 * sp_arm_defend", "-18 * sp_arm_defend", 0 },
+                    .children = .{
+                        .{ .shape = .{ .box = .{ .dim = .{ 4.5, 22.0, 4.5 } } }, .pos = .{ 0, 11.0, 0 }, .material = .hazard },
+                        .{ .shape = .{ .box = .{ .dim = .{ 5.5, 4.0, 16.0 } } }, .pos = .{ 0, 21.0, -7.0 }, .material = .dread_armor },
+                    },
+                },
+                .{
+                    .pos = .{ 668.0, 4.0, 22.0 },
+                    .rot = .{ "32 - 28 * sp_arm_clamp - 48 * sp_arm_defend", "18 * sp_arm_defend", 0 },
+                    .children = .{
+                        .{ .shape = .{ .box = .{ .dim = .{ 4.5, 22.0, 4.5 } } }, .pos = .{ 0, 11.0, 0 }, .material = .hazard },
+                        .{ .shape = .{ .box = .{ .dim = .{ 5.5, 4.0, 16.0 } } }, .pos = .{ 0, 21.0, 7.0 }, .material = .dread_armor },
+                    },
+                },
+                .{
+                    .pos = .{ 668.0, 4.0, 68.0 },
+                    .rot = .{ "-32 + 28 * sp_arm_clamp + 48 * sp_arm_defend", "-18 * sp_arm_defend", 0 },
+                    .children = .{
+                        .{ .shape = .{ .box = .{ .dim = .{ 4.5, 22.0, 4.5 } } }, .pos = .{ 0, 11.0, 0 }, .material = .hazard },
+                        .{ .shape = .{ .box = .{ .dim = .{ 5.5, 4.0, 16.0 } } }, .pos = .{ 0, 21.0, -7.0 }, .material = .dread_armor },
+                    },
+                },
+
+                // Showcase AI Dreadnaught Destroyer rolling on Dock 2 (z = +45, y = 4.0)
+                .{
+                    .pos = .{ "515.0 + sp_ai_x", 11.0, 45.0 },
+                    .children = .{
+                        .{ .shape = .{ .box = .{ .dim = .{ 92.0, 9.6, 18.6 } } }, .pos = .{ 24.0, 0.0, 0.0 }, .material = .dread_armor },
+                        .{ .shape = .{ .box = .{ .dim = .{ 28.0, 6.2, 12.6 } } }, .pos = .{ 78.0, -0.4, 0.0 }, .material = .dread_armor },
+                        .{ .shape = .{ .box = .{ .dim = .{ 64.0, 6.4, 38.0 } } }, .pos = .{ 22.0, -0.6, 0.0 }, .material = .hull },
+                        .{ .shape = .{ .box = .{ .dim = .{ 30.0, 5.4, 14.0 } } }, .pos = .{ 8.0, 7.2, 0.0 }, .material = .guild },
+                        .{ .shape = .{ .box = .{ .dim = .{ 16.0, 2.8, 5.0 } } }, .pos = .{ 42.0, 6.8, 0.0 }, .material = .ind },
+                        .{ .shape = .{ .box = .{ .dim = .{ 16.0, 2.4, 5.0 } } }, .pos = .{ 61.0, 5.2, 0.0 }, .material = .ind },
+                        .{ .shape = .{ .cylinder = .{ .r = 1.0, .h = 12.0, .sides = 8 } }, .pos = .{ 13.5, 14.5, 0.0 }, .material = .copper },
+                    },
+                },
+
+                // Crash-Suspected Armored Blast Shutters & Crimson Repulsor Barricade across East Portals
+                .{ .shape = .{ .box = .{ .dim = .{ 3.5, 40.0, 340.0 } } }, .pos = .{ 601.0, "44.0 - 22.0 * sp_barricade", 0.0 }, .scale = .{ 1.0, "0.08 + 0.92 * sp_barricade", 1.0 }, .material = .hazard },
+                .{ .shape = .{ .box = .{ .dim = .{ 2.0, 86.0, 350.0 } } }, .pos = .{ 664.0, 46.0, 0.0 }, .scale = .{ 1.0, "0.001 + 0.999 * sp_barricade", 1.0 }, .material = .repulsor_red },
+
+                // =========================================================================
+                // COUPLED TWIN TRANSLUCENT PLASMA DOMES (transmission = 0.97 -> see-through!)
+                // Leaves East-Rim Launch Docks at x = 668m in open vacuum for safe ignition
+                // =========================================================================
+                .{ .shape = .{ .box = .{ .dim = .{ 4.5, 26.0, 5.5 } } }, .pos = .{ -272, 13, 0 }, .rot = .{ 0, -90, -14 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.5, 26.0, 5.5 } } }, .pos = .{ 40, 13, 218 }, .rot = .{ -14, 0, 0 }, .material = .hull },
+                .{ .shape = .{ .box = .{ .dim = .{ 4.5, 26.0, 5.5 } } }, .pos = .{ 40, 13, -218 }, .rot = .{ 14, 0, 0 }, .material = .hull },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 325.0, 118.0, 228.0 }, .rings = 16, .sectors = 32 } }, .pos = .{ 40.0, -4.0, 0.0 }, .material = .shield },
+                .{ .shape = .{ .sphere = .{ .radii = .{ 205.0, 132.0, 228.0 }, .rings = 14, .sectors = 28 } }, .pos = .{ 420.0, 12.0, 0.0 }, .material = .shield },
             },
         },
     },

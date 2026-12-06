@@ -160,6 +160,22 @@ pub const Mat4 = extern struct {
         return Vec3.init(r.x, r.y, r.z);
     }
 
+    /// Exact inverse of a rigid transform (orthonormal rotation + translation, unit scale).
+    pub fn inverseRigid(m: Mat4) Mat4 {
+        const r0 = m.cols[0].xyz();
+        const r1 = m.cols[1].xyz();
+        const r2 = m.cols[2].xyz();
+        const t = m.cols[3].xyz();
+        return .{
+            .cols = .{
+                Vec4.init(r0.x, r1.x, r2.x, 0.0),
+                Vec4.init(r0.y, r1.y, r2.y, 0.0),
+                Vec4.init(r0.z, r1.z, r2.z, 0.0),
+                Vec4.init(-r0.dot(t), -r1.dot(t), -r2.dot(t), 1.0),
+            },
+        };
+    }
+
     /// Forward TRS: T * Rz * Ry * Rx * S (Euler angles in degrees).
     pub fn fromTRS(pos: Vec3, rot_deg: Vec3, scl: Vec3) Mat4 {
         const rx = math.degreesToRadians(rot_deg.x);

@@ -16,13 +16,15 @@ layout(std430, binding = 0) readonly buffer NodeBuf {
     NodeGpu nodes[];
 };
 
-uniform vec4 u_vs_params[6];
+// [0..3] render VP, [4] camera position, [5] forward/aspect, [6..9] mirror-view VP
+uniform vec4 u_vs_params[10];
 
 out vec3 v_world_pos;
 out vec3 v_local_pos;
 out vec3 v_normal;
 out vec4 v_uv_ao;
 out vec2 v_face_scale;
+out vec4 v_mirror_clip;
 flat out int v_mat_id;
 
 void main() {
@@ -46,5 +48,7 @@ void main() {
     v_face_scale = a_ids.zw;
 
     mat4 vp = mat4(u_vs_params[0], u_vs_params[1], u_vs_params[2], u_vs_params[3]);
+    mat4 mirror_vp = mat4(u_vs_params[6], u_vs_params[7], u_vs_params[8], u_vs_params[9]);
+    v_mirror_clip = mirror_vp * vec4(wpos, 1.0);
     gl_Position = vp * vec4(wpos, 1.0);
 }

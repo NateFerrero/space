@@ -15,6 +15,7 @@ pub const AppId = struct {
     pub const notes: i32 = 4;
     pub const specs: i32 = 5;
     pub const bank: i32 = 6;
+    pub const map: i32 = 7;
 };
 
 pub const NVRAM_MAGIC: i32 = 0x544F4E41; // "ANOT"
@@ -166,8 +167,20 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
                             }
                             a.beginElse(&if_spec);
                             {
-                                // Bank UI is painted by the host after the VM frame.
-                                try a.call("app_bank_frame");
+                                a.getGlobal8(g_app);
+                                a.push(AppId.bank);
+                                a.eq();
+                                var if_bank = a.beginIf();
+                                {
+                                    // Bank UI is painted by the host after the VM frame.
+                                    try a.call("app_bank_frame");
+                                }
+                                a.beginElse(&if_bank);
+                                {
+                                    // Map UI is painted by the host after the VM frame.
+                                    try a.call("app_map_frame");
+                                }
+                                a.endIf(if_bank);
                             }
                             a.endIf(if_spec);
                         }
@@ -929,7 +942,7 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
             emitRoundRect(&a, 248, 90, 96, 12, 2, Col.white, Col.black);
             emitText(&a, 266, 93, "OPEN >", Col.black, 1);
 
-            // Row 2 — Specs / Bank / Coming soon
+            // Row 2 — Specs / Bank / Nav Map
             emitRoundRect(&a, 10, 116, 108, 72, 4, Col.white, Col.black);
             emitRect(&a, 12, 118, 104, 14, Col.dark);
             emitText(&a, 16, 121, "E-INK / VM", Col.white, 1);
@@ -949,9 +962,18 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
             emitRoundRect(&a, 132, 170, 96, 12, 2, Col.silver, Col.black);
             emitText(&a, 150, 173, "OPEN >", Col.black, 1);
 
-            emitRoundRect(&a, 242, 116, 108, 72, 4, Col.white, Col.mid);
-            emitText(&a, 256, 140, "SLOT OPEN", Col.mid, 1);
-            emitText(&a, 262, 154, "Page 2 →", Col.dark, 1);
+            emitRoundRect(&a, 242, 116, 108, 72, 4, Col.white, Col.black);
+            emitRect(&a, 244, 118, 104, 14, Col.cobalt);
+            emitText(&a, 248, 121, "NAV MAP", Col.white, 1);
+            emitRect(&a, 248, 136, 22, 24, Col.cream);
+            emitLine(&a, 248, 148, 270, 148, Col.mid);
+            emitLine(&a, 259, 136, 259, 160, Col.mid);
+            emitCircle(&a, 255, 144, 2, Col.teal, Col.black);
+            emitCircle(&a, 264, 153, 2, Col.amber, Col.black);
+            emitText(&a, 274, 138, "Decks &", Col.black, 1);
+            emitText(&a, 274, 150, "Quincy", Col.dark, 1);
+            emitRoundRect(&a, 248, 170, 96, 12, 2, Col.silver, Col.black);
+            emitText(&a, 266, 173, "OPEN >", Col.black, 1);
         }
         a.beginElse(&if_p0);
         {
@@ -1108,9 +1130,11 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
             try a.call("clicked_rect");
             const c6 = a.beginIf();
             {
-                a.putGlobal8Imm(g_launcher_page, 1);
+                a.putGlobal8Imm(g_app, AppId.map);
                 a.putGlobal8Imm(g_mclick, 0);
-                emitBeep(&a, 520, 18, 2);
+                a.push(0);
+                a.sys(.eink_refresh);
+                emitBeep(&a, 660, 35, 1);
             }
             a.endIf(c6);
         }
@@ -1123,6 +1147,13 @@ pub fn compileRom(gpa: Allocator) !BuiltRom {
     {
         // Host paints the bank UI after this stub clears the content area.
         emitDitherRect(&a, 0, 20, 360, 202, Col.white, Col.silver, 1);
+        a.ret();
+    }
+
+    try a.defFn("app_map_frame", 0, 0);
+    {
+        // Host paints the nav map UI after this stub clears the content area.
+        emitDitherRect(&a, 0, 20, 360, 220, Col.white, Col.silver, 1);
         a.ret();
     }
 
